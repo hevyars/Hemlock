@@ -1,0 +1,167 @@
+var hitMarkerEditor = (function () {
+    var controls = [
+        { id: "HitMarkerOffsetX", key: "x", min: -40, max: 40, step: 5, initial: 0 },
+        { id: "HitMarkerOffsetY", key: "y", min: -40, max: 40, step: 5, initial: 0 },
+        { id: "HitMarkerSpread", key: "spread", min: 10, max: 60, step: 5, initial: 40 },
+        { id: "HitMarkerRotation", key: "rotation", min: -45, max: 45, step: 5, initial: 0 },
+        { id: "HitMarkerLength", key: "length", min: 8, max: 32, step: 2, initial: 20 },
+        { id: "HitMarkerOpacity", key: "opacity", min: 0, max: 100, step: 5, initial: 100 }
+    ];
+    var enabledKey = "hitMarkers.enabled";
+    var previewKey = "hitMarkers.previewCritical";
+    var bound = false;
+    var sample = null;
+
+    function settingKey(control) {
+        return "hitMarkers." + control.key;
+    }
+
+    function load(panel) {
+        var settings = { enabled: settingsStore.get(panel, enabledKey, true) };
+        controls.forEach(function (control) {
+            var value = settingsStore.get(panel, settingKey(control), control.initial);
+            settings[control.key] = Math.max(control.min, Math.min(control.max, value));
+        });
+        return settings;
+    }
+
+    function applyGeometry(markers, settings) {
+        // Apply the offset in screen coordinates after rotating around the group's center.
+        markers.style.transform = "rotateZ(" + settings.rotation + "deg) " +
+            "translateX(" + settings.x + "px) translateY(" + settings.y + "px)";
+        var spread = settings.spread;
+        var opacity = settings.enabled ? settings.opacity / 100 : 0;
+
+        // The four children follow the stock order: top left, top right, bottom left, bottom right.
+        markers.Children().forEach(function (line, index) {
+            var left = index % 2 === 0;
+            var top = index < 2;
+            var angle = left === top ? 45 : -45;
+            var dx = left ? -spread : spread;
+            var dy = top ? -spread : spread;
+            line.style.transform = "rotateZ(" + angle + "deg) translateX(" + dx + "px) translateY(" + dy + "px)";
+            line.style.width = settings.length + "px";
+            // The game controls the group's opacity on hits. The lines can stay hidden independently.
+            line.style.opacity = String(opacity);
+        });
+    }
+
+    function attachGun() {
+        var gun = $.GetContextPanel();
+        $.Schedule(0, function () {
+            if (!gun.IsValid()) return;
+            var markers = gun.FindChildTraverse("hit_markers");
+            if (!markers) return;
+            applyGeometry(markers, load(gun));
+        });
+    }
+
+    function refresh(root, settings) {
+        var groups = [];
+        root.FindChildrenWithClassTraverse("hit_marker").forEach(function (line) {
+            var group = line.GetParent();
+            if (group.id === "hit_markers" && groups.indexOf(group) === -1) groups.push(group);
+        });
+        groups.forEach(function (markers) {
+            applyGeometry(markers, settings);
+        });
+    }
+
+    function refreshPanel(panel) {
+        refresh(panel, load(panel));
+    }
+
+    function updateSample(settings) {
+        applyGeometry(sample, settings);
+    }
+
+    function anchorSample() {
+        if (!sample || !sample.IsValid()) sample = $("#HitMarkerSample");
+        var reticle = $("#HitMarkerPreviewReticle");
+        var canvas = reticle.FindChildTraverse("GunGrosshair");
+        if (canvas && sample.GetParent() !== canvas) sample.SetParent(canvas);
+    }
+
+    function showValue(control, value, fromInput) {
+        var count = (control.max - control.min) / control.step;
+        var step = Math.round((value - control.min) / control.step);
+        var units = { opacity: "%", rotation: "°" };
+        var unit = units[control.key] || " px";
+        showSliderStep(control.id, step, count, fromInput);
+        showSettingValue(control.id, value + unit, value !== control.initial);
+    }
+
+    function syncMenu(settings) {
+        $("#HitMarkersEnabled").checked = settings.enabled;
+        controls.forEach(function (control) {
+            var value = settings[control.key];
+            $("#" + control.id).SetValueNoEvents((value - control.min) / (control.max - control.min));
+            showValue(control, value);
+        });
+        updateSample(settings);
+    }
+
+    function openMenu() {
+        var root = settingsStore.windowRoot($.GetContextPanel());
+        anchorSample();
+        if (!bound) {
+            controls.forEach(function (control) {
+                var count = (control.max - control.min) / control.step;
+                bindSettingsSlider(control.id, count, function (step) {
+                    var settings = load(root);
+                    var value = control.min + step * control.step;
+                    showValue(control, value, true);
+                    if (settings[control.key] === value) return;
+                    settingsStore.set(root, { [settingKey(control)]: value });
+                    settings[control.key] = value;
+                    refresh(root, settings);
+                    updateSample(settings);
+                });
+            });
+            bound = true;
+        }
+        var critical = settingsStore.get(root, previewKey, false);
+        $("#PreviewCriticalHitToggle").checked = critical;
+        sample.SetHasClass("CriticalHitMarkerSample", critical);
+        syncMenu(load(root));
+    }
+
+    function reset() {
+        var root = settingsStore.windowRoot($.GetContextPanel());
+        var values = { [enabledKey]: true, [previewKey]: false };
+        controls.forEach(function (control) {
+            values[settingKey(control)] = control.initial;
+        });
+        settingsStore.set(root, values);
+        var settings = load(root);
+        syncMenu(settings);
+        $("#PreviewCriticalHitToggle").checked = false;
+        sample.RemoveClass("CriticalHitMarkerSample");
+        refresh(root, settings);
+    }
+
+    function confirmReset() {
+        confirmResetButton("ResetHitMarkers", reset);
+    }
+
+    function saveEnabled() {
+        cancelPendingReset();
+        var root = settingsStore.windowRoot($.GetContextPanel());
+        settingsStore.set(root, { [enabledKey]: $("#HitMarkersEnabled").checked });
+        var settings = load(root);
+        refresh(root, settings);
+        updateSample(settings);
+    }
+
+    function previewCritical() {
+        cancelPendingReset();
+        var critical = $("#PreviewCriticalHitToggle").checked;
+        settingsStore.set($.GetContextPanel(), { [previewKey]: critical });
+        sample.SetHasClass("CriticalHitMarkerSample", critical);
+    }
+
+    return {
+        attachGun: attachGun, refreshPanel: refreshPanel, openMenu: openMenu, anchorSample: anchorSample,
+        reset: reset, confirmReset: confirmReset, saveEnabled: saveEnabled, previewCritical: previewCritical
+    };
+})();

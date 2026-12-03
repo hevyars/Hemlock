@@ -1,0 +1,240 @@
+var settingsStore = (function () {
+    var attribute = "hud.settings.session";
+    var ownerAttribute = "hud.settings.owner";
+    var channel = "ClientUI_FireOutput";
+    var changed = "hud.settings:changed";
+    var restored = "hud.settings:restored";
+    var url = "https://hevyars.github.io/hemlock-settings/";
+    var storageId = "hemlock";
+    var namespace = storageId + ".v1";
+    var cachedText;
+    var cachedState;
+
+    function windowRoot(panel) {
+        for (var parent = panel.GetParent(); parent; parent = panel.GetParent()) panel = parent;
+        return panel;
+    }
+
+    function read(root) {
+        var raw = root.GetAttributeString(attribute, "");
+        if (raw !== cachedText) {
+            cachedText = raw;
+            cachedState = raw ? JSON.parse(raw) : { values: {}, revision: 0, saved: 0, loaded: false };
+        }
+        return cachedState;
+    }
+
+    function write(root, state) {
+        root.SetAttributeString(attribute, JSON.stringify(state));
+    }
+
+    function storageKey(key) {
+        return storageId + "." + key;
+    }
+
+    function readLegacyAttribute(panel, key) {
+        return windowRoot(panel).GetAttributeString(storageKey(key), "");
+    }
+
+    function get(panel, key, fallback) {
+        var value = read(windowRoot(panel)).values[storageKey(key)];
+        if (typeof value !== typeof fallback || (typeof value === "number" && !isFinite(value))) return fallback;
+        return value;
+    }
+
+    function set(panel, values) {
+        var root = windowRoot(panel);
+        var state = read(root);
+        var updated = false;
+        Object.keys(values).forEach(function (key) {
+            var storedKey = storageKey(key);
+            if (state.values[storedKey] !== values[key]) {
+                state.values[storedKey] = values[key];
+                updated = true;
+            }
+        });
+        if (updated) {
+            state.revision++;
+            write(root, state);
+        }
+        if (state.saved !== state.revision) $.DispatchEvent(channel, changed);
+    }
+
+    function onRestore(panel, callback) {
+        $.RegisterForUnhandledEvent(channel, function (message) {
+            if (message === restored && panel.IsValid() && read(windowRoot(panel)).loaded) callback();
+        });
+    }
+
+    function watch(panel, keys, apply) {
+        var storedKeys = keys.map(storageKey);
+        var previous;
+
+        function refresh() {
+            if (!panel.IsValid()) return;
+            var values = read(windowRoot(panel)).values;
+            var current = storedKeys.map(function (key) { return values[key]; });
+            if (previous && !current.some(function (value, index) { return value !== previous[index]; })) return;
+            previous = current;
+            apply();
+        }
+
+        $.RegisterForUnhandledEvent(channel, function (message) {
+            if (message === changed || message === restored) refresh();
+        });
+        refresh();
+    }
+
+    function pollWhileEnabled(panel, keys, interval, update) {
+        var timer = null;
+
+        function refresh() {
+            timer = null;
+            var next = panel.IsValid() && update(panel);
+            // A numeric result chooses the next interval in seconds instead of the default.
+            if (next) timer = $.Schedule(typeof next === "number" ? next : interval, refresh);
+        }
+
+        watch(panel, keys, function () {
+            if (timer !== null) $.CancelScheduled(timer);
+            refresh();
+        });
+    }
+
+    function start(hud, apply) {
+        var root = windowRoot(hud);
+        var browser;
+        var pending;
+        var failures = 0;
+        var sequence = 0;
+        var requestPrefix = String(Date.now()) + "-" + Math.random().toString(36).slice(2) + "-";
+
+        function current() {
+            return hud.IsValid() && root.GetAttributeString(ownerAttribute, "") === requestPrefix;
+        }
+
+        function failed() {
+            pending = null;
+            failures++;
+            if (failures === 1) {
+                $.Schedule(1, sync);
+            } else {
+                $.Msg("[Settings] Storage did not respond or rejected the request.");
+            }
+        }
+
+        function sync() {
+            if (!current() || pending) return;
+            var state = read(root);
+            if (state.loaded && state.saved === state.revision) return;
+            if (!browser) {
+                browser = $.CreatePanel("CitadelHTMLPanel", hud, "SettingsStorage");
+                browser.hittest = false;
+                browser.acceptsfocus = false;
+                browser.style.ignoreParentFlow = "true";
+                browser.style.width = "2px";
+                browser.style.height = "2px";
+                browser.style.opacity = "0.01";
+                $.RegisterEventHandler("HTMLTitle", browser, onTitle);
+            }
+            var request = { i: requestPrefix + (++sequence), ns: namespace, k: namespace + "/settings",
+                o: state.loaded ? "set" : "get" };
+            if (state.loaded) request.v = JSON.stringify(state.values);
+            var attempt = { request: request, revision: state.revision };
+            pending = attempt;
+            attempt.timeout = $.Schedule(6, function () {
+                if (current() && pending === attempt) failed();
+            });
+            // Fragments go to the embedded page. Its localStorage keeps the values on this PC.
+            try {
+                browser.SetURL(url + "#" + encodeURIComponent(JSON.stringify(request)));
+            } catch (error) {
+                $.CancelScheduled(attempt.timeout);
+                failed();
+            }
+        }
+
+        function onTitle(panel, title) {
+            if (!current() || panel !== browser || !pending || typeof title !== "string" ||
+                title.indexOf("KV1:") !== 0) return;
+            var reply;
+            try { reply = JSON.parse(title.slice(4)); } catch (error) { return; }
+            if (!reply || reply.i !== pending.request.i) return;
+
+            var attempt = pending;
+            $.CancelScheduled(attempt.timeout);
+            if (reply.ok !== true) {
+                failed();
+                return;
+            }
+            pending = null;
+            failures = 0;
+            var state = read(root);
+            if (attempt.request.o === "get") {
+                var stored = {};
+                try {
+                    var decoded = reply.x === 1 && JSON.parse(reply.v);
+                    if (decoded && typeof decoded === "object" && !Array.isArray(decoded)) stored = decoded;
+                } catch (error) {
+                    $.Msg("[Settings] Saved settings could not be read.");
+                }
+                // Edits made during startup take precedence over the disk values.
+                state.values = Object.assign(Object.create(null), stored, state.values);
+                state.loaded = true;
+                write(root, state);
+                sync();
+                apply();
+                $.DispatchEvent(channel, restored);
+            } else {
+                state.saved = attempt.revision;
+                write(root, state);
+                sync();
+            }
+        }
+
+        root.SetAttributeString(ownerAttribute, requestPrefix);
+        $.RegisterForUnhandledEvent(channel, function (message) {
+            if (message !== changed || !current()) return;
+            failures = 0;
+            sync();
+        });
+        if (read(root).loaded) apply();
+        sync();
+    }
+
+    return { get: get, set: set, start: start, onRestore: onRestore, watch: watch,
+        pollWhileEnabled: pollWhileEnabled, windowRoot: windowRoot, readLegacyAttribute: readLegacyAttribute };
+})();
+
+var hideoutTestingToolsKey = "hud.hideoutTestingTools";
+
+function applyHideoutTestingTools(hud) {
+    if (hud && hud.IsValid()) {
+        hud.SetHasClass("HideoutTestingToolsEnabled", settingsStore.get(hud, hideoutTestingToolsKey, false));
+    }
+}
+
+function startSettingsStorage() {
+    var hud = $.GetContextPanel();
+    var mirror = hud.FindChildTraverse("HudAspectRatioMirror");
+
+    function restoreAspect(attemptsLeft) {
+        if (!hud.IsValid()) return;
+        var ratio = settingsStore.get(hud, "camera.aspect", -1);
+        if (ratio !== 0 && (ratio < 180 || ratio > 260 || ratio % 5 !== 0)) return;
+        var slider = mirror.FindChildTraverse("Slider");
+        var value = mirror.FindChildTraverse("Value");
+        if (!slider || !value || !isFinite(parseFloat(value.text))) {
+            if (attemptsLeft > 0) $.Schedule(0.1, function () { restoreAspect(attemptsLeft - 1); });
+            return;
+        }
+        if (Math.abs(parseFloat(value.text) - ratio / 100) > 0.001) slider.value = ratio / 260;
+    }
+
+    applyHideoutTestingTools(hud);
+    settingsStore.start(hud, function () {
+        restoreAspect(20);
+        hitMarkerEditor.refreshPanel(hud);
+        applyHideoutTestingTools(hud);
+    });
+}

@@ -1,0 +1,144 @@
+var teamSoulsDiff = (function () {
+    var setting = "hud.teamSoulsDiff";
+    var cache = {};
+
+    function cachedChild(hud, key, parent, id) {
+        if (cache.hud !== hud) cache = { hud: hud };
+        var entry = cache[key];
+        if (!entry || entry.parent !== parent || !entry.panel || !entry.panel.IsValid()) {
+            entry = { parent: parent, panel: parent ? parent.FindChildTraverse(id) : null };
+            cache[key] = entry;
+        }
+        return entry.panel && entry.panel.IsValid() ? entry.panel : null;
+    }
+
+    function parseSouls(raw) {
+        var text = String(raw || "").replace(/<[^>]*>/g, "").trim();
+        if (!text || text.indexOf("{") !== -1) return null;
+        var compact = text.replace(/\u00a0/g, " ");
+        var match = compact.match(/^(-?\d[\d\s,.]*)\s*([kKmM\u043a\u041a\u043c\u041c])?$/);
+        if (!match) return null;
+        var numStr = match[1].replace(/\s+/g, "");
+        var suffix = match[2] ? match[2].toLowerCase() : "";
+        if (suffix) {
+            numStr = numStr.replace(/,/g, ".");
+        } else if (/^\d{1,3}(,\d{3})+$/.test(numStr)) {
+            numStr = numStr.replace(/,/g, "");
+        } else {
+            numStr = numStr.replace(/,/g, ".");
+        }
+        var value = parseFloat(numStr);
+        if (!isFinite(value)) return null;
+        if (suffix === "k" || suffix === "\u043a") value *= 1000;
+        else if (suffix === "m" || suffix === "\u043c") value *= 1000000;
+        return value;
+    }
+
+    function readTeamScore(scorePanel) {
+        if (!scorePanel || !scorePanel.IsValid()) return null;
+        var labels = scorePanel.FindChildrenWithClassTraverse("ScoreLabel");
+        return labels && labels.length > 0 ? parseSouls(labels[0].text) : null;
+    }
+
+    function readPlayerSum(hud, topBar, key, teamId) {
+        var teamPanel = cachedChild(hud, key, topBar, teamId);
+        if (!teamPanel) return null;
+        var labels = teamPanel.FindChildrenWithClassTraverse("SoulsValue");
+        if (!labels || labels.length === 0) return null;
+        var sum = 0;
+        var count = 0;
+        for (var i = 0; i < labels.length; i++) {
+            var value = parseSouls(labels[i].text);
+            if (value !== null) {
+                sum += value;
+                count++;
+            }
+        }
+        return count > 0 ? sum : null;
+    }
+
+    function resolveTeamSouls(hud, topBar, scorePanel, teamCacheKey, teamId) {
+        var scoreValue = readTeamScore(scorePanel);
+        var playerSum = readPlayerSum(hud, topBar, teamCacheKey, teamId);
+        if (playerSum !== null) {
+            if (scoreValue === null) return playerSum;
+            if (Math.abs(playerSum - scoreValue) <= Math.max(1500, scoreValue * 0.1)) {
+                return playerSum;
+            }
+        }
+        return scoreValue;
+    }
+
+    function formatSoulsAmount(absDiff) {
+        if (absDiff < 1000) return String(Math.round(absDiff));
+        return (absDiff / 1000).toFixed(1).replace(/\.0$/, "") + "k";
+    }
+
+    function formatDiff(friendly, enemy) {
+        var diff = Math.round(friendly - enemy);
+        var sign = diff > 0 ? "+" : (diff < 0 ? "-" : "");
+        var soulsText = diff === 0 ? "0" : sign + formatSoulsAmount(Math.abs(diff));
+        if (enemy <= 0) {
+            return diff === 0 ? "0 / 0.0%" : soulsText;
+        }
+        var pct = ((friendly - enemy) / enemy) * 100;
+        if (Math.abs(pct) < 0.05) pct = 0;
+        var pctSign = pct > 0 ? "+" : "";
+        return soulsText + " / " + pctSign + pct.toFixed(1) + "%";
+    }
+
+    function update(hud) {
+        var enabled = settingsStore.get(hud, setting, 0) === 1;
+        hud.SetHasClass("HideTeamSoulsDiff", !enabled);
+
+        var topBar = cachedChild(hud, "topBar", hud, "TopBar");
+        var diffPanel = cachedChild(hud, "diffPanel", topBar, "TeamSoulsDiff");
+        if (!enabled) {
+            if (diffPanel) diffPanel.RemoveClass("TeamSoulsDiffLive");
+            return false;
+        }
+        var diffLabel = cachedChild(hud, "diffLabel", topBar, "TeamSoulsDiffLabel");
+        if (!diffPanel || !diffLabel) return enabled;
+
+        var friendlyScore = cachedChild(hud, "friendlyScore", topBar, "TeamScoreFriendly");
+        var enemyScore = cachedChild(hud, "enemyScore", topBar, "TeamScoreEnemy");
+        if (friendlyScore) {
+            diffPanel.SetHasClass("team1", friendlyScore.BHasClass("team1"));
+            diffPanel.SetHasClass("team2", friendlyScore.BHasClass("team2"));
+        }
+
+        var friendly = resolveTeamSouls(hud, topBar, friendlyScore, "friendlyTeam", "TeamFriendly");
+        var enemy = resolveTeamSouls(hud, topBar, enemyScore, "enemyTeam", "TeamEnemy");
+        if (friendly === null || enemy === null) {
+            diffPanel.RemoveClass("TeamSoulsDiffLive");
+            return true;
+        }
+
+        var text = formatDiff(friendly, enemy);
+        if (diffLabel.text !== text) diffLabel.text = text;
+        diffPanel.AddClass("TeamSoulsDiffLive");
+        return true;
+    }
+
+    function start() {
+        var hud = $.GetContextPanel();
+        settingsStore.watch(hud, [setting, riftTimer.setting], function () {
+            var showSouls = settingsStore.get(hud, setting, 0) === 1;
+            var showRift = settingsStore.get(hud, riftTimer.setting, false);
+            hud.SetHasClass("HemlockTopBarExtraRow", showSouls || showRift);
+        });
+        settingsStore.pollWhileEnabled(hud, [setting], 0.2, update);
+    }
+
+    return { setting: setting, start: start };
+})();
+
+function syncTeamSoulsDiffToggle() {
+    $("#ShowTeamSoulsDiffToggle").checked = settingsStore.get($.GetContextPanel(), teamSoulsDiff.setting, 0) === 1;
+}
+
+function saveTeamSoulsDiffToggle() {
+    cancelPendingReset();
+    var menu = $.GetContextPanel();
+    settingsStore.set(menu, { [teamSoulsDiff.setting]: $("#ShowTeamSoulsDiffToggle").checked ? 1 : 0 });
+}

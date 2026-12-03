@@ -1,0 +1,249 @@
+var classicAbilityBarsKey = "hud.classicAbilityBars";
+
+function classicAbilityBarsEnabled(panel) {
+    return settingsStore.get(panel, classicAbilityBarsKey, 0) === 1;
+}
+
+function startClassicAbilityBars() {
+    var hud = $.GetContextPanel();
+    var rows = [];
+    var views = [];
+    var nextOrder = 0;
+    var column = hud.FindChildTraverse("ClassicBarColumn");
+    var topBar = null;
+    var lastHero = "";
+    var lastCrosshair = null;
+    var lastModifiers = null;
+    var inGameplay = false;
+    var enabled = false;
+    var scheduled = null;
+    hud.SetHasClass("ClassicColumnReady", !!column);
+
+    function resetColumn() {
+        if (column && column.IsValid()) column.RemoveAndDeleteChildren();
+        rows = [];
+        views = [];
+        nextOrder = 0;
+    }
+
+    function escapeMenuOpen() {
+        for (var panel = hud; panel && panel.IsValid(); panel = panel.GetParent()) {
+            if (panel.BHasClass("ShowEscapeMenu")) return true;
+        }
+        return false;
+    }
+
+    function currentHero() {
+        if (!topBar || !topBar.IsValid()) topBar = hud.FindChildTraverse("TopBar");
+        if (!topBar || !topBar.IsValid()) return "";
+        var player = topBar.FindChildrenWithClassTraverse("SpectatorTarget")[0]
+            || topBar.FindChildrenWithClassTraverse("LocalPlayer")[0];
+        if (!player || !player.IsValid()) return "";
+        var label = player.FindChildrenWithClassTraverse("HeroName")[0];
+        return label && label.IsValid() ? String(label.text).trim() : "";
+    }
+
+    function readProgress(fill) {
+        var width = fill.style.width;
+        var percent = typeof width === "string" && /^\s*(\d+(?:\.\d+)?)%\s*$/.exec(width);
+        // A native percentage is available before Panorama applies the next layout pass.
+        // 100% can also be the base stylesheet width, so check the laid-out fill in that case.
+        if (percent && Number(percent[1]) < 100) return Number(percent[1]) / 100;
+        var parent = fill.GetParent();
+        return parent && parent.IsValid() && parent.actuallayoutwidth > 0
+            ? fill.actuallayoutwidth / parent.actuallayoutwidth
+            : NaN;
+    }
+
+    function barParts(panel) {
+        if (!panel.IsValid() || panel.visible === false) return null;
+        var fillId;
+        var trackId;
+        if (panel.BHasClass("ClassicModifier")) {
+            if (panel.BHasClass("hide_progress_bar")) return null;
+            fillId = "modifier_progress";
+            trackId = "bar_container";
+        } else {
+            if (!panel.BHasClass("active")) return null;
+            var textBar = panel.BHasClass("TextAbilityProgress");
+            fillId = textBar ? "ClassicAbilityFill" : "bar_fg";
+            trackId = textBar ? "ClassicAbilityTrack" : "bar_container";
+        }
+        var name = panel.FindChildTraverse("ClassicSourceName");
+        var track = panel.FindChildTraverse(trackId);
+        var fill = track && track.FindChildTraverse(fillId);
+        if (!name || !name.IsValid() || !name.text || !fill || !fill.IsValid()) return null;
+        var progress = readProgress(fill);
+        if (!isFinite(progress)) return null;
+        var channel = panel.FindChildTraverse("channel_and_name");
+        var charged = channel && channel.BHasClass("fully_charged")
+            && channel.FindChildrenWithClassTraverse("charged_text")[0];
+        var stacks = "";
+        if (panel.BHasClass("showStacks")) {
+            var labels = panel.FindChildrenWithClassTraverse("ClassicBarStacks");
+            if (!labels.length) labels = panel.FindChildrenWithClassTraverse("castbar_stacks");
+            stacks = labels.map(function (label) { return label.text; }).join("");
+        }
+        return {
+            name: name.text, status: charged ? charged.text : "", stacks: stacks, fill: fill,
+            progress: Math.min(1, Math.max(0, progress))
+        };
+    }
+
+    function sampleProgress(row, now) {
+        // Native progress can fill or drain. Estimate seconds from the rate of change,
+        // since comparing fill fractions alone reverses timers with different durations.
+        var progress = row.progress;
+        var samples = row.samples;
+        var last = samples[samples.length - 1];
+        if (last && Math.abs(progress - last.progress) > 0.35) samples.length = 0;
+        samples.push({ time: now, progress: progress });
+        while (samples.length > 1 && now - samples[0].time > 0.35) samples.shift();
+
+        var elapsed = now - samples[0].time;
+        var change = progress - samples[0].progress;
+        row.rate = 0;
+        row.expiry = Infinity;
+        if (elapsed < 0.04 || Math.abs(change) < 0.003) return;
+        row.rate = change / elapsed;
+        row.expiry = now + (change > 0 ? 1 - progress : -progress) / row.rate;
+    }
+
+    function createView(index) {
+        var id = "ClassicRow" + index;
+        var panel = $.CreatePanel("Panel", column, id);
+        panel.AddClass("ClassicColumnRow");
+        var header = $.CreatePanel("Panel", panel, id + "Header");
+        header.AddClass("ClassicColumnHeader");
+        var name = $.CreatePanel("Label", header, id + "Name");
+        name.AddClass("ClassicBarName");
+        var stacks = $.CreatePanel("Label", header, id + "Stacks");
+        stacks.AddClass("ClassicBarName");
+        stacks.AddClass("ClassicColumnStacks");
+        var track = $.CreatePanel("Panel", panel, id + "Track");
+        track.AddClass("ClassicBarTrack");
+        var fill = $.CreatePanel("Panel", track, id + "Fill");
+        fill.AddClass("ClassicColumnFill");
+        var status = $.CreatePanel("Label", track, id + "Status");
+        status.AddClass("ClassicColumnStatus");
+        return { panel: panel, name: name, stacks: stacks, fill: fill, status: status };
+    }
+
+    function drawRow(row, index) {
+        var view = views[index];
+        if (!view) view = views[index] = createView(index);
+        if (view.name.text !== row.name) view.name.text = row.name;
+        if (view.status.text !== row.status) view.status.text = row.status;
+        if (view.stacks.text !== row.stacks) view.stacks.text = row.stacks;
+        var progress = row.progress;
+        if (row.displaced) progress += (row.now - row.seenAt) * row.rate;
+        var width = (Math.max(0, Math.min(1, progress)) * 100).toFixed(2) + "%";
+        if (view.width !== width) {
+            view.fill.style.width = width;
+            view.width = width;
+        }
+        if (!view.panel.visible) view.panel.visible = true;
+    }
+
+    function update() {
+        if (!column || !column.IsValid()) {
+            column = hud.FindChildTraverse("ClassicBarColumn");
+            hud.SetHasClass("ClassicColumnReady", !!column);
+            resetColumn();
+            inGameplay = false;
+        }
+        if (!column || escapeMenuOpen() || !(column.actuallayoutwidth > 0)) {
+            if (inGameplay) resetColumn();
+            inGameplay = false;
+            return;
+        }
+
+        var hero = currentHero();
+        var crosshair = hud.FindChildTraverse("crosshair");
+        var modifiers = hud.FindChildTraverse("hud_modifiers");
+        if (!inGameplay || (hero && lastHero && hero !== lastHero) ||
+            crosshair !== lastCrosshair || modifiers !== lastModifiers ||
+            views.some(function (view) {
+                return !view.panel.IsValid() || !view.name.IsValid() || !view.fill.IsValid()
+                    || !view.stacks.IsValid() || !view.status.IsValid();
+            })) {
+            resetColumn();
+        }
+        inGameplay = true;
+        if (hero) lastHero = hero;
+        lastCrosshair = crosshair;
+        lastModifiers = modifiers;
+
+        var previous = rows;
+        var previousLiveCount = previous.filter(function (row) { return !row.displaced; }).length;
+        var now = Date.now() / 1000;
+        var startedTimer = false;
+        rows = [];
+        var sources = crosshair && crosshair.IsValid() && modifiers && modifiers.IsValid()
+            ? crosshair.FindChildrenWithClassTraverse("ClassicBarSource")
+                .concat(modifiers.FindChildrenWithClassTraverse("ClassicBarSource"))
+            : hud.FindChildrenWithClassTraverse("ClassicBarSource");
+        sources.forEach(function (panel) {
+            var parts = barParts(panel);
+            if (!parts) return;
+            var row = previous.find(function (item) { return item.panel === panel && item.name === parts.name; });
+            if (!row) {
+                row = { order: nextOrder++, samples: [] };
+                startedTimer = true;
+            }
+            Object.assign(row, parts, { panel: panel, seenAt: now, displaced: false });
+            sampleProgress(row, now);
+            rows.push(row);
+        });
+        previous.forEach(function (row) {
+            // A newly displayed ability can take over the native panel for an ongoing timer.
+            // Keep the outgoing reading while its measured countdown is still running.
+            if (rows.indexOf(row) !== -1 || !isFinite(row.expiry) || row.expiry <= now) return;
+            var replaced = rows.some(function (live) { return !live.displaced && live.panel === row.panel; });
+            if (!row.displaced && !replaced && !(startedTimer && previousLiveCount === 1)) return;
+            if (!replaced && row.fill.IsValid() && row.fill.BHasClass("finished")) return;
+            row.displaced = true;
+            row.now = now;
+            rows.push(row);
+        });
+        rows.sort(function (a, b) { return a.expiry - b.expiry || a.order - b.order; });
+
+        rows.forEach(drawRow);
+        for (var index = rows.length; index < views.length; index++) {
+            if (views[index].panel.visible) views[index].panel.visible = false;
+        }
+    }
+
+    function refresh() {
+        scheduled = null;
+        if (!hud.IsValid() || !enabled) return;
+        try {
+            update();
+        } finally {
+            if (hud.IsValid() && enabled) scheduled = $.Schedule(rows.length ? 0.05 : 0.1, refresh);
+        }
+    }
+
+    settingsStore.watch(hud, [classicAbilityBarsKey], function () {
+        enabled = classicAbilityBarsEnabled(hud);
+        hud.SetHasClass("ClassicAbilityBarsToggle", enabled);
+        if (enabled) {
+            if (scheduled === null) scheduled = $.Schedule(0, refresh);
+        } else {
+            if (scheduled !== null) $.CancelScheduled(scheduled);
+            scheduled = null;
+            if (inGameplay) resetColumn();
+            inGameplay = false;
+        }
+    });
+}
+
+function syncClassicAbilityBars() {
+    $("#ClassicAbilityBarsToggle").checked = classicAbilityBarsEnabled($.GetContextPanel());
+}
+
+function saveClassicAbilityBars() {
+    cancelPendingReset();
+    var menu = $.GetContextPanel();
+    settingsStore.set(menu, { [classicAbilityBarsKey]: $("#ClassicAbilityBarsToggle").checked ? 1 : 0 });
+}

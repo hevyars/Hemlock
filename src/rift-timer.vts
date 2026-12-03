@@ -1,0 +1,104 @@
+var riftTimer = (function () {
+    var setting = "hud.riftTimer";
+    var firstAppearance = 11 * 60;
+    var respawnInterval = 7 * 60;
+    var spawnVariation = 60;
+    var earlyWarningDuration = 60;
+    var warningDuration = 20;
+
+    function readClock(topBar) {
+        var clock = topBar && topBar.FindChildTraverse("GameTime");
+        var time = clock && String(clock.text).trim().match(/^(\d+):([0-5]\d)$/);
+        return time ? Number(time[1]) * 60 + Number(time[2]) : null;
+    }
+
+    function formatTime(seconds) {
+        var remainder = seconds % 60;
+        return Math.floor(seconds / 60) + ":" + (remainder < 10 ? "0" : "") + remainder;
+    }
+
+    function estimatedWindow(time, lastOpening) {
+        // The first window is measured from the in-world effect. Subsequent
+        // openings have the same interval as successive appearances.
+        var expectedOpening = lastOpening === null
+            ? firstAppearance + earlyWarningDuration + warningDuration
+            : lastOpening + respawnInterval;
+        var earliest = Math.max(0, expectedOpening - spawnVariation - time);
+        var latest = expectedOpening + spawnVariation - time;
+        return latest > 0 ? "~" + formatTime(earliest) + "-" + formatTime(latest) : "";
+    }
+
+    function start() {
+        var topBar;
+        var lastTime = null;
+        var lastOpening = null;
+        var previousPhase = null;
+        var warningDeadline;
+        var warningUpperBound;
+
+        function update(hud) {
+            var enabled = settingsStore.get(hud, setting, false);
+            if (!topBar || !topBar.IsValid()) topBar = hud.FindChildTraverse("TopBar");
+            var timer = topBar && topBar.FindChildTraverse("RiftTimer");
+            var time = enabled ? readClock(topBar) : null;
+
+            if (!enabled || (time !== null && lastTime !== null && time < lastTime)) {
+                lastTime = null;
+                lastOpening = null;
+                previousPhase = null;
+            }
+            if (time === null) {
+                if (timer) timer.RemoveClass("RiftTimerLive");
+                return enabled;
+            }
+            lastTime = time;
+
+            var minimap = hud.FindChildTraverse("hud_minimap");
+            var phase = previousPhase;
+            if (minimap) {
+                var markers = minimap.FindChildrenWithClassTraverse("capture_point");
+                var warning = markers.some(function (marker) { return marker.BHasClass("koth_warning"); });
+                phase = warning ? "warning" : markers.length > 0 ? "active" : "idle";
+                if (phase === "warning" && previousPhase !== "warning") {
+                    warningDeadline = time + warningDuration;
+                    warningUpperBound = previousPhase === null;
+                }
+                if (phase === "active" && previousPhase === "warning") lastOpening = time;
+                previousPhase = phase;
+            }
+
+            var isWarning = phase === "warning";
+            var text = (!isWarning && estimatedWindow(time, lastOpening)) || "…";
+            if (isWarning) {
+                var remaining = warningDeadline - time;
+                if (remaining > 0) text = (warningUpperBound ? "≤" : "") + formatTime(remaining);
+            }
+            if (!timer) return true;
+
+            var rightScore = topBar.FindChildTraverse("TeamScoreEnemy");
+            timer.SetHasClass("team1", !!rightScore && rightScore.BHasClass("team1"));
+            timer.SetHasClass("team2", !!rightScore && rightScore.BHasClass("team2"));
+            timer.SetHasClass("RiftTimerEstimated", !isWarning);
+            var label = timer.FindChildTraverse("RiftTimerLabel");
+            var labelText = "RIFT " + text;
+            if (label && label.text !== labelText) label.text = labelText;
+            timer.AddClass("RiftTimerLive");
+            return true;
+        }
+
+        settingsStore.pollWhileEnabled($.GetContextPanel(), [setting], 0.2, update);
+    }
+
+    return { setting: setting, start: start };
+})();
+
+function syncRiftTimerToggle() {
+    var menu = $.GetContextPanel();
+    $("#ShowRiftTimerToggle").checked = settingsStore.get(menu, riftTimer.setting, false);
+}
+
+function saveRiftTimerToggle() {
+    cancelPendingReset();
+    var menu = $.GetContextPanel();
+    settingsStore.set(menu, { [riftTimer.setting]: $("#ShowRiftTimerToggle").checked });
+}

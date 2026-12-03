@@ -1,0 +1,40 @@
+var swapItemsAndMap = (function () {
+    var setting = "hud.swapItemsAndMap";
+
+    function isEnabled(panel) {
+        return settingsStore.get(panel, setting, 0) === 1;
+    }
+
+    function apply(hud) {
+        if (!hud || !hud.IsValid()) return;
+        var enabled = isEnabled(hud);
+        if (hud.BHasClass("SwapItemsAndMap") === enabled) return;
+        hud.SetHasClass("SwapItemsAndMap", enabled);
+        $.Schedule(0.016, function () {
+            if (hud.IsValid()) minimapLayout.apply(hud, minimapLayout.load(hud));
+        });
+    }
+
+    function start() {
+        var hud = $.GetContextPanel();
+        apply(hud);
+        settingsStore.onRestore(hud, function () {
+            apply(hud);
+        });
+    }
+
+    return { setting: setting, isEnabled: isEnabled, apply: apply, start: start };
+})();
+
+function syncSwapItemsAndMapToggle() {
+    $("#SwapItemsAndMapToggle").checked = swapItemsAndMap.isEnabled($.GetContextPanel());
+}
+
+function saveSwapItemsAndMapToggle() {
+    cancelPendingReset();
+    var menu = $.GetContextPanel();
+    settingsStore.set(menu, {
+        [swapItemsAndMap.setting]: $("#SwapItemsAndMapToggle").checked ? 1 : 0
+    });
+    swapItemsAndMap.apply(minimapLayout.findHud(menu));
+}

@@ -1,0 +1,321 @@
+/* Settings and colors for the top-bar killstreak effect. */
+
+.KillStreakAnim_none #KillStreakParticlePanel,
+.KillStreakAnim_none #KillStreakText { visibility: collapse; }
+
+/* Restore the ordinary top-bar styles while the game still marks a streak. */
+.HudSettingsRoot.KillStreakAnim_none CitadelHudTopBarPlayer.TriggerKillStreak {
+    transform: none;
+    pre-transform-scale2d: 1;
+    z-index: 0;
+    transition-property: pre-transform-scale2d, transform;
+    transition-duration: 0.2s;
+}
+
+.HudSettingsRoot.KillStreakAnim_none CitadelHudTopBarPlayer.TriggerKillStreak.SpectateHover {
+    transition-property: brightness, margin-top;
+    transition-duration: 0.3s;
+}
+
+.KillStreakAnim_none CitadelHudTopBarPlayer.KillStreak.LocalPlayer:not(.Dead) .HeroContentsCoinBackground,
+.KillStreakAnim_none CitadelHudTopBarPlayer.KillStreak.SpectatorTarget:not(.Dead) .HeroContentsCoinBackground,
+.KillStreakAnim_none CitadelHudTopBarPlayer.KillStreak.IsInLocalPlayerLane:not(.Dead) .HeroContentsCoinBackground { wash-color: colorEnemy; }
+
+.KillStreakAnim_none .team1 CitadelHudTopBarPlayer.KillStreak.LocalPlayer:not(.Dead) .HeroContentsCoinBackground,
+.KillStreakAnim_none .team1 CitadelHudTopBarPlayer.KillStreak.SpectatorTarget:not(.Dead) .HeroContentsCoinBackground,
+.KillStreakAnim_none .team1 CitadelHudTopBarPlayer.KillStreak.IsInLocalPlayerLane:not(.Dead) .HeroContentsCoinBackground { wash-color: team1Color; }
+
+.KillStreakAnim_none .team2 CitadelHudTopBarPlayer.KillStreak.LocalPlayer:not(.Dead) .HeroContentsCoinBackground,
+.KillStreakAnim_none .team2 CitadelHudTopBarPlayer.KillStreak.SpectatorTarget:not(.Dead) .HeroContentsCoinBackground,
+.KillStreakAnim_none .team2 CitadelHudTopBarPlayer.KillStreak.IsInLocalPlayerLane:not(.Dead) .HeroContentsCoinBackground { wash-color: team2Color; }
+
+.KillStreakAnim_none .team1 CitadelHudTopBarPlayer.KillStreak.LocalPlayer.healthLow:not(.Dead) .HeroContentsCoinBackground,
+.KillStreakAnim_none .team2 CitadelHudTopBarPlayer.KillStreak.LocalPlayer.healthLow:not(.Dead) .HeroContentsCoinBackground,
+.KillStreakAnim_none .team1 CitadelHudTopBarPlayer.KillStreak.SpectatorTarget.healthLow:not(.Dead) .HeroContentsCoinBackground,
+.KillStreakAnim_none .team2 CitadelHudTopBarPlayer.KillStreak.SpectatorTarget.healthLow:not(.Dead) .HeroContentsCoinBackground,
+.KillStreakAnim_none .team1 CitadelHudTopBarPlayer.KillStreak.IsInLocalPlayerLane.healthLow:not(.Dead) .HeroContentsCoinBackground,
+.KillStreakAnim_none .team2 CitadelHudTopBarPlayer.KillStreak.IsInLocalPlayerLane.healthLow:not(.Dead) .HeroContentsCoinBackground { wash-color: #b02727; }
+
+.KillStreakAnim_none CitadelHudTopBarPlayer.TriggerKillStreak.LocalPlayer:not(.Dead) .HeroContentsCoinBackground,
+.KillStreakAnim_none CitadelHudTopBarPlayer.TriggerKillStreak.SpectatorTarget:not(.Dead) .HeroContentsCoinBackground,
+.KillStreakAnim_none CitadelHudTopBarPlayer.TriggerKillStreak.IsInLocalPlayerLane:not(.Dead) .HeroContentsCoinBackground { opacity: 0.5; }
+
+.KillStreakAnim_none .team1 CitadelHudTopBarPlayer.TriggerKillStreak.LocalPlayer:not(.Dead) .HeroContentsCoinBackground,
+.KillStreakAnim_none .team2 CitadelHudTopBarPlayer.TriggerKillStreak.LocalPlayer:not(.Dead) .HeroContentsCoinBackground,
+.KillStreakAnim_none .team1 CitadelHudTopBarPlayer.TriggerKillStreak.SpectatorTarget:not(.Dead) .HeroContentsCoinBackground,
+.KillStreakAnim_none .team2 CitadelHudTopBarPlayer.TriggerKillStreak.SpectatorTarget:not(.Dead) .HeroContentsCoinBackground { opacity: 1; }
+
+.KillStreakAnim_none .KillStreak .SoulsValueContainer { background-color: offBlack; }
+.KillStreakAnim_none .team1 .KillStreak .SoulsValueContainer { background-color: team1Color; }
+.KillStreakAnim_none .team2 .KillStreak .SoulsValueContainer { background-color: team2Color; }
+.KillStreakAnim_none .KillStreak .SoulsValue { wash-color: none; }
+.KillStreakAnim_none .team1 .KillStreak .SoulsValue { wash-color: team1Foreground; }
+.KillStreakAnim_none .team1 CitadelHudTopBarPlayer.KillStreak:not(.Dead) CitadelHeroBadge .HeroImageBackground { background-color: team1Color; }
+.KillStreakAnim_none .team2 CitadelHudTopBarPlayer.KillStreak:not(.Dead) CitadelHeroBadge .HeroImageBackground { background-color: team2Color; }
+.KillStreakAnim_none .team1 CitadelHudTopBarPlayer.KillStreak.healthLow:not(.Dead) CitadelHeroBadge .HeroImageBackground,
+.KillStreakAnim_none .team2 CitadelHudTopBarPlayer.KillStreak.healthLow:not(.Dead) CitadelHeroBadge .HeroImageBackground { background-color: #b02727; }
+#HemlockNormalHeroImage {
+    width: 100%;
+    height: 100%;
+    opacity-mask: url("s2r://panorama/images/hero_badges/hero_image_mask_psd.vtex");
+    visibility: collapse;
+}
+.KillStreakAnim_none CitadelHudTopBarPlayer.KillStreak:not(.Dead) #HemlockNormalHeroImage.HemlockNormalReady {
+    visibility: visible;
+}
+.KillStreakAnim_none CitadelHudTopBarPlayer.KillStreak:not(.Dead) #HeroImage.HemlockNormalSwap {
+    opacity: 0;
+}
+.KillStreakAnim_none CitadelHudTopBarPlayer.KillStreak.healthLow #HemlockNormalHeroImage.HemlockNormalReady {
+    visibility: collapse;
+}
+.KillStreakAnim_none CitadelHudTopBarPlayer.KillStreak.healthLow #HeroImage.HemlockNormalSwap {
+    opacity: 1;
+}
+
+#KillStreakControls { flow-children: right; }
+.KillStreakControl { width: fill-parent-flow(1); height: fit-children; flow-children: down; vertical-align: bottom; }
+.KillStreakControl .SettingInfo { margin-bottom: 4px; }
+#KillStreakAnimationControl { margin-right: 16px; }
+
+#KillStreakAnimRow {
+    width: 100%;
+    flow-children: right;
+}
+.KillStreakAnimOption {
+    width: fill-parent-flow(1);
+    height: 26px;
+    margin-right: 6px;
+    padding: 0px 8px;
+    background-color: #222222;
+    border: 0px;
+    border-radius: 0px;
+    box-shadow: none;
+    transition-property: background-color;
+    transition-duration: 0.14s;
+}
+.KillStreakAnimOption.KillStreakAnimLast { margin-right: 0px; }
+.KillStreakAnimOption:hover,
+.KillStreakAnimOption:focus { background-color: #2B2B2B; }
+.KillStreakAnimOption.KillStreakAnimSelected { background-color: #2E834E; }
+.KillStreakAnimOption Label {
+    align: center center;
+    text-align: center;
+    font-size: 17px;
+    color: #81796C;
+    white-space: nowrap;
+}
+.KillStreakAnimOption:hover Label,
+.KillStreakAnimOption:focus Label { brightness: 1.3; }
+.KillStreakAnimOption.KillStreakAnimSelected Label { color: #C3B9A3; }
+
+#KillStreakColorPicker,
+#StatusIconColorPicker,
+#HealthBarColorPicker,
+#ReloadColorPicker {
+    width: 100%;
+    height: 26px;
+    padding: 0px 8px;
+    background-color: #222222;
+    background-image: none;
+    border: 0px;
+    border-radius: 0px;
+    box-shadow: none;
+}
+#SettingsOverlay:not(.KillStreakColorMenuOpen) #KillStreakColorPicker:enabled:hover,
+#SettingsOverlay.KillStreakColorMenuOpen:not(.KillStreakColorOptionHovered) #KillStreakColorPicker,
+#SettingsOverlay:not(.StatusIconColorMenuOpen) #StatusIconColorPicker:enabled:hover,
+#SettingsOverlay:not(.HealthBarColorMenuOpen) #HealthBarColorPicker:enabled:hover,
+#SettingsOverlay:not(.ReloadColorMenuOpen) #ReloadColorPicker:enabled:hover,
+#SettingsOverlay.StatusIconColorMenuOpen:not(.StatusIconColorOptionHovered) #StatusIconColorPicker,
+#SettingsOverlay.HealthBarColorMenuOpen:not(.HealthBarColorOptionHovered) #HealthBarColorPicker,
+#SettingsOverlay.ReloadColorMenuOpen:not(.ReloadColorOptionHovered) #ReloadColorPicker { background-color: #2B2B2B; }
+#KillStreakColorPicker:disabled,
+#StatusIconColorPicker:disabled,
+#HealthBarColorPicker:disabled,
+#ReloadColorPicker:disabled { opacity: 0.45; }
+#SettingsWindow #KillStreakColorValue,
+#SettingsWindow #StatusIconColorValue,
+#SettingsWindow #HealthBarColorValue,
+#SettingsWindow #ReloadColorValue,
+#KillStreakColorOptions Label,
+#StatusIconColorOptions Label,
+#HealthBarColorOptions Label,
+#ReloadColorOptions Label {
+    width: 100%;
+    margin: 0px;
+    padding: 0px;
+    vertical-align: center;
+    font-family: sans;
+    font-size: 17px;
+    font-weight: bold;
+    color: #81796C;
+    text-align: center;
+    text-transform: uppercase;
+    text-shadow: none;
+}
+#SettingsOverlay:not(.KillStreakColorMenuOpen) #KillStreakColorPicker:enabled:hover Label,
+#SettingsOverlay.KillStreakColorMenuOpen:not(.KillStreakColorOptionHovered) #KillStreakColorPicker Label,
+#SettingsOverlay:not(.StatusIconColorMenuOpen) #StatusIconColorPicker:enabled:hover Label,
+#SettingsOverlay:not(.HealthBarColorMenuOpen) #HealthBarColorPicker:enabled:hover Label,
+#SettingsOverlay:not(.ReloadColorMenuOpen) #ReloadColorPicker:enabled:hover Label,
+#SettingsOverlay.StatusIconColorMenuOpen:not(.StatusIconColorOptionHovered) #StatusIconColorPicker Label,
+#SettingsOverlay.HealthBarColorMenuOpen:not(.HealthBarColorOptionHovered) #HealthBarColorPicker Label,
+#SettingsOverlay.ReloadColorMenuOpen:not(.ReloadColorOptionHovered) #ReloadColorPicker Label { brightness: 1.3; }
+
+#KillStreakColorDismiss {
+    width: 100%;
+    height: 100%;
+    background-color: transparent;
+    border: 0px;
+    visibility: collapse;
+}
+
+#KillStreakColorPickerMenu,
+#StatusIconColorPickerMenu,
+#HealthBarColorPickerMenu,
+#ReloadColorPickerMenu {
+    width: 240px;
+    height: fit-children;
+    ignore-parent-flow: true;
+    flow-children: none;
+    overflow: squish scroll;
+    visibility: collapse;
+    background-color: #222222;
+    z-index: 1;
+}
+
+#SettingsOverlay.KillStreakColorMenuOpen > #KillStreakColorDismiss,
+#SettingsOverlay.StatusIconColorMenuOpen > #KillStreakColorDismiss,
+#SettingsOverlay.HealthBarColorMenuOpen > #KillStreakColorDismiss,
+#SettingsOverlay.ReloadColorMenuOpen > #KillStreakColorDismiss,
+#SettingsOverlay.KillStreakColorMenuOpen #KillStreakColorPickerMenu,
+#SettingsOverlay.StatusIconColorMenuOpen #StatusIconColorPickerMenu,
+#SettingsOverlay.HealthBarColorMenuOpen #HealthBarColorPickerMenu,
+#SettingsOverlay.ReloadColorMenuOpen #ReloadColorPickerMenu {
+    visibility: visible;
+}
+#SettingsOverlay.KillStreakColorMenuOpen #SettingsShell,
+#SettingsOverlay.StatusIconColorMenuOpen #SettingsShell,
+#SettingsOverlay.HealthBarColorMenuOpen #SettingsShell,
+#SettingsOverlay.ReloadColorMenuOpen #SettingsShell { z-index: 1; }
+
+#KillStreakColorOptions,
+#StatusIconColorOptions,
+#HealthBarColorOptions,
+#ReloadColorOptions {
+    width: 100%;
+    height: fit-children;
+    flow-children: down;
+}
+
+#KillStreakColorHighlight,
+#StatusIconColorHighlight,
+#HealthBarColorHighlight,
+#ReloadColorHighlight {
+    width: 100%;
+    height: 26px;
+    background-color: #2B2B2B;
+    visibility: collapse;
+}
+#SettingsOverlay.KillStreakColorOptionHovered #KillStreakColorHighlight,
+#SettingsOverlay.StatusIconColorOptionHovered #StatusIconColorHighlight,
+#SettingsOverlay.HealthBarColorOptionHovered #HealthBarColorHighlight,
+#SettingsOverlay.ReloadColorOptionHovered #ReloadColorHighlight {
+    visibility: visible;
+}
+
+.KillStreakColorOption {
+    width: 100%;
+    height: 26px;
+    padding: 0px 8px;
+    background-color: transparent;
+    border: 0px;
+    border-radius: 0px;
+    box-shadow: none;
+}
+.KillStreakColorOption:hover, #KillStreakColorDismiss:hover { sound: none; }
+.KillStreakColorOption:hover Label { brightness: 1.3; }
+
+/* Color presets for the stock particles, portrait, souls badge and streak text. */
+.KillStreakColor_white #KillStreakParticlePanel { saturation: 0; brightness: 1.5; contrast: 1.05; }
+.HudSettingsRoot.KillStreakColor_white CitadelHudTopBarPlayer.KillStreak.LocalPlayer:not(.Dead) .HeroContentsCoinBackground,
+.HudSettingsRoot.KillStreakColor_white CitadelHudTopBarPlayer.KillStreak.SpectatorTarget:not(.Dead) .HeroContentsCoinBackground,
+.HudSettingsRoot.KillStreakColor_white CitadelHudTopBarPlayer.KillStreak.IsInLocalPlayerLane:not(.Dead) .HeroContentsCoinBackground { wash-color: #FFFFFF; }
+.HudSettingsRoot.KillStreakColor_white CitadelHudTopBarPlayer.KillStreak .SoulsValueContainer { background-color: #F2F5F7; }
+.HudSettingsRoot.KillStreakColor_white #KillStreakText .KillStreakNum,
+.HudSettingsRoot.KillStreakColor_white #KillStreakText .KillStreakLabel { color: #FFFFFF; }
+
+.KillStreakColor_0 #KillStreakParticlePanel { hue-rotation: 202deg; }
+.HudSettingsRoot.KillStreakColor_0 CitadelHudTopBarPlayer.KillStreak.LocalPlayer:not(.Dead) .HeroContentsCoinBackground,
+.HudSettingsRoot.KillStreakColor_0 CitadelHudTopBarPlayer.KillStreak.SpectatorTarget:not(.Dead) .HeroContentsCoinBackground,
+.HudSettingsRoot.KillStreakColor_0 CitadelHudTopBarPlayer.KillStreak.IsInLocalPlayerLane:not(.Dead) .HeroContentsCoinBackground { wash-color: #FC7E7E; }
+.HudSettingsRoot.KillStreakColor_0 CitadelHudTopBarPlayer.KillStreak .SoulsValueContainer { background-color: #FB9393; }
+.HudSettingsRoot.KillStreakColor_0 #KillStreakText .KillStreakNum,
+.HudSettingsRoot.KillStreakColor_0 #KillStreakText .KillStreakLabel { color: #F63131; }
+
+.KillStreakColor_30 #KillStreakParticlePanel { hue-rotation: 232deg; }
+.HudSettingsRoot.KillStreakColor_30 CitadelHudTopBarPlayer.KillStreak.LocalPlayer:not(.Dead) .HeroContentsCoinBackground,
+.HudSettingsRoot.KillStreakColor_30 CitadelHudTopBarPlayer.KillStreak.SpectatorTarget:not(.Dead) .HeroContentsCoinBackground,
+.HudSettingsRoot.KillStreakColor_30 CitadelHudTopBarPlayer.KillStreak.IsInLocalPlayerLane:not(.Dead) .HeroContentsCoinBackground { wash-color: #FCBD7E; }
+.HudSettingsRoot.KillStreakColor_30 CitadelHudTopBarPlayer.KillStreak .SoulsValueContainer { background-color: #FBC793; }
+.HudSettingsRoot.KillStreakColor_30 #KillStreakText .KillStreakNum,
+.HudSettingsRoot.KillStreakColor_30 #KillStreakText .KillStreakLabel { color: #F69431; }
+
+.KillStreakColor_45 #KillStreakParticlePanel { hue-rotation: 247deg; }
+.HudSettingsRoot.KillStreakColor_45 CitadelHudTopBarPlayer.KillStreak.LocalPlayer:not(.Dead) .HeroContentsCoinBackground,
+.HudSettingsRoot.KillStreakColor_45 CitadelHudTopBarPlayer.KillStreak.SpectatorTarget:not(.Dead) .HeroContentsCoinBackground,
+.HudSettingsRoot.KillStreakColor_45 CitadelHudTopBarPlayer.KillStreak.IsInLocalPlayerLane:not(.Dead) .HeroContentsCoinBackground { wash-color: #FCDC7E; }
+.HudSettingsRoot.KillStreakColor_45 CitadelHudTopBarPlayer.KillStreak .SoulsValueContainer { background-color: #FBE193; }
+.HudSettingsRoot.KillStreakColor_45 #KillStreakText .KillStreakNum,
+.HudSettingsRoot.KillStreakColor_45 #KillStreakText .KillStreakLabel { color: #F6C531; }
+
+.KillStreakColor_135 #KillStreakParticlePanel { hue-rotation: 337deg; }
+.HudSettingsRoot.KillStreakColor_135 CitadelHudTopBarPlayer.KillStreak.LocalPlayer:not(.Dead) .HeroContentsCoinBackground,
+.HudSettingsRoot.KillStreakColor_135 CitadelHudTopBarPlayer.KillStreak.SpectatorTarget:not(.Dead) .HeroContentsCoinBackground,
+.HudSettingsRoot.KillStreakColor_135 CitadelHudTopBarPlayer.KillStreak.IsInLocalPlayerLane:not(.Dead) .HeroContentsCoinBackground { wash-color: #7EFC9D; }
+.HudSettingsRoot.KillStreakColor_135 CitadelHudTopBarPlayer.KillStreak .SoulsValueContainer { background-color: #93FBAD; }
+.HudSettingsRoot.KillStreakColor_135 #KillStreakText .KillStreakNum,
+.HudSettingsRoot.KillStreakColor_135 #KillStreakText .KillStreakLabel { color: #31F663; }
+
+.KillStreakColor_195 #KillStreakParticlePanel { hue-rotation: 37deg; }
+.HudSettingsRoot.KillStreakColor_195 CitadelHudTopBarPlayer.KillStreak.LocalPlayer:not(.Dead) .HeroContentsCoinBackground,
+.HudSettingsRoot.KillStreakColor_195 CitadelHudTopBarPlayer.KillStreak.SpectatorTarget:not(.Dead) .HeroContentsCoinBackground,
+.HudSettingsRoot.KillStreakColor_195 CitadelHudTopBarPlayer.KillStreak.IsInLocalPlayerLane:not(.Dead) .HeroContentsCoinBackground { wash-color: #7EDCFC; }
+.HudSettingsRoot.KillStreakColor_195 CitadelHudTopBarPlayer.KillStreak .SoulsValueContainer { background-color: #93E1FB; }
+.HudSettingsRoot.KillStreakColor_195 #KillStreakText .KillStreakNum,
+.HudSettingsRoot.KillStreakColor_195 #KillStreakText .KillStreakLabel { color: #31C5F6; }
+
+.KillStreakColor_225 #KillStreakParticlePanel { hue-rotation: 67deg; }
+.HudSettingsRoot.KillStreakColor_225 CitadelHudTopBarPlayer.KillStreak.LocalPlayer:not(.Dead) .HeroContentsCoinBackground,
+.HudSettingsRoot.KillStreakColor_225 CitadelHudTopBarPlayer.KillStreak.SpectatorTarget:not(.Dead) .HeroContentsCoinBackground,
+.HudSettingsRoot.KillStreakColor_225 CitadelHudTopBarPlayer.KillStreak.IsInLocalPlayerLane:not(.Dead) .HeroContentsCoinBackground { wash-color: #7E9DFC; }
+.HudSettingsRoot.KillStreakColor_225 CitadelHudTopBarPlayer.KillStreak .SoulsValueContainer { background-color: #93ADFB; }
+.HudSettingsRoot.KillStreakColor_225 #KillStreakText .KillStreakNum,
+.HudSettingsRoot.KillStreakColor_225 #KillStreakText .KillStreakLabel { color: #3163F6; }
+
+.KillStreakColor_270 #KillStreakParticlePanel { hue-rotation: 112deg; }
+.HudSettingsRoot.KillStreakColor_270 CitadelHudTopBarPlayer.KillStreak.LocalPlayer:not(.Dead) .HeroContentsCoinBackground,
+.HudSettingsRoot.KillStreakColor_270 CitadelHudTopBarPlayer.KillStreak.SpectatorTarget:not(.Dead) .HeroContentsCoinBackground,
+.HudSettingsRoot.KillStreakColor_270 CitadelHudTopBarPlayer.KillStreak.IsInLocalPlayerLane:not(.Dead) .HeroContentsCoinBackground { wash-color: #BD7EFC; }
+.HudSettingsRoot.KillStreakColor_270 CitadelHudTopBarPlayer.KillStreak .SoulsValueContainer { background-color: #C793FB; }
+.HudSettingsRoot.KillStreakColor_270 #KillStreakText .KillStreakNum,
+.HudSettingsRoot.KillStreakColor_270 #KillStreakText .KillStreakLabel { color: #9431F6; }
+
+.KillStreakColor_315 #KillStreakParticlePanel { hue-rotation: 157deg; }
+.HudSettingsRoot.KillStreakColor_315 CitadelHudTopBarPlayer.KillStreak.LocalPlayer:not(.Dead) .HeroContentsCoinBackground,
+.HudSettingsRoot.KillStreakColor_315 CitadelHudTopBarPlayer.KillStreak.SpectatorTarget:not(.Dead) .HeroContentsCoinBackground,
+.HudSettingsRoot.KillStreakColor_315 CitadelHudTopBarPlayer.KillStreak.IsInLocalPlayerLane:not(.Dead) .HeroContentsCoinBackground { wash-color: #FC7EDC; }
+.HudSettingsRoot.KillStreakColor_315 CitadelHudTopBarPlayer.KillStreak .SoulsValueContainer { background-color: #FB93E1; }
+.HudSettingsRoot.KillStreakColor_315 #KillStreakText .KillStreakNum,
+.HudSettingsRoot.KillStreakColor_315 #KillStreakText .KillStreakLabel { color: #F631C5; }
+
+/* When portrait tint is active, keep the native low-health flash color. */
+.HudSettingsRoot.KillStreakCustomColor .team1 CitadelHudTopBarPlayer.KillStreak.LocalPlayer.healthLow:not(.Dead) .HeroContentsCoinBackground,
+.HudSettingsRoot.KillStreakCustomColor .team2 CitadelHudTopBarPlayer.KillStreak.LocalPlayer.healthLow:not(.Dead) .HeroContentsCoinBackground,
+.HudSettingsRoot.KillStreakCustomColor .team1 CitadelHudTopBarPlayer.KillStreak.SpectatorTarget.healthLow:not(.Dead) .HeroContentsCoinBackground,
+.HudSettingsRoot.KillStreakCustomColor .team2 CitadelHudTopBarPlayer.KillStreak.SpectatorTarget.healthLow:not(.Dead) .HeroContentsCoinBackground,
+.HudSettingsRoot.KillStreakCustomColor .team1 CitadelHudTopBarPlayer.KillStreak.IsInLocalPlayerLane.healthLow:not(.Dead) .HeroContentsCoinBackground,
+.HudSettingsRoot.KillStreakCustomColor .team2 CitadelHudTopBarPlayer.KillStreak.IsInLocalPlayerLane.healthLow:not(.Dead) .HeroContentsCoinBackground {
+    wash-color: #b02727;
+}

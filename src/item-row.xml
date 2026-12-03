@@ -1,0 +1,4 @@
+<Panel id="CrosshairItemRow" hittest="false" hittestchildren="false">
+    <CitadelHudPassiveAbilities id="CrosshairPassiveItems" class="items passive_items" hittest="false" hittestchildren="false" />
+    <ActiveAbilitiesMenu id="CrosshairActiveItems" class="active_abilities" slots="item_1 item_2 item_3 item_4" hittest="false" hittestchildren="false" />
+</Panel>

@@ -1,0 +1,61 @@
+#HitMarkerPreviewReticle #parry_unavailable > #ParryImage,
+#HitMarkerPreviewReticle #parry_unavailable > #ParryCooldownBorder {
+    opacity: 0;
+}
+
+.HudSettingsRoot.HemlockStatusIconColorFromCrosshair #gun_data #parry_unavailable:not(.HemlockCrosshairColorReady) {
+    visibility: collapse;
+}
+
+.HudSettingsRoot.HemlockStatusIconColorFromCrosshair #air_jumps.depleted .air_move_icon--jump:not(.HemlockCrosshairColorReady),
+.HudSettingsRoot.HemlockStatusIconColorFromCrosshair #air_dashes.depleted .air_move_icon--dash:not(.HemlockCrosshairColorReady) {
+    opacity: 0;
+}
+
+.HudSettingsRoot.HemlockStatusIconColor_30 #gun_data #parry_unavailable,
+.HudSettingsRoot.HemlockStatusIconColor_30 #air_jumps.depleted .air_move_icon--jump,
+.HudSettingsRoot.HemlockStatusIconColor_30 #air_dashes.depleted .air_move_icon--dash {
+    wash-color: #F69431;
+}
+
+.HudSettingsRoot.HemlockStatusIconColor_45 #gun_data #parry_unavailable,
+.HudSettingsRoot.HemlockStatusIconColor_45 #air_jumps.depleted .air_move_icon--jump,
+.HudSettingsRoot.HemlockStatusIconColor_45 #air_dashes.depleted .air_move_icon--dash {
+    wash-color: #F6C531;
+}
+
+.HudSettingsRoot.HemlockStatusIconColor_135 #gun_data #parry_unavailable,
+.HudSettingsRoot.HemlockStatusIconColor_135 #air_jumps.depleted .air_move_icon--jump,
+.HudSettingsRoot.HemlockStatusIconColor_135 #air_dashes.depleted .air_move_icon--dash {
+    wash-color: #31F663;
+}
+
+.HudSettingsRoot.HemlockStatusIconColor_195 #gun_data #parry_unavailable,
+.HudSettingsRoot.HemlockStatusIconColor_195 #air_jumps.depleted .air_move_icon--jump,
+.HudSettingsRoot.HemlockStatusIconColor_195 #air_dashes.depleted .air_move_icon--dash {
+    wash-color: #31C5F6;
+}
+
+.HudSettingsRoot.HemlockStatusIconColor_225 #gun_data #parry_unavailable,
+.HudSettingsRoot.HemlockStatusIconColor_225 #air_jumps.depleted .air_move_icon--jump,
+.HudSettingsRoot.HemlockStatusIconColor_225 #air_dashes.depleted .air_move_icon--dash {
+    wash-color: #3163F6;
+}
+
+.HudSettingsRoot.HemlockStatusIconColor_270 #gun_data #parry_unavailable,
+.HudSettingsRoot.HemlockStatusIconColor_270 #air_jumps.depleted .air_move_icon--jump,
+.HudSettingsRoot.HemlockStatusIconColor_270 #air_dashes.depleted .air_move_icon--dash {
+    wash-color: #9431F6;
+}
+
+.HudSettingsRoot.HemlockStatusIconColor_315 #gun_data #parry_unavailable,
+.HudSettingsRoot.HemlockStatusIconColor_315 #air_jumps.depleted .air_move_icon--jump,
+.HudSettingsRoot.HemlockStatusIconColor_315 #air_dashes.depleted .air_move_icon--dash {
+    wash-color: #F631C5;
+}
+
+.HudSettingsRoot.HemlockStatusIconColor_white #gun_data #parry_unavailable,
+.HudSettingsRoot.HemlockStatusIconColor_white #air_jumps.depleted .air_move_icon--jump,
+.HudSettingsRoot.HemlockStatusIconColor_white #air_dashes.depleted .air_move_icon--dash {
+    wash-color: #FFFFFF;
+}

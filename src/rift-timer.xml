@@ -1,0 +1,4 @@
+<Panel id="RiftTimer" class="Right" hittest="false" hittestchildren="false">
+    <Panel class="ScoreBG" />
+    <Label id="RiftTimerLabel" />
+</Panel>

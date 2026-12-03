@@ -1,0 +1,3 @@
+<Button id="EscapePlayButton" class="nav_menu_item primary" hittestchildren="false" onactivate="CitadelShowPlayPage()">
+    <Label text="#menu_play" class="menuButtonLabel" />
+</Button>

@@ -1,0 +1,31 @@
+.HudCompactAspect .gShopOpen .QuickbuyShopSummaryContainer,
+.HudCompactAspect.gShopOpen .QuickbuyShopSummaryContainer
+{
+    horizontal-align: left;
+    margin-left: 0px;
+    margin-right: 0px;
+}
+.HudCompactAspect .gShopOpen .QuickbuyQueueOuter,
+.HudCompactAspect.gShopOpen .QuickbuyQueueOuter,
+.HudCompactAspect .gShopOpen .gShopOpen .QuickbuyQueueOuter
+{
+    horizontal-align: left;
+    margin-left: 0px;
+    margin-right: 0px;
+    margin-bottom: 0px;
+}
+.HudCompactAspect .gShopOpen #QuickBuyQueueContainer,
+.HudCompactAspect.gShopOpen #QuickBuyQueueContainer
+{
+    horizontal-align: left;
+    vertical-align: top;
+    margin-left: 0px;
+    margin-right: 0px;
+    margin-top: 110px;
+    padding-bottom: 0px;
+}
+.HudCompactAspect .gShopOpen .HudQuickbuy,
+.HudCompactAspect.gShopOpen .HudQuickbuy
+{
+    width: 100%;
+}

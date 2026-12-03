@@ -1,0 +1,4 @@
+<Panel id="TeamSoulsDiff" class="TeamSoulsDiff" hittest="false" hittestchildren="false">
+	<Panel class="ScoreBG" />
+	<Label id="TeamSoulsDiffLabel" class="TeamSoulsDiffLabel" text="" />
+</Panel>

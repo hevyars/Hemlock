@@ -1,0 +1,11 @@
+<Panel id="RuneTimers" class="RuneTimersUnavailable" hittest="false" hittestchildren="false">
+    <Panel id="WestRune" class="RuneTimer">
+        <Label />
+    </Panel>
+    <Panel id="EastRune" class="RuneTimer">
+        <Label />
+    </Panel>
+    <Panel id="MidBossTimer">
+        <Label id="MidBossClock" />
+    </Panel>
+</Panel>

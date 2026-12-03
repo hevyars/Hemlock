@@ -1,0 +1,123 @@
+var runeTimers = (function () {
+    var setting = "hud.runeTimers";
+    var spawnInterval = 5 * 60;
+    var powerupClasses = [
+        "active", "powerup_gun", "powerup_survival", "powerup_casting", "powerup_movement", "powerup_souls"
+    ];
+    var cache = {};
+
+    function cachedChild(hud, key, parent, id) {
+        if (cache.hud !== hud) cache = { hud: hud };
+        var entry = cache[key];
+        if (!entry || entry.parent !== parent || !entry.panel || !entry.panel.IsValid()) {
+            entry = { parent: parent, panel: parent ? parent.FindChildTraverse(id) : null };
+            cache[key] = entry;
+        }
+        return entry.panel && entry.panel.IsValid() ? entry.panel : null;
+    }
+
+    function readClock(clock) {
+        var time = clock && String(clock.text).trim().match(/^(\d+):([0-5]\d)$/);
+        return time ? Number(time[1]) * 60 + Number(time[2]) : null;
+    }
+
+    function markerCenter(marker, map) {
+        if (!(marker.actuallayoutwidth > 0 && marker.actuallayoutheight > 0)) return null;
+        var x = marker.actuallayoutwidth / 2;
+        var y = marker.actuallayoutheight / 2;
+        for (var panel = marker; panel && panel !== map; panel = panel.GetParent()) {
+            x += panel.actualxoffset;
+            y += panel.actualyoffset;
+        }
+        return isFinite(x) && isFinite(y) ? { marker: marker, x: x, y: y } : null;
+    }
+
+    function positionTimer(site, x, y) {
+        var overlay = site.GetParent();
+        x /= overlay.actualuiscale_x || 1;
+        y /= overlay.actualuiscale_y || 1;
+        var transform = "translate3d(" + x.toFixed(2) + "px, " + y.toFixed(2) + "px, 0px)";
+        if (site.GetAttributeString("RuneTransform", "") !== transform) {
+            site.style.transform = transform;
+            site.SetAttributeString("RuneTransform", transform);
+        }
+    }
+
+    function updateSite(site, anchor, offsetX, rowOffset, remaining) {
+        var overlay = site.GetParent();
+        var width = overlay.actuallayoutwidth;
+        var x = anchor ? anchor.x - overlay.actualxoffset - width / 2 : offsetX * width;
+        positionTimer(site, x, rowOffset);
+        site.SetHasClass("RuneAvailable", !!anchor && powerupClasses.some(function (name) {
+            return anchor.marker.BHasClass(name);
+        }));
+
+        var seconds = remaining % 60;
+        var text = Math.floor(remaining / 60) + ":" + (seconds < 10 ? "0" : "") + seconds;
+        var label = site.GetChild(0);
+        if (label.text !== text) label.text = text;
+        site.SetHasClass("RuneSoon", remaining <= 20);
+        site.SetHasClass("RuneImminent", remaining <= 10);
+    }
+
+    function update(hud) {
+        var enabled = settingsStore.get(hud, setting, 0) === 1;
+        var midBossEnabled = minimapLayout.midBossTimerEnabled(hud);
+        var active = enabled || midBossEnabled;
+        var minimap = cachedChild(hud, "minimap", hud, "hud_minimap");
+        var overlay = cachedChild(hud, "overlay", minimap, "RuneTimers");
+        if (!overlay) return active;
+
+        var topBar = enabled && cachedChild(hud, "topBar", hud, "TopBar");
+        var gameTime = enabled ? readClock(cachedChild(hud, "gameTime", topBar, "GameTime")) : null;
+        overlay.SetHasClass("RuneTimersUnavailable", gameTime === null);
+        if (!active || !(overlay.actuallayoutwidth > 0 && overlay.actuallayoutheight > 0)) return active;
+
+        var map = overlay.GetParent();
+        var boss = map.FindChildrenWithClassTraverse("mid_boss")[0];
+        var bossCenter = boss && markerCenter(boss, map);
+        var rowOffset = bossCenter ? bossCenter.y - overlay.actualyoffset - overlay.actuallayoutheight / 2 : 0;
+        if (midBossEnabled) {
+            var bossOffset = bossCenter ? bossCenter.x - overlay.actualxoffset - overlay.actuallayoutwidth / 2 : 0;
+            var bossTimer = cachedChild(hud, "bossTimer", overlay, "MidBossTimer");
+            if (bossTimer) positionTimer(bossTimer, bossOffset, rowOffset);
+        }
+        if (gameTime === null) return active;
+
+        var markers = map.FindChildrenWithClassTraverse("bridge_buff")
+            .concat(map.FindChildrenWithClassTraverse("powerup_spawn"));
+        var west;
+        var east;
+        markers.forEach(function (marker) {
+            var center = markerCenter(marker, map);
+            if (!center) return;
+            if (center.x < map.actuallayoutwidth / 2) west = center;
+            else east = center;
+        });
+
+        var remaining = gameTime === 0 ? spawnInterval : (spawnInterval - gameTime % spawnInterval) % spawnInterval;
+        // Midtown spawner X positions relative to the center of the minimap bounds.
+        var westSite = cachedChild(hud, "west", overlay, "WestRune");
+        var eastSite = cachedChild(hud, "east", overlay, "EastRune");
+        if (westSite) updateSite(westSite, west, -0.183, rowOffset, remaining);
+        if (eastSite) updateSite(eastSite, east, 0.183, rowOffset, remaining);
+        return active;
+    }
+
+    function start() {
+        settingsStore.pollWhileEnabled($.GetContextPanel(), [setting, minimapLayout.midBossTimerSetting], 0.2, update);
+    }
+
+    return { setting: setting, start: start };
+})();
+
+function syncRuneTimerToggle() {
+    $("#ShowRuneTimersToggle").checked =
+        settingsStore.get($.GetContextPanel(), runeTimers.setting, 0) === 1;
+}
+
+function saveRuneTimerToggle() {
+    cancelPendingReset();
+    var menu = $.GetContextPanel();
+    settingsStore.set(menu, { [runeTimers.setting]: $("#ShowRuneTimersToggle").checked ? 1 : 0 });
+}

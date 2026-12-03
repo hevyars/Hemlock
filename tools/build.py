@@ -1,0 +1,390 @@
+#!/usr/bin/env python3
+"""Build candidate text-DATA Panorama resources; not Valve's compiler.
+"""
+import argparse
+import hashlib
+from pathlib import Path
+import re
+import struct
+import subprocess
+import sys
+import tempfile
+import xml.etree.ElementTree as ET
+import zlib
+from prepare import (
+    AIR_MOVE_LAYOUT, ASPECT_STYLES, BUTTON_HINT_LAYOUT, CENTER_MODIFIER_LAYOUT, CLASSIC_BAR_LAYOUTS, COMPACT_ASPECT_BUTTON,
+    CLASSIC_PROGRESS_LAYOUTS, DATA_FEED_INFO_LAYOUT,
+    GUN_LAYOUT, GUN_ONLOAD, GUN_SCRIPTS, HERO_BADGE_LAYOUT, HIT_MARKER_LINES,
+    HUD_ONLOAD, HUD_SCRIPTS, ITEM_LAYOUTS, MENU_SCRIPTS, MOD_IMAGES, MOD_STYLES, RELOAD_EFFECT_STYLE,
+    RETICLE_ICON_STYLE, SCRIPTS, SHOP_LAYOUT, SWAP_STYLE_LAYOUTS,
+    TOP_BAR_LAYOUT, TOP_BAR_PLAYER_LAYOUT, VIDEO_SCRIPTS,
+)
+
+ROOT = Path(__file__).resolve().parent.parent
+DEFAULT_GAME = Path(r'C:\Program Files (x86)\Steam\steamapps\common\Deadlock\game')
+LAYOUTS = ('hud_escape_menu', 'hud', 'hud_minimap', TOP_BAR_LAYOUT, TOP_BAR_PLAYER_LAYOUT, HERO_BADGE_LAYOUT,
+           DATA_FEED_INFO_LAYOUT, SHOP_LAYOUT, *ITEM_LAYOUTS, *SWAP_STYLE_LAYOUTS, 'popups/popup_settings',
+           *CLASSIC_BAR_LAYOUTS, GUN_LAYOUT, BUTTON_HINT_LAYOUT, AIR_MOVE_LAYOUT)
+
+def run(args):
+    subprocess.run([str(a) for a in args], check=True)
+
+def resource(text, version, script=False):
+    data = text.encode('utf-8')
+    if not script:
+        data = struct.pack('<IH', zlib.crc32(data) & 0xffffffff, 0) + data
+    return struct.pack('<IHHII4sII', 32 + len(data), 12, version, 8, 1, b'DATA', 12, len(data)) + bytes(4) + data
+
+def compact_layout(text):
+    # Collapse only formatting between tags in attribute-only Panorama layouts.
+    # Preserve layouts with text, CDATA, or explicit whitespace handling.
+    text = re.sub(r'<!--[\s\S]*?-->\s*', '', text)
+    if '<![CDATA[' in text or 'xml:space' in text:
+        return text
+    root = ET.fromstring(text)
+    if any((node.text or '').strip() or (node.tail or '').strip() for node in root.iter()):
+        return text
+    return re.sub(r'>[ \t\r\n]+(?=<)', '>', text).strip()
+
+
+def compact_style(text):
+    text = re.sub(r'/\*[\s\S]*?\*/', '', text)
+    return '\n'.join(line.strip() for line in text.splitlines() if line.strip())
+
+
+def compact_script(text):
+    return '\n'.join(
+        line.strip() for line in text.splitlines()
+        if line.strip() and not line.lstrip().startswith('//')
+    )
+
+
+def validate_layouts(layouts):
+    menu = ET.parse(layouts / 'hud_escape_menu.xml').getroot()
+    hud = ET.parse(layouts / 'hud.xml').getroot()
+    minimap = ET.parse(layouts / 'hud_minimap.xml').getroot()
+    top_bar = ET.parse(layouts / f'{TOP_BAR_LAYOUT}.xml').getroot()
+    top_bar_player = ET.parse(layouts / f'{TOP_BAR_PLAYER_LAYOUT}.xml').getroot()
+    hero_badge = ET.parse(layouts / f'{HERO_BADGE_LAYOUT}.xml').getroot()
+    data_feed_info = ET.parse(layouts / f'{DATA_FEED_INFO_LAYOUT}.xml').getroot()
+    settings = ET.parse(layouts / 'popups/popup_settings.xml').getroot()
+    gun = ET.parse(layouts / f'{GUN_LAYOUT}.xml').getroot()
+    button_hint = ET.parse(layouts / f'{BUTTON_HINT_LAYOUT}.xml').getroot()
+    air_moves = ET.parse(layouts / f'{AIR_MOVE_LAYOUT}.xml').getroot()
+    preview_stage = './/Panel[@id="HitMarkerPreview"]/Panel[@id="HitPreviewStage"]'
+    compact_buttons = settings.findall('.//Panel[@id="AspectRatioPanel"]'
+                                       f'/RadioButton[@id="{COMPACT_ASPECT_BUTTON}"][@group="AspectRatioButtons"]')
+    if len(compact_buttons) != 1 or compact_buttons[0].get("onactivate") is not None:
+        raise ValueError('Generated settings layout is missing the 4:3 aspect ratio button')
+    if settings.find('.//CitadelButton[@id="ApplyResolutionButton"][@visible="false"][@onactivate="CitadelApplyResolutionChoice()"]') is None:
+        raise ValueError('The resolution Apply button must keep the native handler')
+    if settings.find('.//CitadelButton[@id="ApplyCompactResolutionButton"][@onactivate="applyCompactResolution()"]') is None:
+        raise ValueError('The video settings are missing the guarded 4:3 Apply button')
+    for picker in ('ResolutionDropDown', 'CompactResolutionDropDown'):
+        if len(settings.findall(f'.//PopupSettingsSettingsRow[@id="ResolutionPanel"]/CitadelDropDown[@id="{picker}"]')) != 1:
+            raise ValueError(f'The video settings are missing the {picker} picker')
+    if settings.find('.//CitadelDropDown[@id="ResolutionDropDown"][@visible="false"][@hittest="false"][@hittestchildren="false"]') is None:
+        raise ValueError('The native resolution picker must start hidden until its mode is known')
+    shell = './CitadelHudEscapeMenu[@oncancel="handleEscapeMenuCancel()"]/Panel[@id="SettingsOverlay"][@hittest="true"]/Panel[@id="SettingsShell"]'
+    window = shell + '/Panel[@id="SettingsWindow"]'
+    header = window + '/Panel[@id="SettingsTitleBar"]'
+    drag_handle = header + '/Panel[@id="SettingsDragHandle"][@draggable="true"][@hittest="true"]'
+    title = menu.findall(drag_handle + '/Panel[@id="SettingsTitleLogo"][@hittest="false"][@hittestchildren="false"]')
+    if (len(title) != 1 or title[0].get('onactivate') is not None
+            or [(node.tag, node.get('id'), node.get('hittest')) for node in title[0]]
+            != [('Label', 'SettingsTitleHem', 'false'), ('Panel', 'SettingsTitleLock', 'false')]
+            or title[0].find('./Label[@id="SettingsTitleHem"][@text="HEM"][@class="SettingsTitleText"]') is None
+            or title[0].find('./Panel[@id="SettingsTitleLock"][@hittestchildren="false"]'
+                             '/Label[@id="SettingsTitleLockText"][@text="LOCK"][@hittest="false"]'
+                             '[@class="SettingsTitleText SettingsTitleLockText"]') is None):
+        raise ValueError('Expected HEM text and a clipped LOCK text container in the draggable title bar')
+    body = window + '/Panel[@id="SettingsWindowBody"]'
+    content = body + '/Panel[@id="SettingsContent"]'
+    general = content + '/Panel[@id="SettingsGeneralPane"]'
+    camera = general + '/Panel[@id="CameraSettings"]'
+    health_bar = general + '/Panel[@id="GeneralToggleSettings"]/Panel[@id="HealthBarSettings"]'
+    map_pane = content + '/Panel[@id="SettingsMinimapPane"]'
+    hit_editor = content + '/Panel[@id="SettingsInterfacePane"]/Panel/Panel[@id="HitMarkerEditor"]'
+    headings = menu.findall(content + '//Panel[@class="SettingsOptionGroupHeading"]')
+    for heading in headings:
+        titles = heading.findall('./Label[@class="SettingsOptionGroupTitle"][@text]')
+        if len(titles) != 1:
+            raise ValueError('Each settings section heading must have one native text label')
+    if menu.find(general + '//Label[@class="SettingsOptionGroupTitle"][@text="general"]') is not None:
+        raise ValueError('The General tab title must not be repeated inside its pane')
+    for name, text in (('General', 'general'), ('Minimap', 'minimap'), ('Interface', 'crosshair')):
+        row = f'{body}/Panel[@id="SettingsTabs"]/Panel/Panel[@id="Settings{name}TabRow"]'
+        tab = row + f'/Button[@id="Settings{name}Tab"][@hittestchildren="false"][@onactivate="selectSettingsTab(\'{name}\')"]'
+        pane = f'{content}/Panel[@id="Settings{name}Pane"]'
+        buttons = menu.findall(tab)
+        if len(buttons) != 1 or len(menu.findall(pane)) != 1:
+            raise ValueError(f'Generated menu is missing the {name} tab or pane')
+        label = f'./Label[@class="SettingsTabLabel"][@hittest="false"][@text="{text}"]'
+        if len(buttons[0]) != 1 or buttons[0].find(label) is None:
+            raise ValueError(f'Generated {name} tab must contain only its native text label')
+    for root, selector in (
+        (gun, f'./styles/include[@src="{RELOAD_EFFECT_STYLE}"]'),
+        (gun, './/Panel[@id="reticle_status"]/Image[@id="attackDelayedReloading"]'),
+        (gun, './/Panel[@id="parry_unavailable"]/Panel[@id="ParryImage"]'),
+        (gun, './/Panel[@id="parry_unavailable"]/Panel[@id="ParryCooldownBorder"]'),
+        (air_moves, './/Panel[@id="air_moves"]/Panel[@id="air_jumps"]/Panel[@class="air_move_icon air_move_icon--jump"]'),
+        (air_moves, './/Panel[@id="air_moves"]/Panel[@id="air_dashes"]/Panel[@class="air_move_icon air_move_icon--dash"]'),
+        (gun, './/Panel[@id="reticle_status"]/Panel[@id="HemlockReloadEffect"]'
+              '[@hittest="false"][@hittestchildren="false"]'),
+        (gun, './/Panel[@id="HemlockReloadEffect"]/Label[@id="HemlockReloadTimer"][@hittest="false"]'),
+        (button_hint, './Citadel_AbilityHUDElement_ButtonHint/Panel[@id="BottomContainer"]'),
+        (settings, './PopupSettings[@onload="bindCompactVideoSettings()"]'),
+        (menu, './/Panel[@id="EscapeMenuActions"][@hittest="false"]/Button[@id="EscapePlayButton"][@hittestchildren="false"][@onactivate="CitadelShowPlayPage()"]/Label[@text="#menu_play"]'),
+        (menu, './/Panel[@id="EscapeMenuActions"]/Button[@id="EscapeWatchButton"][@hittestchildren="false"][@onactivate="CitadelShowWatchPage( true )"]/Label[@text="#menu_watch"]'),
+        (menu, './/Panel[@id="EscapeMenuActions"]/Button[@id="changehero"][@hittestchildren="false"][@onactivate="CitadelEscapeMenuChangeHero()"]/Label[@text="#menu_changehero"]'),
+        (menu, './/Panel[@id="EscapeMenuActions"]/Panel[@id="SubOptions"][@hittest="false"]'),
+        (menu, './/Button[@id="HudSettingsButton"][@onactivate="openSettingsOverlay()"]/Label[@text="HEMLOCK"]'),
+        (menu, header + '/Button[@id="SettingsCloseButton"][@onactivate="closeSettingsOverlay()"]'),
+        (menu, './CitadelHudEscapeMenu/CitadelBindingButton[@id="EscapeButton"][@action="MenuBack"][@onactivate="handleEscapeMenuCancel()"]'),
+        (menu, body + '/Panel[@id="SettingsTabs"]/Panel[@id="SettingsResetRow"]/Button[@id="SettingsResetButton"][@class="SettingsResetButton"][@onactivate="confirmSettingsReset()"][@hittestchildren="false"]/Label[@class="SettingsResetLabel"][@text="reset"]'),
+        (menu, './/Button[@id="SettingsResetButton"]/Label[@class="SettingsResetPrompt"][@text="confirm?"]'),
+        (menu, window + '/CitadelSettingsSlider[@id="MenuAspectRatioMirror"][@convar="r_aspectratio"][@max="2.60"][@updateonvaluechange="true"]'),
+        (menu, window + '/CitadelSettingsSlider[@id="HeroFovMirror"][@convar="citadel_camera_hero_fov"][@min="75"][@max="90"][@updateonvaluechange="true"]'),
+        (menu, ".//ToggleButton[@id='ShowCrosshairPassiveItems'][@onactivate=\"saveItemSettings('passives')\"]"),
+        (menu, ".//ToggleButton[@id='ShowCrosshairActiveItems'][@onactivate=\"saveItemSettings('actives')\"]"),
+        (menu, content + '/Panel[@id="SettingsInterfacePane"]//ToggleButton[@id="ReloadTimerToggle"]'
+              '[@onactivate="saveReloadAppearance(false)"]'),
+        (menu, content + '/Panel[@id="SettingsInterfacePane"]//ToggleButton[@id="HideReloadRingToggle"]'
+              '[@enabled="false"][@onactivate="saveReloadAppearance(true)"]'),
+        (menu, content + '/Panel[@id="SettingsInterfacePane"]/Panel[@id="CrosshairCooldownSettings"]'
+              '/Panel[@id="StatusIconSettingsColumn"]//ToggleButton[@id="StatusIconColorToggle"]'
+              '[@onactivate="saveStatusIconColor()"]'),
+        (menu, './/Panel[@id="HitMarkerSectionHeading"]/Button[@id="ResetHitMarkers"][@class="SettingsResetButton"][@onactivate="hitMarkerEditor.confirmReset()"][@hittestchildren="false"]/Label[@class="SettingsResetLabel"][@text="restore defaults"]'),
+        (menu, './/Button[@id="ResetHitMarkers"]/Label[@class="SettingsResetPrompt"][@text="confirm?"]'),
+        (menu, hit_editor + '/Panel[@id="HitMarkerPreviewColumn"]/ToggleButton[@id="HitMarkersEnabled"][@onactivate="hitMarkerEditor.saveEnabled()"]'),
+        (menu, hit_editor + '/Panel[@id="HitMarkerPreviewColumn"]/ToggleButton[@id="PreviewCriticalHitToggle"][@onactivate="hitMarkerEditor.previewCritical()"]'),
+        (menu, preview_stage + '/Citadel_AbilityHUDElement_Gun[@id="HitMarkerPreviewReticle"][@is_reticle_preview="true"]'),
+        (settings, './/Panel[@id="ReticlePreviewContainer"]/Citadel_AbilityHUDElement_Gun[@id="ReticlePreview"][@is_reticle_preview="true"]'),
+        (menu, './/ToggleButton[@id="ShowRuneTimersToggle"][@onactivate="saveRuneTimerToggle()"]'),
+        (menu, map_pane + '//ToggleButton[@id="MinimapTabZoomToggle"][@onactivate="saveMinimapTabZoomToggle()"]'),
+        (menu, map_pane + '//Slider[@id="MinimapTabZoom"][@enabled="false"]'),
+        (menu, './/ToggleButton[@id="ShowMidBossTimerToggle"][@onactivate="saveMidBossTimerToggle()"]'),
+        (menu, health_bar + '//ToggleButton[@id="DisableHealthBarShiftToggle"][@onactivate="saveDisableHealthShiftToggle()"]'),
+        (menu, './/ToggleButton[@id="ShowUltimateTimerToggle"][@onactivate="saveUltimateTimerToggle()"]'),
+        (menu, './/ToggleButton[@id="ShowTeamSoulsDiffToggle"][@onactivate="saveTeamSoulsDiffToggle()"]'),
+        (menu, general + '//Panel[@id="GeneralTopBarColumn"]//ToggleButton[@id="ShowRiftTimerToggle"]'
+                         '[@onactivate="saveRiftTimerToggle()"]'),
+        (menu, './/ToggleButton[@id="SwapItemsAndMapToggle"][@onactivate="saveSwapItemsAndMapToggle()"]'),
+        (menu, './/ToggleButton[@id="ClassicAbilityBarsToggle"][@onactivate="saveClassicAbilityBars()"]'),
+        (menu, general + '//Panel[@id="HideoutTestingToolsSetting"]/ToggleButton[@id="HideoutTestingToolsToggle"]'
+                          '[@class="SettingsToggle"][@text="#HeroTesting_TestTools"][@onactivate="setHideoutTestingToolsVisible()"]'),
+        (hud, f'./CitadelHud[@onload="{HUD_ONLOAD}"]'),
+        (hud, './CitadelHud/CitadelSettingsSlider[@id="HudAspectRatioMirror"][@convar="r_aspectratio"]'),
+        (hud, './CitadelHud/CitadelSettingsColorSlider[@id="HudCrosshairColor"]'
+              '[@convar="citadel_crosshair_color"][@hittest="false"][@hittestchildren="false"]'),
+        (hud, './styles/include[@src="s2r://panorama/styles/classic-ability-bars.vcss"]'),
+        (hud, './/Panel[@id="gameplay_hud_alive"]/Panel[@id="ClassicBarColumn"][@hittest="false"][@hittestchildren="false"]'),
+        (hud, './/CitadelHudModifiers[@id="hud_modifiers"][@display_location="center"]'),
+        (hud, './CitadelHud/CitadelHudEscapeMenu[@id="EscapeMenu"]'),
+        (hud, './CitadelHud/Panel[@class="HudCore"]/CitadelHudHideout[@id="CitadelHudHideout"]'),
+        (hud, './CitadelHud/Panel[@class="HudCore"]/CitadelHudHeroTesting[@id="hud_hero_testing"]'),
+        (hud, './/GlobalClassListener[@id="minimap_persp"]//HudMinimap[@id="hud_minimap"]'),
+        (minimap, './Panel[@class="HudMinimap"]/Panel[@id="RuneTimers"][@hittest="false"][@hittestchildren="false"]/Panel[@id="WestRune"]/Label'),
+        (minimap, './Panel[@class="HudMinimap"]/Panel[@id="RuneTimers"]/Panel[@id="EastRune"]/Label'),
+        (minimap, './snippets/snippet[@name="MinimapMidBossSnippet"]/Panel/Panel[@id="NextSpawnTimer"]/Label[@class="midboss_timer"][@text="{s:value}"]'),
+        (minimap, './Panel[@class="HudMinimap"]/Panel[@id="RuneTimers"]/Panel[@id="MidBossTimer"]/Label[@id="MidBossClock"]'),
+        (top_bar, './styles/include[@src="s2r://panorama/styles/settings-overlay.vcss"]'),
+        (top_bar, './/Panel[@class="TeamNetworth"]/Panel[@id="TeamSoulsDiff"][@hittest="false"][@hittestchildren="false"]/Label[@id="TeamSoulsDiffLabel"]'),
+        (top_bar, './/Panel[@class="TeamNetworth"]/Panel[@id="RiftTimer"][@class="Right"]'
+                  '[@hittest="false"][@hittestchildren="false"]/Label[@id="RiftTimerLabel"]'),
+        (minimap, './snippets/snippet[@name="MinimapKothSnippet"]/Panel[@class="map_button ability_castrange capture_point"]'),
+        (top_bar, './/Panel[@id="RejuvenatorTimer"]/Label[@id="MidbossTimerLabel"][@class="midbossTimerLabel"][@text="{s:midboss_timer}"]'),
+        (top_bar_player, './CitadelHudTopBarPlayer[@class="HemlockKillStreakPlayer"]'),
+        (top_bar_player, './/Panel[@id="KillStreakContainer"]/ParticleScenePanel[@id="KillStreakParticlePanel"]'),
+        (top_bar_player, './/Panel[@id="StatusRow"]/Panel[@id="UltimateStatusSlot"]/Panel[@id="UltimateStatus"]/Panel[@id="UltimateAbilityIconMini"]'),
+        (top_bar_player, './/Panel[@id="StatusRow"]/Panel[@id="UltimateStatusSlot"]/Panel[@id="UltimateStatus"]/Panel[@id="UltimateStatusBG"]/Label[@id="UltimateCooldownValue"][@text="{i:ult_cooldown}"]'),
+        (top_bar_player, './/Panel[@id="StatusRow"]/Panel[@id="UltimateStatusSlot"]/Label[@class="UltimateCountdown"][@hittest="false"]'),
+        (data_feed_info, './/Panel[@id="KillerContainer"]/ParticleScenePanel[@id="KillStreakParticlePanel"]'),
+        (hud, './/Panel[@id="AbilitiesContainer"]/CitadelHudPassiveAbilities[@id="hud_passive_items"]'),
+        (hud, './/Panel[@id="gameplay_hud_alive"]/CitadelStatusEffect[@class="under_reticle"]'),
+        (hud, './/Panel[@id="gameplay_hud_alive"]/Panel[@id="CrosshairItemRow"]/CitadelHudPassiveAbilities[@id="CrosshairPassiveItems"]'),
+        (hud, './/Panel[@id="gameplay_hud_alive"]/Panel[@id="CrosshairItemRow"]/ActiveAbilitiesMenu[@id="CrosshairActiveItems"]'),
+    ):
+        if len(root.findall(selector)) != 1:
+            raise ValueError(f'Generated layout is missing a unique element: {selector}')
+    killstreak = general + '//Panel[@id="KillStreakSettings"]'
+    modes = menu.findall(killstreak + '//Panel[@id="KillStreakAnimRow"]/Button')
+    if [button.get('id') for button in modes] != ['KillStreakAnim_stylized', 'KillStreakAnim_none']:
+        raise ValueError('Expected Stylized and None in the killstreak settings')
+    picker = killstreak + '//Button[@id="KillStreakColorPicker"]/Label[@id="KillStreakColorValue"]'
+    if len(menu.findall(picker)) != 1:
+        raise ValueError('Expected one in-window killstreak color picker')
+    for prefix in ('KillStreakColor', 'StatusIconColor', 'ReloadColor', 'HealthBarColor'):
+        popup = shell + f'/Panel[@id="{prefix}PickerMenu"]'
+        options = menu.findall(popup + f'/Panel[@id="{prefix}Options"][@hittest="false"]')
+        if len(options) != 1 or len(options[0]) or len(menu.findall(popup + f'/Panel[@id="{prefix}Highlight"]')) != 1:
+            raise ValueError(f'Expected the {prefix} popup with an empty options container')
+    cooldowns = content + '/Panel[@id="SettingsInterfacePane"]/Panel[@id="CrosshairCooldownSettings"]'
+    for prefix, group in (
+        ('StatusIconColor', cooldowns + '/Panel[@id="StatusIconSettingsColumn"]'),
+        ('ReloadColor', cooldowns + '/Panel[@id="ReloadSettingsColumn"]'),
+        ('HealthBarColor', health_bar + '/Panel[@class="SettingsOptionGroupContent"]/Panel[@id="HealthBarColorRow"]'),
+    ):
+        picker = group + f'//Button[@id="{prefix}Picker"][@enabled="false"]/Label[@id="{prefix}Value"]'
+        toggle = group + f'//ToggleButton[@id="{prefix}Toggle"]'
+        if len(menu.findall(picker)) != 1 or len(menu.findall(toggle)) != 1:
+            raise ValueError(f'Expected the {prefix} toggle and color picker')
+    for root in (gun, air_moves):
+        if len(root.findall(f'./styles/include[@src="{RETICLE_ICON_STYLE}"]')) != 1:
+            raise ValueError('Expected the status icon stylesheet in the reticle layouts')
+    for pane, sliders in (
+        (map_pane, ('MinimapHorizontal', 'MinimapVertical', 'MinimapOpacity', 'MinimapSize', 'MinimapTabZoom')),
+        (general, ('AspectRatio', 'HeroFov')),
+        (hit_editor, ('HitMarkerOffsetX', 'HitMarkerOffsetY', 'HitMarkerSpread', 'HitMarkerRotation', 'HitMarkerLength', 'HitMarkerOpacity')),
+    ):
+        for slider in sliders:
+            control = pane + '//Panel[@class="SettingsRowControl"]/Panel[@class="SettingsSlider"][@hittest="true"][@hittestchildren="true"]'
+            selector = control + f'/Slider[@id="{slider}"][@class="HorizontalSlider"][@direction="horizontal"][@hittest="true"]/..'
+            wrappers = menu.findall(selector)
+            track = f'./Panel[@id="{slider}Track"][@hittest="false"][@hittestchildren="false"]'
+            value = pane + f'//Label[@id="{slider}Value"]'
+            if len(wrappers) != 1 or len(wrappers[0].findall(track)) != 1 or len(menu.findall(value)) != 1:
+                raise ValueError(f'Generated menu is missing the {slider} slider, cell track, or value label')
+    item_layouts = [ET.parse(layouts / f'{name}.xml').getroot() for name in ITEM_LAYOUTS]
+    swap_layouts = [ET.parse(layouts / f'{name}.xml').getroot() for name in SWAP_STYLE_LAYOUTS]
+    for root in (menu, hud, top_bar_player, hero_badge, data_feed_info):
+        if len(root.findall('./styles/include[@src="s2r://panorama/styles/killstreak.vcss"]')) != 1:
+            raise ValueError('Generated layout is missing the killstreak stylesheet include')
+    for name, fragment in ASPECT_STYLES.items():
+        root = ET.parse(layouts / f'{name}.xml').getroot()
+        if len(root.findall(f'./styles/include[@src="s2r://panorama/styles/{fragment}"]')) != 1:
+            raise ValueError(f'Generated {name} is missing the {fragment} stylesheet include')
+    for root in (menu, hud, minimap, top_bar_player, button_hint, *item_layouts, *swap_layouts):
+        stylesheets = root.findall('./styles/include[@src="s2r://panorama/styles/settings-overlay.vcss"]')
+        if len(stylesheets) != 1:
+            raise ValueError('Generated layout is missing the settings overlay stylesheet include')
+    for root, scripts in (
+        (menu, MENU_SCRIPTS), (hud, HUD_SCRIPTS),
+        (settings, VIDEO_SCRIPTS), (gun, GUN_SCRIPTS),
+    ):
+        for script in scripts:
+            if len(root.findall(f'./scripts/include[@src="s2r://panorama/scripts/{script}.vts"]')) != 1:
+                raise ValueError(f'Generated layout is missing the {script} script include')
+    markers = gun.find(
+        f'./Citadel_AbilityHUDElement_Gun[@onload="{GUN_ONLOAD}"]/Panel[@id="gun_data"]'
+        '/Panel[@id="hit_markers"]'
+    )
+    if (markers is None or tuple(child.get('id') for child in markers) != HIT_MARKER_LINES
+            or any('hit_marker' not in child.get('class', '').split() for child in markers)):
+        raise ValueError('Expected the four native hit marker lines in stock order')
+    if gun.find('.//Panel[@id="gun_data"]/Panel[@id="GunGrosshair"][@class="gun_crosshair"]') is None:
+        raise ValueError('Expected the native reticle canvas for aligning the preview')
+    sample = menu.find(preview_stage + '/Panel[@id="HitMarkerSample"]')
+    if sample is None or len(sample) != len(HIT_MARKER_LINES):
+        raise ValueError('Expected four lines in the hit marker preview')
+    for name in CLASSIC_BAR_LAYOUTS:
+        root = ET.parse(layouts / f'{name}.xml').getroot()
+        selectors = ['./styles/include[@src="s2r://panorama/styles/classic-ability-bars.vcss"]']
+        if name == CENTER_MODIFIER_LAYOUT:
+            channel = './CitadelHudModifiers_Entry[@class="ClassicBarSource ClassicModifier"]/Panel[@id="channel_and_name"]'
+            selectors.extend([
+                channel + '/Panel[@id="fancy_progress_container"]',
+                channel + '/Panel[@id="basic_progress_container"]//Panel[@id="modifier_progress"][@context="progress"][@progress="fill_right"]',
+            ])
+        elif name in CLASSIC_PROGRESS_LAYOUTS:
+            channel = './Citadel_AbilityHUDElement_Progress[@class="ability_element_progress ClassicBarSource TextAbilityProgress"]/Panel[@id="channel_and_name"]'
+            selectors.extend([
+                channel + '/Panel[@id="text_container"]/Image[@context="progress"][@progress="clip_right"]',
+                channel + '/Panel[@id="ClassicProgress"]/Panel[@id="ClassicAbilityTrack"]/Panel[@context="progress"][@progress="fill_right"]',
+                channel + '/Panel[@id="hint_container"]',
+            ])
+        else:
+            channel = './Citadel_AbilityHUDElement_Progress[@class="ability_element_progress ClassicBarSource NativeAbilityProgress"]/Panel[@id="channel_and_name"]'
+            selectors.append(channel + '/Panel[@id="bar_container"]//Panel[@id="bar_fg"][@context="progress"][@progress="fill_right"]')
+        selectors.append(channel + '//Label[@id="ClassicSourceName"]')
+        for selector in selectors:
+            if len(root.findall(selector)) != 1:
+                raise ValueError(f'Generated {name} is missing a unique element: {selector}')
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument('--game', type=Path, default=DEFAULT_GAME, help='Deadlock game directory')
+    ap.add_argument('--viewer', type=Path, required=True, help='Source2Viewer-CLI.exe 21.1')
+    args = ap.parse_args()
+    viewer = args.viewer.resolve()
+    gamepak = args.game.resolve() / 'citadel' / 'pak01_dir.vpk'
+    if not viewer.is_file() or not gamepak.is_file():
+        ap.error('Viewer or game/citadel/pak01_dir.vpk not found')
+    build = ROOT / 'build'
+    build.mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix='panorama-build-', dir=build) as temp:
+        temp = Path(temp)
+        stock = temp / 'stock'
+        filters = ','.join([*(f'panorama/layout/{name}.vxml_c' for name in LAYOUTS),
+                            *(f'panorama/styles/{name}.vcss_c' for name in ASPECT_STYLES)])
+        run([viewer, '-i', gamepak, '-f', filters, '-d', '-o', stock, '--quiet'])
+        layouts = stock / 'panorama/layout'
+        prepared = temp / 'source'
+        item_layouts = [layouts / f'{name}.xml' for name in ITEM_LAYOUTS]
+        run([sys.executable, ROOT / 'tools/prepare.py', layouts / 'hud_escape_menu.xml',
+             '--hud', layouts / 'hud.xml', '--minimap', layouts / 'hud_minimap.xml',
+             '--top-bar', layouts / f'{TOP_BAR_LAYOUT}.xml',
+             '--top-bar-player', layouts / f'{TOP_BAR_PLAYER_LAYOUT}.xml',
+             '--hero-badge', layouts / f'{HERO_BADGE_LAYOUT}.xml',
+             '--data-feed-info', layouts / f'{DATA_FEED_INFO_LAYOUT}.xml',
+             '--shop', layouts / f'{SHOP_LAYOUT}.xml',
+             '--settings', layouts / 'popups/popup_settings.xml',
+             '--item-layouts', *item_layouts, '--classic-bars-stock', layouts, '--output', prepared])
+        source = prepared / 'panorama'
+        for name in ASPECT_STYLES:
+            stock_css = (stock / 'panorama/styles' / f'{name}.css').read_text(encoding='utf-8-sig')
+            if '.AspectRatio4x3' in stock_css:
+                raise ValueError(f'Stock {name} already has 4:3 rules; review before patching')
+        validate_layouts(source / 'layout')
+        for name in MOD_STYLES:
+            css = (source / 'styles' / f'{name}.vcss').read_text(encoding='utf-8-sig')
+            if css.count('{') != css.count('}'):
+                raise ValueError(f'Unbalanced stylesheet braces in {name}')
+            css_without_comments = re.sub(r'/\*.*?\*/', '', css, flags=re.S)
+            if re.search(r':not\([^)]*\):not\(', css_without_comments):
+                raise ValueError(f'Panorama does not support chained :not() selectors in {name}')
+        stage = temp / 'stage'
+        images = tuple(source / 'images' / name for name in MOD_IMAGES)
+        for name, compiled, version in (
+            *((f'layout/{name}.xml', f'layout/{name}.vxml_c', 3) for name in LAYOUTS),
+            *((f'styles/{name}.vcss', f'styles/{name}.vcss_c', 3) for name in MOD_STYLES),
+            *((f'scripts/{name}.vts', f'scripts/{name}.vts_c', 2) for name in SCRIPTS),
+            *((f'images/{image.name}', f'images/{image.stem}.vsvg_c', 2) for image in images),
+        ):
+            text = (source / name).read_text(encoding='utf-8-sig')
+            if name.endswith('.xml'):
+                text = compact_layout(text)
+            elif name.endswith('.vcss'):
+                text = compact_style(text)
+            elif name.endswith('.vts'):
+                text = compact_script(text)
+            path = stage / 'panorama' / compiled
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(resource(text, version, script=name.endswith('.vts')))
+        candidate = temp / 'pak01_dir.vpk'
+        run([viewer, '-i', stage, '--vpk_create', candidate, '--quiet'])
+        run([viewer, '-i', candidate, '--vpk_verify'])
+        readback = temp / 'readback'
+        run([viewer, '-i', candidate, '-d', '-o', readback, '--quiet'])
+        validate_layouts(readback / 'panorama/layout')
+        for suffix in (*(f'panorama/styles/{name}.css' for name in MOD_STYLES), *(f'panorama/scripts/{name}.js' for name in SCRIPTS)):
+            if not (readback / suffix).is_file():
+                raise ValueError(f'Missing decompiled resource: {suffix}')
+        for image in images:
+            if (readback / 'panorama/images' / image.name).read_text(encoding='utf-8') != image.read_text(encoding='utf-8'):
+                raise ValueError(f'{image.name} changed during packaging')
+        for layout, fragment in ASPECT_STYLES.items():
+            css = (readback / 'panorama/styles' / fragment.replace('.vcss', '.css')).read_text(encoding='utf-8-sig')
+            if '.HudCompactAspect' not in css:
+                raise ValueError(f'Missing 4:3 rules in {fragment} stylesheet')
+            if layout == SHOP_LAYOUT and '.HudAspect16x10 #Shop' not in css:
+                raise ValueError(f'Missing 16:10 rules in {fragment} stylesheet')
+        output = build / 'pak01_dir.vpk'
+        archive = candidate.read_bytes()
+        digest = hashlib.sha256(archive).hexdigest()
+        candidate.replace(output)
+        print(f'Candidate: {output}\nSize: {len(archive):,} bytes\nSHA-256: {digest}')
+        print('Archive and decompile checks passed; runtime compatibility is not verified.')
+
+if __name__ == '__main__':
+    main()

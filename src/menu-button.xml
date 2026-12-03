@@ -1,0 +1,3 @@
+<Button id="HudSettingsButton" class="nav_menu_item minor" onactivate="openSettingsOverlay()">
+    <Label text="HEMLOCK" class="menuButtonLabel" />
+</Button>

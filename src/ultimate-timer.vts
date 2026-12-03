@@ -1,0 +1,74 @@
+var ultimateTimer = (function () {
+    var setting = "hud.ultimateTimer";
+    var cachedHud = null;
+    var cachedTopBar = null;
+    var cachedSlots = [];
+    var ticksUntilRescan = 0;
+
+    function collectSlots(topBar) {
+        cachedTopBar = topBar;
+        cachedSlots = [];
+        topBar.FindChildrenWithClassTraverse("UltimateCountdown").forEach(function (label) {
+            var iconBackground = label.GetParent().FindChildTraverse("UltimateStatusBG");
+            var source = iconBackground && iconBackground.FindChildTraverse("UltimateCooldownValue");
+            if (source) cachedSlots.push({ label: label, source: source, text: null, counting: null });
+        });
+    }
+
+    function update(hud) {
+        var enabled = settingsStore.get(hud, setting, 0) === 1;
+        hud.SetHasClass("HideUltimateTimers", !enabled);
+        if (!enabled) return false;
+
+        if (cachedHud !== hud || !cachedTopBar || !cachedTopBar.IsValid()) {
+            cachedHud = hud;
+            cachedTopBar = hud.FindChildTraverse("TopBar");
+            ticksUntilRescan = 0;
+        }
+        var topBar = cachedTopBar;
+        if (!topBar || !topBar.IsValid()) return true;
+
+        var stale = ticksUntilRescan <= 0 || cachedSlots.some(function (slot) {
+            return !slot.label.IsValid() || !slot.source.IsValid();
+        });
+        if (stale) {
+            collectSlots(topBar);
+            ticksUntilRescan = 2;
+        } else {
+            ticksUntilRescan--;
+        }
+
+        for (var i = 0; i < cachedSlots.length; i++) {
+            var slot = cachedSlots[i];
+            var value = String(slot.source.text).trim();
+            var seconds = /^\d+$/.test(value) ? Number(value) : 0;
+            var counting = seconds > 0;
+            var text = counting ? String(seconds) : "";
+            if (slot.text !== text) {
+                slot.text = text;
+                if (slot.label.text !== text) slot.label.text = text;
+            }
+            if (slot.counting !== counting) {
+                slot.counting = counting;
+                slot.label.SetHasClass("UltimateCounting", counting);
+            }
+        }
+        return true;
+    }
+
+    function start() {
+        settingsStore.pollWhileEnabled($.GetContextPanel(), [setting], 0.1, update);
+    }
+
+    return { setting: setting, start: start };
+})();
+
+function syncUltimateTimerToggle() {
+    $("#ShowUltimateTimerToggle").checked = settingsStore.get($.GetContextPanel(), ultimateTimer.setting, 0) === 1;
+}
+
+function saveUltimateTimerToggle() {
+    cancelPendingReset();
+    var menu = $.GetContextPanel();
+    settingsStore.set(menu, { [ultimateTimer.setting]: $("#ShowUltimateTimerToggle").checked ? 1 : 0 });
+}

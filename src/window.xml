@@ -1,0 +1,387 @@
+<Panel id="SettingsOverlay" hittest="true">
+    <Button id="KillStreakColorDismiss" onactivate="dismissActiveColorMenu()" hittestchildren="false" />
+    <Panel id="SettingsShell" hittest="false" class="SettingsGeneralSelected">
+        <Panel id="SettingsWindow">
+            <Panel id="SettingsTitleBar">
+                <Panel id="SettingsDragHandle" draggable="true" hittest="true">
+                    <Panel id="SettingsTitleLogo" hittest="false" hittestchildren="false">
+                        <Label id="SettingsTitleHem" class="SettingsTitleText" text="HEM" hittest="false" />
+                        <Panel id="SettingsTitleLock" hittest="false" hittestchildren="false">
+                            <Label id="SettingsTitleLockText" class="SettingsTitleText SettingsTitleLockText" text="LOCK" hittest="false" />
+                        </Panel>
+                    </Panel>
+                </Panel>
+                <Button id="SettingsCloseButton" onactivate="closeSettingsOverlay()" hittestchildren="false">
+                    <Image src="s2r://panorama/images/settings_close_icon.vsvg" hittest="false" class="SettingsIcon" />
+                </Button>
+            </Panel>
+            <Panel id="SettingsWindowBody">
+                <Panel id="SettingsTabs" hittest="false">
+                    <Panel hittest="false" class="SettingsTabGroup">
+                        <Panel id="SettingsGeneralTabRow" class="SettingsTabRow" hittest="false">
+                            <Button id="SettingsGeneralTab" onactivate="selectSettingsTab('General')" hittestchildren="false" class="SettingsTabButton">
+                                <Label text="general" class="SettingsTabLabel" hittest="false" />
+                            </Button>
+                        </Panel>
+                        <Panel id="SettingsMinimapTabRow" class="SettingsTabRow" hittest="false">
+                            <Button id="SettingsMinimapTab" onactivate="selectSettingsTab('Minimap')" hittestchildren="false" class="SettingsTabButton">
+                                <Label text="minimap" class="SettingsTabLabel" hittest="false" />
+                            </Button>
+                        </Panel>
+                        <Panel id="SettingsInterfaceTabRow" class="SettingsTabRow" hittest="false">
+                            <Button id="SettingsInterfaceTab" onactivate="selectSettingsTab('Interface')" hittestchildren="false" class="SettingsTabButton">
+                                <Label text="crosshair" class="SettingsTabLabel" hittest="false" />
+                            </Button>
+                        </Panel>
+                    </Panel>
+                    <Panel class="SettingsTabSpacer" hittest="false" />
+                    <Panel id="SettingsResetRow" class="SettingsTabRow" hittest="false">
+                        <Button id="SettingsResetButton" onactivate="confirmSettingsReset()" hittestchildren="false" class="SettingsResetButton">
+                            <Label text="reset" class="SettingsResetLabel" hittest="false" />
+                            <Label text="confirm?" class="SettingsResetPrompt" hittest="false" />
+                        </Button>
+                    </Panel>
+                </Panel>
+                <Panel id="SettingsContent">
+                    <Panel id="SettingsGeneralPane" class="SettingsPane">
+                        <Panel id="GeneralToggleSettings" class="SettingsOptionGroup">
+                            <Panel id="GeneralHudRow">
+                                <Panel id="GeneralHudColumn" class="SettingsOptionColumn">
+                                    <Panel class="SettingsOptionGroupHeading">
+                                        <Label text="hud" class="SettingsOptionGroupTitle" />
+                                    </Panel>
+                                    <Panel class="SettingsOptionGroupContent">
+                                        <Panel class="ToggleSetting">
+                                            <ToggleButton id="ClassicAbilityBarsToggle" class="SettingsToggle" text="classic ability bars" onactivate="saveClassicAbilityBars()" />
+                                        </Panel>
+                                        <Panel class="ToggleSetting">
+                                            <ToggleButton id="SwapItemsAndMapToggle" class="SettingsToggle" text="swap items and minimap" onactivate="saveSwapItemsAndMapToggle()" />
+                                        </Panel>
+                                        <Panel id="HideoutTestingToolsSetting" class="ToggleSetting">
+                                            <ToggleButton id="HideoutTestingToolsToggle" class="SettingsToggle" text="#HeroTesting_TestTools" onactivate="setHideoutTestingToolsVisible()" />
+                                        </Panel>
+                                    </Panel>
+                                </Panel>
+                                <Panel id="GeneralTopBarColumn" class="SettingsOptionColumn">
+                                    <Panel class="SettingsOptionGroupHeading">
+                                        <Label text="top bar" class="SettingsOptionGroupTitle" />
+                                    </Panel>
+                                    <Panel class="SettingsOptionGroupContent">
+                                        <Panel class="ToggleSetting">
+                                            <ToggleButton id="ShowUltimateTimerToggle" class="SettingsToggle" text="show ultimate cooldown timers" onactivate="saveUltimateTimerToggle()" />
+                                        </Panel>
+                                        <Panel class="ToggleSetting">
+                                            <ToggleButton id="ShowTeamSoulsDiffToggle" class="SettingsToggle" text="show team souls difference" onactivate="saveTeamSoulsDiffToggle()" />
+                                        </Panel>
+                                        <Panel class="ToggleSetting">
+                                            <ToggleButton id="ShowRiftTimerToggle" class="SettingsToggle" text="show unstable rift timer" onactivate="saveRiftTimerToggle()" />
+                                        </Panel>
+                                    </Panel>
+                                </Panel>
+                            </Panel>
+                            <Panel id="HealthBarSettings">
+                                <Panel class="SettingsOptionGroupHeading">
+                                    <Label text="health bar" class="SettingsOptionGroupTitle" />
+                                </Panel>
+                                <Panel class="SettingsOptionGroupContent">
+                                    <Panel class="ToggleSetting">
+                                        <ToggleButton id="DisableHealthBarShiftToggle" class="SettingsToggle" text="disable health bar shift" onactivate="saveDisableHealthShiftToggle()" />
+                                    </Panel>
+                                    <Panel id="HealthBarColorRow">
+                                        <ToggleButton id="HealthBarColorToggle" class="SettingsToggle" text="custom health bar color" onactivate="saveHealthBarColor()" />
+                                        <Button id="HealthBarColorPicker" enabled="false" onactivate="healthBarColorEditor.toggleColorMenu()" hittestchildren="false">
+                                            <Label id="HealthBarColorValue" text="default" hittest="false" />
+                                        </Button>
+                                    </Panel>
+                                </Panel>
+                            </Panel>
+                        </Panel>
+                        <Panel id="KillStreakSettings" class="SettingsOptionGroup">
+                            <Panel id="KillStreakSectionHeading" class="SettingsOptionGroupHeading">
+                                <Label text="killstreak" class="SettingsOptionGroupTitle" />
+                            </Panel>
+                            <Panel id="KillStreakControls" class="SettingsOptionGroupContent">
+                                <Panel id="KillStreakAnimationControl" class="KillStreakControl">
+                                    <Panel class="SettingInfo">
+                                        <Label text="animation" class="SettingName" />
+                                    </Panel>
+                                    <Panel id="KillStreakAnimRow">
+                                        <Button id="KillStreakAnim_stylized" class="KillStreakAnimOption" onactivate="killStreakEditor.setAnim('stylized')" hittestchildren="false">
+                                            <Label text="stylized" hittest="false" />
+                                        </Button>
+                                        <Button id="KillStreakAnim_none" class="KillStreakAnimOption KillStreakAnimLast" onactivate="killStreakEditor.setAnim('none')" hittestchildren="false">
+                                            <Label text="none" hittest="false" />
+                                        </Button>
+                                    </Panel>
+                                </Panel>
+                                <Panel class="KillStreakControl">
+                                    <Button id="KillStreakColorPicker" onactivate="killStreakEditor.toggleColorMenu()" hittestchildren="false">
+                                        <Label id="KillStreakColorValue" text="default" hittest="false" />
+                                    </Button>
+                                </Panel>
+                            </Panel>
+                        </Panel>
+                        <Panel id="CameraSettings" class="SettingsOptionGroup">
+                            <Panel class="SettingsOptionGroupHeading">
+                                <Label text="camera" class="SettingsOptionGroupTitle" />
+                            </Panel>
+                            <Panel class="SettingsOptionGroupContent">
+                                <Panel class="SettingsRowControl">
+                                    <Panel class="SettingInfo">
+                                        <Label text="aspect ratio" class="SettingName" />
+                                        <Label id="AspectRatioValue" class="SettingsSliderValue" text="0" />
+                                    </Panel>
+                                    <Panel class="SettingsSlider" hittest="true" hittestchildren="true">
+                                        <Panel id="AspectRatioTrack" class="SettingsSliderTrack" hittest="false" hittestchildren="false" />
+                                        <Slider id="AspectRatio" class="HorizontalSlider" direction="horizontal" increment="0.0588235294" hittest="true" />
+                                    </Panel>
+                                </Panel>
+                                <Panel class="SettingsRowControl">
+                                    <Panel class="SettingInfo">
+                                        <Label id="HeroFovName" text="#citadel_camera_hero_fov" class="SettingName" />
+                                        <Label id="HeroFovValue" class="SettingsSliderValue" />
+                                    </Panel>
+                                    <Panel class="SettingsSlider" hittest="true" hittestchildren="true">
+                                        <Panel id="HeroFovTrack" class="SettingsSliderTrack" hittest="false" hittestchildren="false" />
+                                        <Slider id="HeroFov" class="HorizontalSlider" direction="horizontal" increment="0.0666666667" hittest="true" />
+                                    </Panel>
+                                </Panel>
+                                <Label text="0 uses automatic aspect ratio" class="SettingsHint" />
+                            </Panel>
+                        </Panel>
+                    </Panel>
+                    <Panel id="SettingsMinimapPane" class="SettingsPane">
+                        <Panel class="SettingsOptionGroup">
+                            <Panel class="SettingsOptionGroupHeading">
+                                <Label text="map layout" class="SettingsOptionGroupTitle" />
+                            </Panel>
+                            <Panel class="SettingsOptionGroupContent">
+                                <Panel class="SettingsRowControl">
+                                    <Panel class="SettingInfo">
+                                        <Label text="horizontal position" class="SettingName" />
+                                        <Label id="MinimapHorizontalValue" class="SettingsSliderValue" />
+                                    </Panel>
+                                    <Panel class="SettingsSlider" hittest="true" hittestchildren="true">
+                                        <Panel id="MinimapHorizontalTrack" class="SettingsSliderTrack" hittest="false" hittestchildren="false" />
+                                        <Slider id="MinimapHorizontal" class="HorizontalSlider" direction="horizontal" increment="0.05" hittest="true" />
+                                    </Panel>
+                                </Panel>
+                                <Panel class="SettingsRowControl">
+                                    <Panel class="SettingInfo">
+                                        <Label text="vertical position" class="SettingName" />
+                                        <Label id="MinimapVerticalValue" class="SettingsSliderValue" />
+                                    </Panel>
+                                    <Panel class="SettingsSlider" hittest="true" hittestchildren="true">
+                                        <Panel id="MinimapVerticalTrack" class="SettingsSliderTrack" hittest="false" hittestchildren="false" />
+                                        <Slider id="MinimapVertical" class="HorizontalSlider" direction="horizontal" increment="0.05" hittest="true" />
+                                    </Panel>
+                                </Panel>
+                                <Panel class="SettingsRowControl">
+                                    <Panel class="SettingInfo">
+                                        <Label text="background opacity" class="SettingName" />
+                                        <Label id="MinimapOpacityValue" class="SettingsSliderValue" />
+                                    </Panel>
+                                    <Panel class="SettingsSlider" hittest="true" hittestchildren="true">
+                                        <Panel id="MinimapOpacityTrack" class="SettingsSliderTrack" hittest="false" hittestchildren="false" />
+                                        <Slider id="MinimapOpacity" class="HorizontalSlider" direction="horizontal" increment="0.05" hittest="true" />
+                                    </Panel>
+                                </Panel>
+                                <Panel id="MapSizeSetting" class="SettingsRowControl">
+                                    <Panel class="SettingInfo">
+                                        <Label text="minimap size" class="SettingName" />
+                                        <Label id="MinimapSizeValue" class="SettingsSliderValue" />
+                                    </Panel>
+                                    <Panel class="SettingsSlider" hittest="true" hittestchildren="true">
+                                        <Panel id="MinimapSizeTrack" class="SettingsSliderTrack" hittest="false" hittestchildren="false" />
+                                        <Slider id="MinimapSize" class="HorizontalSlider" direction="horizontal" increment="0.0333333333" hittest="true" />
+                                    </Panel>
+                                </Panel>
+                                <Panel id="MinimapTabZoomSetting" class="SettingsRowControl">
+                                    <Panel id="MinimapTabZoomToggleRow" class="ToggleSetting">
+                                        <ToggleButton id="MinimapTabZoomToggle" class="SettingsToggle" text="enable tab zoom" onactivate="saveMinimapTabZoomToggle()" />
+                                    </Panel>
+                                    <Panel id="MinimapTabZoomInfo" class="SettingInfo" hittest="false" hittestchildren="false">
+                                        <Label id="MinimapTabZoomValue" class="SettingsSliderValue" />
+                                    </Panel>
+                                    <Panel class="SettingsSlider" hittest="true" hittestchildren="true">
+                                        <Panel id="MinimapTabZoomTrack" class="SettingsSliderTrack" hittest="false" hittestchildren="false" />
+                                        <Slider id="MinimapTabZoom" class="HorizontalSlider" direction="horizontal" increment="0.0333333333" enabled="false" hittest="true" />
+                                    </Panel>
+                                </Panel>
+                            </Panel>
+                        </Panel>
+                        <Panel id="MapTimersSection" class="SettingsOptionGroup">
+                            <Panel class="SettingsOptionGroupHeading">
+                                <Label text="map timers" class="SettingsOptionGroupTitle" />
+                            </Panel>
+                            <Panel class="SettingsOptionGroupContent">
+                                <Panel class="ToggleSetting">
+                                    <ToggleButton id="ShowRuneTimersToggle" class="SettingsToggle" text="show minimap rune timers" onactivate="saveRuneTimerToggle()" />
+                                </Panel>
+                                <Panel class="ToggleSetting">
+                                    <ToggleButton id="ShowMidBossTimerToggle" class="SettingsToggle" text="always show mid-boss timer" onactivate="saveMidBossTimerToggle()" />
+                                </Panel>
+                            </Panel>
+                        </Panel>
+                    </Panel>
+                    <Panel id="SettingsInterfacePane" class="SettingsPane">
+                        <Panel id="CrosshairCooldownSettings" class="SettingsOptionGroup">
+                            <Panel id="ReloadSettingsColumn" class="SettingsCooldownColumn">
+                                <Panel class="SettingsOptionGroupHeading">
+                                    <Label text="reload" class="SettingsOptionGroupTitle" />
+                                </Panel>
+                                <Panel class="SettingsOptionGroupContent">
+                                    <Panel class="ToggleSetting">
+                                        <ToggleButton id="ReloadTimerToggle" class="SettingsToggle" text="show reload timer" onactivate="saveReloadAppearance(false)" />
+                                    </Panel>
+                                    <Panel class="ToggleSetting">
+                                        <ToggleButton id="HideReloadRingToggle" class="SettingsToggle" text="hide reload ring" enabled="false" onactivate="saveReloadAppearance(true)" />
+                                    </Panel>
+                                    <Panel class="ToggleSetting">
+                                        <ToggleButton id="ReloadColorToggle" class="SettingsToggle" text="custom reload color" onactivate="saveReloadColor()" />
+                                    </Panel>
+                                    <Button id="ReloadColorPicker" enabled="false" onactivate="reloadColorEditor.toggleColorMenu()" hittestchildren="false">
+                                        <Label id="ReloadColorValue" text="default" hittest="false" />
+                                    </Button>
+                                </Panel>
+                            </Panel>
+                            <Panel id="StatusIconSettingsColumn" class="SettingsCooldownColumn">
+                                <Panel class="SettingsOptionGroupHeading">
+                                    <Label text="status icons" class="SettingsOptionGroupTitle" />
+                                </Panel>
+                                <Panel class="SettingsOptionGroupContent">
+                                    <Panel class="ToggleSetting">
+                                        <ToggleButton id="StatusIconColorToggle" class="SettingsToggle" text="custom icon color" onactivate="saveStatusIconColor()" />
+                                    </Panel>
+                                    <Button id="StatusIconColorPicker" enabled="false" onactivate="statusIconColorEditor.toggleColorMenu()" hittestchildren="false">
+                                        <Label id="StatusIconColorValue" text="default" hittest="false" />
+                                    </Button>
+                                </Panel>
+                            </Panel>
+                        </Panel>
+                        <Panel class="SettingsOptionGroup">
+                            <Panel id="HitMarkerSectionHeading" class="SettingsOptionGroupHeading">
+                                <Label text="hit markers" class="SettingsOptionGroupTitle" />
+                                <Button id="ResetHitMarkers" onactivate="hitMarkerEditor.confirmReset()" hittestchildren="false" class="SettingsResetButton">
+                                    <Label text="restore defaults" class="SettingsResetLabel" hittest="false" />
+                                    <Label text="confirm?" class="SettingsResetPrompt" hittest="false" />
+                                </Button>
+                            </Panel>
+                            <Panel id="HitMarkerEditor" class="SettingsOptionGroupContent">
+                                <Panel id="HitMarkerControls">
+                                        <Panel class="SettingsRowControl">
+                                            <Panel class="SettingInfo">
+                                                <Label text="horizontal offset" class="SettingName" />
+                                                <Label id="HitMarkerOffsetXValue" class="SettingsSliderValue" />
+                                            </Panel>
+                                            <Panel class="SettingsSlider" hittest="true" hittestchildren="true">
+                                                <Panel id="HitMarkerOffsetXTrack" class="SettingsSliderTrack" hittest="false" hittestchildren="false" />
+                                                <Slider id="HitMarkerOffsetX" class="HorizontalSlider" direction="horizontal" increment="0.0625" hittest="true" />
+                                            </Panel>
+                                        </Panel>
+                                        <Panel class="SettingsRowControl">
+                                            <Panel class="SettingInfo">
+                                                <Label text="vertical offset" class="SettingName" />
+                                                <Label id="HitMarkerOffsetYValue" class="SettingsSliderValue" />
+                                            </Panel>
+                                            <Panel class="SettingsSlider" hittest="true" hittestchildren="true">
+                                                <Panel id="HitMarkerOffsetYTrack" class="SettingsSliderTrack" hittest="false" hittestchildren="false" />
+                                                <Slider id="HitMarkerOffsetY" class="HorizontalSlider" direction="horizontal" increment="0.0625" hittest="true" />
+                                            </Panel>
+                                        </Panel>
+                                        <Panel class="SettingsRowControl">
+                                            <Panel class="SettingInfo">
+                                                <Label text="spread" class="SettingName" />
+                                                <Label id="HitMarkerSpreadValue" class="SettingsSliderValue" />
+                                            </Panel>
+                                            <Panel class="SettingsSlider" hittest="true" hittestchildren="true">
+                                                <Panel id="HitMarkerSpreadTrack" class="SettingsSliderTrack" hittest="false" hittestchildren="false" />
+                                                <Slider id="HitMarkerSpread" class="HorizontalSlider" direction="horizontal" increment="0.1" hittest="true" />
+                                            </Panel>
+                                        </Panel>
+                                        <Panel class="SettingsRowControl">
+                                            <Panel class="SettingInfo">
+                                                <Label text="rotation" class="SettingName" />
+                                                <Label id="HitMarkerRotationValue" class="SettingsSliderValue" />
+                                            </Panel>
+                                            <Panel class="SettingsSlider" hittest="true" hittestchildren="true">
+                                                <Panel id="HitMarkerRotationTrack" class="SettingsSliderTrack" hittest="false" hittestchildren="false" />
+                                                <Slider id="HitMarkerRotation" class="HorizontalSlider" direction="horizontal" increment="0.0555555556" hittest="true" />
+                                            </Panel>
+                                        </Panel>
+                                        <Panel class="SettingsRowControl">
+                                            <Panel class="SettingInfo">
+                                                <Label text="line length" class="SettingName" />
+                                                <Label id="HitMarkerLengthValue" class="SettingsSliderValue" />
+                                            </Panel>
+                                            <Panel class="SettingsSlider" hittest="true" hittestchildren="true">
+                                                <Panel id="HitMarkerLengthTrack" class="SettingsSliderTrack" hittest="false" hittestchildren="false" />
+                                                <Slider id="HitMarkerLength" class="HorizontalSlider" direction="horizontal" increment="0.0833333333" hittest="true" />
+                                            </Panel>
+                                        </Panel>
+                                        <Panel class="SettingsRowControl">
+                                            <Panel class="SettingInfo">
+                                                <Label text="opacity" class="SettingName" />
+                                                <Label id="HitMarkerOpacityValue" class="SettingsSliderValue" />
+                                            </Panel>
+                                            <Panel class="SettingsSlider" hittest="true" hittestchildren="true">
+                                                <Panel id="HitMarkerOpacityTrack" class="SettingsSliderTrack" hittest="false" hittestchildren="false" />
+                                                <Slider id="HitMarkerOpacity" class="HorizontalSlider" direction="horizontal" increment="0.05" hittest="true" />
+                                            </Panel>
+                                        </Panel>
+                                </Panel>
+                                <Panel id="HitMarkerPreviewColumn">
+                                    <Panel id="HitMarkerPreview" hittest="false" hittestchildren="false">
+                                        <Panel id="HitPreviewStage">
+                                            <Citadel_AbilityHUDElement_Gun id="HitMarkerPreviewReticle" is_reticle_preview="true" />
+                                            <Panel id="HitMarkerSample">
+                                                <Panel class="HitPreviewLine" />
+                                                <Panel class="HitPreviewLine" />
+                                                <Panel class="HitPreviewLine" />
+                                                <Panel class="HitPreviewLine" />
+                                            </Panel>
+                                        </Panel>
+                                    </Panel>
+                                    <ToggleButton id="HitMarkersEnabled" class="SettingsToggle" text="show hit markers" onactivate="hitMarkerEditor.saveEnabled()" />
+                                    <ToggleButton id="PreviewCriticalHitToggle" class="SettingsToggle" text="preview critical hit" onactivate="hitMarkerEditor.previewCritical()" />
+                                </Panel>
+                            </Panel>
+                        </Panel>
+                        <Panel class="SettingsOptionGroup">
+                            <Panel class="SettingsOptionGroupHeading">
+                                <Label text="crosshair items" class="SettingsOptionGroupTitle" />
+                            </Panel>
+                            <Panel class="SettingsOptionGroupContent">
+                                <Panel class="ToggleSetting">
+                                    <ToggleButton id="ShowCrosshairPassiveItems" class="SettingsToggle" text="show passive items" onactivate="saveItemSettings('passives')" />
+                                </Panel>
+                                <Panel class="ToggleSetting">
+                                    <ToggleButton id="ShowCrosshairActiveItems" class="SettingsToggle" text="include active items" onactivate="saveItemSettings('actives')" />
+                                </Panel>
+                            </Panel>
+                        </Panel>
+                    </Panel>
+                </Panel>
+            </Panel>
+            <CitadelSettingsSlider id="MenuAspectRatioMirror" class="SettingsMirror" convar="r_aspectratio" min="0" max="2.60" snap="0.05" percentage="false" displayprecision="2" textentry="true" updateonvaluechange="true" hittest="false" hittestchildren="false" />
+            <CitadelSettingsSlider id="HeroFovMirror" class="SettingsMirror" convar="citadel_camera_hero_fov" min="75" max="90" snap="1" percentage="false" displayprecision="0" textentry="true" updateonvaluechange="true" hittest="false" hittestchildren="false" />
+            <Label id="SettingsFooterMeta" class="SettingsHint" text="by hevyars" hittest="false" />
+        </Panel>
+        <Panel id="KillStreakColorPickerMenu">
+            <Panel id="KillStreakColorHighlight" hittest="false" hittestchildren="false" />
+            <Panel id="KillStreakColorOptions" hittest="false" />
+        </Panel>
+        <Panel id="StatusIconColorPickerMenu">
+            <Panel id="StatusIconColorHighlight" hittest="false" hittestchildren="false" />
+            <Panel id="StatusIconColorOptions" hittest="false" />
+        </Panel>
+        <Panel id="ReloadColorPickerMenu">
+            <Panel id="ReloadColorHighlight" hittest="false" hittestchildren="false" />
+            <Panel id="ReloadColorOptions" hittest="false" />
+        </Panel>
+        <Panel id="HealthBarColorPickerMenu">
+            <Panel id="HealthBarColorHighlight" hittest="false" hittestchildren="false" />
+            <Panel id="HealthBarColorOptions" hittest="false" />
+        </Panel>
+    </Panel>
+</Panel>

@@ -1,0 +1,95 @@
+var crosshairItemCache = { hud: null, passives: null, actives: null };
+
+function findCrosshairItemPanel(hud, key, id) {
+    if (crosshairItemCache.hud !== hud) {
+        crosshairItemCache.hud = hud;
+        crosshairItemCache.passives = null;
+        crosshairItemCache.actives = null;
+    }
+    var panel = crosshairItemCache[key];
+    if (!panel || !panel.IsValid()) {
+        panel = hud.FindChildTraverse(id);
+        crosshairItemCache[key] = panel;
+    }
+    return panel && panel.IsValid() ? panel : null;
+}
+
+function collapseItemBindings(panel) {
+    panel.FindChildrenWithClassTraverse("ability_key_container").forEach(function (binding) {
+        if (binding.style.visibility !== "collapse") binding.style.visibility = "collapse";
+    });
+}
+
+function syncItemToggles() {
+    var menu = $.GetContextPanel();
+    $("#ShowCrosshairPassiveItems").checked = settingsStore.get(menu, "items.passives", false);
+    $("#ShowCrosshairActiveItems").checked = settingsStore.get(menu, "items.actives", false);
+    $("#ShowCrosshairActiveItems").enabled = true;
+}
+
+function saveItemSettings(changed) {
+    cancelPendingReset();
+    var menu = $.GetContextPanel();
+    var values = {};
+    if (changed !== "actives") values["items.passives"] = $("#ShowCrosshairPassiveItems").checked;
+    if (changed !== "passives") values["items.actives"] = $("#ShowCrosshairActiveItems").checked;
+    settingsStore.set(menu, values);
+}
+
+function updatePassiveItems(hud) {
+    var root = findCrosshairItemPanel(hud, "passives", "CrosshairPassiveItems");
+    if (root) {
+        var icons = root.FindChildrenWithClassTraverse("ability_container");
+        for (var i = 0; i < icons.length; i++) {
+            var icon = icons[i];
+            if (icon.BHasClass("empty") || icon.BHasClass("Hidden")) continue;
+
+            if (icon.style.opacity !== "1") icon.style.opacity = "1";
+            var subcasts = icon.FindChildTraverse("ability_subcasts");
+            if (subcasts && subcasts.style.visibility !== "collapse") subcasts.style.visibility = "collapse";
+
+            var mask = icon.FindChildTraverse("cooldown_mask");
+            if (mask && mask.style.visibility !== "collapse") mask.style.visibility = "collapse";
+            collapseItemBindings(icon);
+
+            var timers = icon.FindChildrenWithClassTraverse("cooldown_timer");
+            var parent = icon.GetParent();
+            var cooling = icon.BHasClass("cooling_down") ||
+                (parent && parent.BHasClass("cooling_down"));
+            var visibility = cooling ? "visible" : "collapse";
+            for (var j = 0; j < timers.length; j++) {
+                var timer = timers[j];
+                if (timer.style.visibility !== visibility) timer.style.visibility = visibility;
+                if (timer.style.horizontalAlign !== "center") timer.style.horizontalAlign = "center";
+                if (timer.style.verticalAlign !== "center") timer.style.verticalAlign = "center";
+            }
+        }
+    }
+}
+
+function startItemBindings() {
+    var hud = $.GetContextPanel();
+    if (hud.GetAttributeInt("ItemBindingsStarted", 0)) return;
+    hud.SetAttributeInt("ItemBindingsStarted", 1);
+
+    settingsStore.watch(hud, ["items.passives", "items.actives"], function () {
+        var passives = settingsStore.get(hud, "items.passives", false);
+        var actives = settingsStore.get(hud, "items.actives", false);
+        hud.SetHasClass("HideCrosshairItemRow", !passives && !actives);
+        hud.SetHasClass("HideCrosshairPassiveItems", !passives);
+        hud.SetHasClass("HideCrosshairActiveItems", !actives);
+    });
+
+    settingsStore.pollWhileEnabled(hud, ["items.actives"], 1.0, function () {
+        if (!settingsStore.get(hud, "items.actives", false)) return false;
+        var row = findCrosshairItemPanel(hud, "actives", "CrosshairActiveItems");
+        if (row) collapseItemBindings(row);
+        return true;
+    });
+
+    settingsStore.pollWhileEnabled(hud, ["items.passives"], 0.25, function () {
+        if (!settingsStore.get(hud, "items.passives", false)) return false;
+        updatePassiveItems(hud);
+        return true;
+    });
+}

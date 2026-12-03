@@ -1,0 +1,309 @@
+var killStreakEditor = (function () {
+    var animKey = "killstreak.anim";
+    var defaultAnimation = "none";
+    var presetKey = "killstreak.preset";
+    var animations = ["stylized", "none"];
+    var presets = ["stock", "0", "30", "45", "135", "195", "225", "270", "315", "white"];
+    var colorNames = {
+        stock: "default",
+        crosshair: "crosshair color",
+        "0": "red",
+        "30": "orange",
+        "45": "yellow",
+        "135": "green",
+        "195": "cyan",
+        "225": "blue",
+        "270": "purple",
+        "315": "magenta",
+        white: "white"
+    };
+    var colorRowHeight = 26;
+    var dropdowns = [];
+    var portraits = new WeakMap();
+    var watchedPlayers = new WeakSet();
+    var heroCardSlugs = {
+        1: "inferno", 2: "gigawatt", 3: "hornet", 4: "spectre", 6: "bull", 7: "wraith",
+        8: "engineer", 10: "chrono", 11: "sumo", 12: "kelvin", 13: "haze", 14: "astro",
+        15: "bebop", 16: "nano", 17: "archer", 18: "digger", 19: "shiv", 20: "tengu",
+        21: "kali", 25: "warden", 27: "yamato", 31: "lash", 35: "viscous", 48: "wrecker",
+        49: "rutger", 50: "synth", 52: "mirage", 53: "slork", 58: "kali", 59: "vandal",
+        60: "magician", 61: "trapper", 62: "operative", 63: "vampirebat", 64: "drifter",
+        65: "priest", 66: "frank", 67: "bookworm", 69: "doorman", 70: "skyrunner",
+        71: "swan", 72: "punkgoat", 73: "druid", 74: "graf", 75: "fortuna", 76: "necro",
+        77: "fencer", 78: "deadpack", 79: "familiar", 80: "werewolf", 81: "unicorn",
+        83: "nano", 84: "ratking", 85: "chessmaster", 86: "artist", 87: "nurse", 88: "baba"
+    };
+
+    function load(panel) {
+        var anim = settingsStore.get(panel, animKey, defaultAnimation);
+        var preset = settingsStore.get(panel, presetKey, "");
+        if (!preset) {
+            var oldMode = settingsStore.get(panel, "killstreak.colorMode", "stock");
+            preset = oldMode === "hue" ? String(settingsStore.get(panel, "killstreak.hue", -1)) : oldMode;
+        }
+        return {
+            anim: anim === "none" ? "none" : "stylized",
+            preset: presets.indexOf(preset) !== -1 ? preset : "stock"
+        };
+    }
+
+    function startParticlesIn(target) {
+        if (!target || !target.IsValid()) return;
+        if (target.id === "KillStreakParticlePanel") {
+            if (typeof target.StartParticles === "function") target.StartParticles();
+            return;
+        }
+        var childCount = target.GetChildCount();
+        for (var i = 0; i < childCount; i++) startParticlesIn(target.GetChild(i));
+    }
+
+    function removePortrait(player, current) {
+        if (!current) return;
+        portraits.delete(player);
+        if (current.heroImage.IsValid()) current.heroImage.RemoveClass("HemlockNormalSwap");
+        if (current.overlay.IsValid()) {
+            current.overlay.RemoveClass("HemlockNormalReady");
+            current.overlay.DeleteAsync(0);
+        }
+    }
+
+    function syncPortrait(hud, player) {
+        var current = portraits.get(player);
+        if (!hud.BHasClass("KillStreakAnim_none") || !player.BHasClass("KillStreak")) {
+            removePortrait(player, current);
+            return;
+        }
+        // The native portrait stays visible while dead or critically low on health.
+        if (!current && (player.BHasClass("Dead") || player.BHasClass("healthLow"))) return;
+        var badge = player.FindChildTraverse("HeroBadge");
+        var heroImage = badge && badge.FindChildTraverse("HeroImage");
+        var slug = heroImage && heroImage.IsValid() && heroCardSlugs[heroImage.heroid || badge.heroid];
+        if (!slug) {
+            removePortrait(player, current);
+            return;
+        }
+
+        if (!current || current.heroImage !== heroImage || !current.overlay.IsValid()) {
+            removePortrait(player, current);
+            var overlay = $.CreatePanel("Image", heroImage.GetParent(), "HemlockNormalHeroImage", {
+                scaling: "contain",
+                hittest: false
+            });
+            current = { heroImage: heroImage, overlay: overlay };
+            portraits.set(player, current);
+        }
+        if (current.slug !== slug) {
+            current.overlay.SetImage("s2r://panorama/images/heroes/" + slug + "_card_psd.vtex");
+            current.slug = slug;
+        }
+        if (!current.overlay.BHasClass("HemlockNormalReady")) current.overlay.AddClass("HemlockNormalReady");
+        if (!heroImage.BHasClass("HemlockNormalSwap")) heroImage.AddClass("HemlockNormalSwap");
+    }
+
+    function syncPortraits(hud) {
+        var topBar = hud.FindChildTraverse("TopBar");
+        if (!topBar || !topBar.IsValid()) return;
+        var noneMode = hud.BHasClass("KillStreakAnim_none");
+        topBar.FindChildrenWithClassTraverse("HemlockKillStreakPlayer").forEach(function (player) {
+            if (noneMode && !watchedPlayers.has(player)) {
+                watchedPlayers.add(player);
+                $.RegisterEventHandler("StyleClassesChanged", player, function () {
+                    if (hud.IsValid() && player.IsValid()) syncPortrait(hud, player);
+                });
+            }
+            syncPortrait(hud, player);
+        });
+    }
+
+    function applyToHud(hud, settings) {
+        if (!hud || !hud.IsValid()) return;
+        var stylized = settings.anim === "stylized";
+        var resumeParticles = stylized && hud.BHasClass("KillStreakAnim_none");
+        hud.SetHasClass("KillStreakAnim_none", !stylized);
+        hud.SetHasClass("KillStreakCustomColor", stylized && settings.preset !== "stock");
+        for (var i = 1; i < presets.length; i++) {
+            var preset = presets[i];
+            hud.SetHasClass("KillStreakColor_" + preset, stylized && settings.preset === preset);
+        }
+        if (resumeParticles) {
+            startParticlesIn(hud.FindChildTraverse("TopBar") || hud);
+            var dataFeed = hud.FindChildTraverse("DataFeed");
+            if (dataFeed) startParticlesIn(dataFeed);
+        }
+        syncPortraits(hud);
+    }
+
+    function createColorDropdown(config) {
+        var list = config.presets || presets;
+
+        function syncLabel(preset) {
+            var active = list.indexOf(preset) !== -1 ? preset : "stock";
+            $(config.valueId).text = colorNames[active];
+        }
+
+        function closeMenu() {
+            var overlay = $("#SettingsOverlay");
+            if (!overlay || !overlay.BHasClass(config.openClass)) return false;
+            overlay.RemoveClass(config.openClass);
+            overlay.RemoveClass(config.hoverClass);
+            return true;
+        }
+
+        function dismissMenu() {
+            if (closeMenu()) $(config.pickerId).SetFocus();
+        }
+
+        function highlightColor(preset) {
+            var index = list.indexOf(preset);
+            if (index < 0) return;
+            var overlay = $("#SettingsOverlay");
+            if (overlay) overlay.AddClass(config.hoverClass);
+            $(config.highlightId).style.transform = "translateY(" + (index * colorRowHeight) + "px)";
+        }
+
+        function buildOptions() {
+            var options = $(config.optionsId);
+            if (options.GetChildCount()) return;
+            list.forEach(function (preset) {
+                var button = $.CreatePanel("Button", options, "");
+                button.AddClass("KillStreakColorOption");
+                button.hittestchildren = false;
+                var label = $.CreatePanel("Label", button, "");
+                label.text = colorNames[preset];
+                label.hittest = false;
+                function highlight() { highlightColor(preset); }
+                button.SetPanelEvent("onmouseover", highlight);
+                button.SetPanelEvent("onfocus", highlight);
+                button.SetPanelEvent("onactivate", function () { selectColor(preset); });
+            });
+        }
+
+        function toggleColorMenu() {
+            if (closeMenu()) return;
+            for (var i = 0; i < dropdowns.length; i++) {
+                if (dropdowns[i] !== api) dropdowns[i].closeColorMenu();
+            }
+            var overlay = $("#SettingsOverlay");
+            var shell = $("#SettingsShell");
+            var picker = $(config.pickerId);
+            if (!picker.enabled || !picker.IsSizeValid() || !overlay.IsSizeValid()) return;
+
+            var offset = offsetWithin(picker, shell);
+            if (!offset) return;
+            var scaleX = overlay.actualuiscale_x || 1;
+            var scaleY = overlay.actualuiscale_y || 1;
+            var popup = $(config.menuId);
+            var top = shell.actualyoffset + windowOffset.y * scaleY + offset.y;
+            var below = overlay.actuallayoutheight - top - picker.actuallayoutheight;
+            var fullHeight = colorRowHeight * list.length * scaleY;
+            var openAbove = below < fullHeight && top > below;
+            var popupHeight = Math.min(fullHeight, Math.max(0, openAbove ? top : below)) / scaleY;
+            if (popupHeight < colorRowHeight) return;
+            var popupY = openAbove ? offset.y / scaleY - popupHeight : (offset.y + picker.actuallayoutheight) / scaleY;
+            popup.style.height = popupHeight.toFixed(2) + "px";
+            popup.style.width = (picker.actuallayoutwidth / scaleX).toFixed(2) + "px";
+            popup.style.position = (offset.x / scaleX).toFixed(2) + "px " + popupY.toFixed(2) + "px 0px";
+
+            buildOptions();
+            overlay.RemoveClass(config.hoverClass);
+            overlay.AddClass(config.openClass);
+        }
+
+        function selectColor(preset) {
+            if (list.indexOf(preset) < 0 || !closeMenu()) return;
+            var picker = $(config.pickerId);
+            if (!picker.enabled) return;
+            picker.SetFocus();
+            config.onSelect(preset);
+        }
+
+        var api = {
+            syncLabel: syncLabel,
+            closeColorMenu: closeMenu,
+            dismissColorMenu: dismissMenu,
+            toggleColorMenu: toggleColorMenu
+        };
+        dropdowns.push(api);
+        return api;
+    }
+
+    var dropdown = createColorDropdown({
+        pickerId: "#KillStreakColorPicker",
+        valueId: "#KillStreakColorValue",
+        menuId: "#KillStreakColorPickerMenu",
+        optionsId: "#KillStreakColorOptions",
+        openClass: "KillStreakColorMenuOpen",
+        hoverClass: "KillStreakColorOptionHovered",
+        highlightId: "#KillStreakColorHighlight",
+        onSelect: function (preset) {
+            var settings = load(settingsStore.windowRoot($.GetContextPanel()));
+            if (settings.preset === preset) return;
+            cancelPendingReset();
+            settings.preset = preset;
+            commit(settings);
+        }
+    });
+
+    function syncMenu(menu, settings) {
+        animations.forEach(function (name) {
+            var button = $("#KillStreakAnim_" + name);
+            if (button) button.SetHasClass("KillStreakAnimSelected", settings.anim === name);
+        });
+        var picker = $("#KillStreakColorPicker");
+        picker.enabled = settings.anim === "stylized";
+        dropdown.syncLabel(settings.preset);
+        if (!picker.enabled) dropdown.closeColorMenu();
+    }
+
+    function commit(settings) {
+        var menu = $.GetContextPanel();
+        settingsStore.set(settingsStore.windowRoot(menu), {
+            [animKey]: settings.anim,
+            [presetKey]: settings.preset
+        });
+        syncMenu(menu, settings);
+    }
+
+    function openMenu() {
+        var menu = $.GetContextPanel();
+        syncMenu(menu, load(settingsStore.windowRoot(menu)));
+    }
+
+    function setAnim(name) {
+        if (animations.indexOf(name) === -1) return;
+        cancelPendingReset();
+        var button = $("#KillStreakAnim_" + name);
+        if (button) triggerButtonPress(button);
+        var settings = load(settingsStore.windowRoot($.GetContextPanel()));
+        settings.anim = name;
+        commit(settings);
+    }
+
+    function reset() {
+        commit({ anim: defaultAnimation, preset: "stock" });
+    }
+
+    function start() {
+        var hud = $.GetContextPanel();
+        settingsStore.watch(hud, [animKey, presetKey, "killstreak.colorMode", "killstreak.hue"], function () {
+            applyToHud(hud, load(hud));
+        });
+        // Existing players update on class changes. This scan catches rebuilt portraits and new players.
+        settingsStore.pollWhileEnabled(hud, [animKey], 1, function () {
+            if (!hud.BHasClass("KillStreakAnim_none")) return false;
+            syncPortraits(hud);
+            return true;
+        });
+    }
+
+    return {
+        start: start,
+        openMenu: openMenu,
+        createColorDropdown: createColorDropdown,
+        closeColorMenu: dropdown.closeColorMenu,
+        dismissColorMenu: dropdown.dismissColorMenu,
+        toggleColorMenu: dropdown.toggleColorMenu,
+        setAnim: setAnim,
+        reset: reset
+    };
+})();

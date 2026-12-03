@@ -1,0 +1,126 @@
+#HemlockReloadEffect {
+    width: 64px;
+    height: 64px;
+    align: center center;
+    visibility: collapse;
+}
+
+#HemlockReloadTimer {
+    align: center center;
+    width: 64px;
+    text-align: center;
+    font-family: numericOracle;
+    font-size: 27px;
+    font-weight: bold;
+    color: colorEnemy;
+    text-shadow: 0px 0px 5px offBlack;
+}
+
+.nurse_needles #HemlockReloadTimer {
+    color: #80ffd7;
+}
+
+.HemlockReloadTimerEnabled #attackDelayedReloading {
+    opacity: 0;
+}
+
+.reloading.HemlockHideReloadRing #reticle_status_progress_bar_bg,
+.attack_delayed.reloading.HemlockHideReloadRing #attack_delayed_progress_bar,
+.attack_delayed.reloading.HemlockHideReloadRing #active_reload_progress_bar {
+    opacity: 0;
+}
+
+.HemlockReloadTimed #HemlockReloadEffect {
+    visibility: visible;
+}
+
+/* A neutral arc lets the live color use wash-color, which Panorama can clear directly. */
+.HudSettingsRoot.HemlockReloadColorFromCrosshair .reloading #attack_delayed_progress_bar.HemlockCrosshairColorReady {
+    border-color: rgba(255, 255, 255, 0.8);
+}
+
+.HudSettingsRoot.HemlockReloadColorFromCrosshair .reloading #attack_delayed_progress_bar:not(.HemlockCrosshairColorReady),
+.HudSettingsRoot.HemlockReloadColorFromCrosshair #attackDelayedReloading:not(.HemlockCrosshairColorReady),
+.HudSettingsRoot.HemlockReloadColorFromCrosshair #HemlockReloadTimer:not(.HemlockCrosshairColorReady) {
+    visibility: collapse;
+}
+
+.HudSettingsRoot.HemlockReloadColor_30 .reloading #attack_delayed_progress_bar {
+    border-color: #F69431;
+}
+.HudSettingsRoot.HemlockReloadColor_30 #attackDelayedReloading {
+    wash-color: #F69431;
+}
+.HudSettingsRoot.HemlockReloadColor_30 #HemlockReloadTimer {
+    color: #F69431;
+}
+
+.HudSettingsRoot.HemlockReloadColor_45 .reloading #attack_delayed_progress_bar {
+    border-color: #F6C531;
+}
+.HudSettingsRoot.HemlockReloadColor_45 #attackDelayedReloading {
+    wash-color: #F6C531;
+}
+.HudSettingsRoot.HemlockReloadColor_45 #HemlockReloadTimer {
+    color: #F6C531;
+}
+
+.HudSettingsRoot.HemlockReloadColor_135 .reloading #attack_delayed_progress_bar {
+    border-color: #31F663;
+}
+.HudSettingsRoot.HemlockReloadColor_135 #attackDelayedReloading {
+    wash-color: #31F663;
+}
+.HudSettingsRoot.HemlockReloadColor_135 #HemlockReloadTimer {
+    color: #31F663;
+}
+
+.HudSettingsRoot.HemlockReloadColor_195 .reloading #attack_delayed_progress_bar {
+    border-color: #31C5F6;
+}
+.HudSettingsRoot.HemlockReloadColor_195 #attackDelayedReloading {
+    wash-color: #31C5F6;
+}
+.HudSettingsRoot.HemlockReloadColor_195 #HemlockReloadTimer {
+    color: #31C5F6;
+}
+
+.HudSettingsRoot.HemlockReloadColor_225 .reloading #attack_delayed_progress_bar {
+    border-color: #3163F6;
+}
+.HudSettingsRoot.HemlockReloadColor_225 #attackDelayedReloading {
+    wash-color: #3163F6;
+}
+.HudSettingsRoot.HemlockReloadColor_225 #HemlockReloadTimer {
+    color: #3163F6;
+}
+
+.HudSettingsRoot.HemlockReloadColor_270 .reloading #attack_delayed_progress_bar {
+    border-color: #9431F6;
+}
+.HudSettingsRoot.HemlockReloadColor_270 #attackDelayedReloading {
+    wash-color: #9431F6;
+}
+.HudSettingsRoot.HemlockReloadColor_270 #HemlockReloadTimer {
+    color: #9431F6;
+}
+
+.HudSettingsRoot.HemlockReloadColor_315 .reloading #attack_delayed_progress_bar {
+    border-color: #F631C5;
+}
+.HudSettingsRoot.HemlockReloadColor_315 #attackDelayedReloading {
+    wash-color: #F631C5;
+}
+.HudSettingsRoot.HemlockReloadColor_315 #HemlockReloadTimer {
+    color: #F631C5;
+}
+
+.HudSettingsRoot.HemlockReloadColor_white .reloading #attack_delayed_progress_bar {
+    border-color: #FFFFFF;
+}
+.HudSettingsRoot.HemlockReloadColor_white #attackDelayedReloading {
+    wash-color: #FFFFFF;
+}
+.HudSettingsRoot.HemlockReloadColor_white #HemlockReloadTimer {
+    color: #FFFFFF;
+}

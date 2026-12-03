@@ -1,0 +1,3 @@
+<Button id="EscapeWatchButton" class="nav_menu_item primary" hittestchildren="false" onactivate="CitadelShowWatchPage( true )">
+    <Label text="#menu_watch" class="menuButtonLabel" />
+</Button>

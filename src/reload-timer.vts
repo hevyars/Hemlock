@@ -1,0 +1,209 @@
+var reloadAppearance = {
+    timerKey: "reload.showTimer",
+    hideRingKey: "reload.hideRing",
+    load: function (panel) {
+        return {
+            timer: settingsStore.get(panel, this.timerKey, false),
+            hideRing: settingsStore.get(panel, this.hideRingKey, false)
+        };
+    }
+};
+
+function startReloadTimer() {
+    var gun = $.GetContextPanel();
+    var radial = /radial\s*\([^()]*?([+-]?\d+(?:\.\d+)?)\s*deg\s*,\s*([+-]?\d+(?:\.\d+)?)\s*deg\s*\)/i;
+
+    $.Schedule(0, function () {
+        if (!gun.IsValid()) return;
+        var bar = gun.FindChildTraverse("attack_delayed_progress_bar");
+        var effect = gun.FindChildTraverse("HemlockReloadEffect");
+        var label = gun.FindChildTraverse("HemlockReloadTimer");
+        var ammo = gun.FindChildTraverse("ammo_panel");
+        if (!bar || !effect || !label) return;
+
+        var shown = "";
+        var samples = [];
+        var progress = null;
+        var suppressed = false;
+        var parryCooldown;
+        var clipReloaded;
+        var clipShot;
+        var lastPoll;
+        var timerEnabled = false;
+        var timer = null;
+        var sampling = false;
+        var watchingReloadState = false;
+
+        function hasAmmoState(name) {
+            return gun.BHasClass(name) || (ammo && ammo.IsValid() && ammo.BHasClass(name));
+        }
+
+        function reloadActive() {
+            return gun.BHasClass("attack_delayed") && gun.BHasClass("reloading");
+        }
+
+        function rememberAmmoState() {
+            parryCooldown = gun.BHasClass("parry_on_cooldown");
+            clipReloaded = hasAmmoState("clip_reloaded");
+            clipShot = hasAmmoState("clip_shot");
+        }
+
+        function wakeOnReload() {
+            if (!timerEnabled || sampling || !gun.IsValid()) return;
+            if (!reloadActive()) {
+                rememberAmmoState();
+                return;
+            }
+            if (timer !== null) $.CancelScheduled(timer);
+            sampling = true;
+            timer = $.Schedule(0, tick);
+        }
+
+        function show(text) {
+            if (text === shown) return;
+            shown = text;
+            label.text = text;
+            gun.SetHasClass("HemlockReloadTimed", text !== "");
+        }
+
+        function refreshAppearance() {
+            var settings = reloadAppearance.load(gun);
+            gun.SetHasClass("HemlockReloadTimerEnabled", settings.timer);
+            gun.SetHasClass("HemlockHideReloadRing", settings.timer && settings.hideRing);
+
+            if (timerEnabled === settings.timer) return;
+            timerEnabled = settings.timer;
+            if (timerEnabled) {
+                if (!watchingReloadState) {
+                    $.RegisterEventHandler("StyleClassesChanged", gun, wakeOnReload);
+                    if (ammo) $.RegisterEventHandler("StyleClassesChanged", ammo, wakeOnReload);
+                    watchingReloadState = true;
+                }
+                rememberAmmoState();
+                lastPoll = Date.now() / 1000;
+                tick();
+            } else {
+                if (timer !== null) $.CancelScheduled(timer);
+                timer = null;
+                sampling = false;
+                progress = null;
+                samples.length = 0;
+                suppressed = false;
+                if (label.IsValid()) show("");
+            }
+        }
+
+        function readAngles() {
+            var match = radial.exec(String(bar.style.clip || "")) ||
+                radial.exec(bar.GetAttributeString("style", ""));
+            if (!match) return null;
+            var start = Math.abs(Number(match[1]));
+            var sweep = Math.abs(Number(match[2]));
+            return start <= 360 && sweep <= 360 ? [start, sweep] : null;
+        }
+
+        function calibrate(angles, now) {
+            samples.push({ time: now, angles: angles });
+            while (samples.length > 1 && now - samples[0].time > 0.28) samples.shift();
+            var first = samples[0];
+            var elapsed = now - first.time;
+            if (elapsed < 0.13 || samples.length < 4) return;
+
+            var startChange = angles[0] - first.angles[0];
+            var axis = Math.abs(startChange) >= 7 ? 0 : 1;
+            var delta = angles[axis] - first.angles[axis];
+            var speed = delta / elapsed;
+            var duration = 360 / Math.abs(speed);
+            // A shared attack-delay ring may move slowly or jump when it switches sources.
+            if (duration < 0.45 || duration > 8 || Math.abs(delta) < 9) return;
+
+            var movingSamples = 0;
+            for (var i = 1; i < samples.length; i++) {
+                var point = samples[i];
+                var expected = first.angles[axis] + speed * (point.time - first.time);
+                if (Math.abs(point.angles[axis] - expected) > Math.max(3, Math.abs(speed) * 0.045)) return;
+                var step = point.angles[axis] - samples[i - 1].angles[axis];
+                if (Math.abs(step) > 0.25 && step * speed > 0) movingSamples++;
+            }
+            if (movingSamples < 3) return;
+
+            progress = {
+                axis: axis,
+                filling: speed > 0,
+                degreesPerSecond: Math.abs(speed),
+                remaining: speed > 0 ? 360 - angles[axis] : angles[axis],
+                otherAngle: angles[1 - axis],
+                otherSlope: (angles[1 - axis] - first.angles[1 - axis]) / delta
+            };
+            samples.length = 0;
+        }
+
+        function followRing(angles, elapsed) {
+            var axis = progress.axis;
+            var angle = angles[axis];
+            var remaining = progress.filling ? 360 - angle : angle;
+            // A melee or parry indicator can reuse the ring. Hold the last confirmed
+            // angle if the shape or the size of the step changes abruptly.
+            var step = progress.remaining - remaining;
+            var expectedOther = progress.otherAngle + step * (progress.filling ? 1 : -1) * progress.otherSlope;
+            var maxStep = progress.degreesPerSecond * (Math.min(elapsed, 0.2) + 0.055);
+            if (step > 0 && step <= maxStep && Math.abs(angles[1 - axis] - expectedOther) <= 8) {
+                progress.remaining = remaining;
+                progress.otherAngle = angles[1 - axis];
+            }
+        }
+
+        function tick() {
+            timer = null;
+            if (!timerEnabled || !gun.IsValid() || !bar.IsValid() || !effect.IsValid() || !label.IsValid()) {
+                sampling = false;
+                return;
+            }
+            var parryNow = gun.BHasClass("parry_on_cooldown");
+            var parryStarted = parryNow && !parryCooldown;
+            parryCooldown = parryNow;
+            var reloading = reloadActive();
+            var reloadPulse = hasAmmoState("clip_reloaded");
+            var finished = reloadPulse && !clipReloaded;
+            clipReloaded = reloadPulse;
+            var shotPulse = hasAmmoState("clip_shot");
+            var fired = shotPulse && !clipShot;
+            clipShot = shotPulse;
+            var now = Date.now() / 1000;
+            var elapsed = Math.max(0, now - lastPoll);
+            lastPoll = now;
+            var otherAttack = gun.BHasClass("disarmed") || gun.BHasClass("stunned") ||
+                gun.BHasClass("shoot") || gun.BHasClass("bebop_spin_up");
+
+            if (finished || (progress && fired)) {
+                progress = null;
+                samples.length = 0;
+                suppressed = reloading;
+            } else if (!reloading) {
+                samples.length = 0;
+                suppressed = false;
+            } else if (parryStarted || otherAttack) {
+                samples.length = 0;
+            } else if (!suppressed) {
+                var angles = readAngles();
+                if (!angles) samples.length = 0;
+                else if (progress) followRing(angles, elapsed);
+                else calibrate(angles, now);
+            }
+
+            if (progress && progress.remaining <= 0.001) {
+                progress = null;
+                suppressed = reloading;
+            }
+            // Calibrate once, then convert the ring's remaining degrees to seconds.
+            // Wall time is used only to reject implausible changes in the ring.
+            var tenths = progress ? Math.ceil(progress.remaining * 10 / progress.degreesPerSecond - 0.000001) : 0;
+            sampling = reloading || !!progress;
+            show(tenths > 0 ? (tenths / 10).toFixed(1) : "");
+            // Class changes normally wake the timer; the idle check covers missed native events.
+            timer = $.Schedule(sampling ? 0.025 : 0.25, tick);
+        }
+
+        settingsStore.watch(gun, [reloadAppearance.timerKey, reloadAppearance.hideRingKey], refreshAppearance);
+    });
+}

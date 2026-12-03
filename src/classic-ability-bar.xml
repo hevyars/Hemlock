@@ -1,0 +1,9 @@
+<Panel id="ClassicProgress" hittest="false" hittestchildren="false">
+    <Panel id="ClassicAbilityLabel">
+        <Label id="ClassicSourceName" class="ClassicBarName" text="{s:ability_name}" />
+        <Label class="ClassicBarStacks" text="×{s:ability_stacks}" />
+    </Panel>
+    <Panel id="ClassicAbilityTrack" class="ClassicBarTrack">
+        <Panel id="ClassicAbilityFill" context="progress" progress="fill_right" start_value="0" end_value="1" />
+    </Panel>
+</Panel>

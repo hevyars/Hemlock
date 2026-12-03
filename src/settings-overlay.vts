@@ -1,0 +1,894 @@
+var minimapSlidersBound = false;
+var aspectBound = false;
+var aspectWatchActive = false;
+var aspectLastSet = null;
+var fovBound = false;
+var fovWatchActive = false;
+var previewHud = null;
+var escapeMenuWatch = null;
+var windowDragBound = false;
+var windowDrag = null;
+var windowClampTimer = null;
+var windowClampToken = 0;
+var windowOffset = { x: 0, y: 0 };
+var settingsTabs = ["General", "Minimap", "Interface"];
+var settingsResetButtons = ["SettingsResetButton", "ResetHitMarkers"];
+var titleWaveDurationMs = 500;
+var titleWaveApproachShare = 0.16;
+var titlePixelSize = 3;
+var aspectSteps = 17;
+var fovMin = 75;
+var fovRange = 15;
+var defaultFov = 90; // Stock citadel_camera_hero_fov default.
+var minimapStep = 5;
+
+function isSettingsOverlayOpen() {
+    var menu = $.GetContextPanel();
+    return !!menu && menu.IsValid() && menu.BHasClass("LiveHudPreview");
+}
+
+function moveWindow(shell, x, y) {
+    var overlay = shell.GetParent();
+    if (!shell.IsSizeValid() || !overlay.IsSizeValid()) return;
+
+    var scaleX = overlay.actualuiscale_x || 1;
+    var scaleY = overlay.actualuiscale_y || 1;
+    var left = shell.actualxoffset;
+    var top = shell.actualyoffset;
+    var maxLeft = Math.max(0, overlay.actuallayoutwidth - shell.actuallayoutwidth);
+    var maxTop = Math.max(0, overlay.actuallayoutheight - shell.actuallayoutheight);
+    x = (Math.max(0, Math.min(maxLeft, left + x * scaleX)) - left) / scaleX;
+    y = (Math.max(0, Math.min(maxTop, top + y * scaleY)) - top) / scaleY;
+    if (x === windowOffset.x && y === windowOffset.y) return;
+    windowOffset = { x: x, y: y };
+    shell.style.transform = "translate3d(" + x.toFixed(3) + "px, " + y.toFixed(3) + "px, 0px)";
+}
+
+function stopWindowClamp() {
+    windowClampToken += 1;
+    if (windowClampTimer !== null) $.CancelScheduled(windowClampTimer);
+    windowClampTimer = null;
+}
+
+function clampWindowAfterLayout() {
+    stopWindowClamp();
+    var token = windowClampToken;
+    var remaining = 8;
+    function step() {
+        windowClampTimer = null;
+        if (token !== windowClampToken || !isSettingsOverlayOpen() || windowDrag) return;
+        var shell = $("#SettingsShell");
+        if (shell && shell.IsValid()) {
+            moveWindow(shell, windowOffset.x, windowOffset.y);
+        }
+        remaining -= 1;
+        if (remaining > 0) windowClampTimer = $.Schedule(0.016, step);
+    }
+    windowClampTimer = $.Schedule(0.0, step);
+}
+
+function restoreWindowPosition(menu) {
+    $.Schedule(0.0, function () {
+        if (!isSettingsOverlayOpen() || windowDrag) return;
+        var x = settingsStore.get(menu, "window.x", windowOffset.x);
+        var y = settingsStore.get(menu, "window.y", windowOffset.y);
+        moveWindow($("#SettingsShell"), x, y);
+        clampWindowAfterLayout();
+    });
+}
+
+function trackWindowDrag(shell, drag) {
+    if (windowDrag !== drag || !shell.IsValid() || !drag.proxy.IsValid()) return;
+    if (drag.proxy.IsSizeValid()) {
+        // Panorama moves the drag display in window pixels while it owns mouse capture.
+        var position = drag.proxy.GetPositionWithinWindow();
+        if (drag.start) {
+            var overlay = shell.GetParent();
+            var deltaX = (position.x - drag.start.x) / (overlay.actualuiscale_x || 1);
+            var deltaY = (position.y - drag.start.y) / (overlay.actualuiscale_y || 1);
+            moveWindow(shell, drag.origin.x + deltaX, drag.origin.y + deltaY);
+        } else {
+            drag.start = position;
+        }
+    }
+    $.Schedule(0.016, function () { trackWindowDrag(shell, drag); });
+}
+
+function bindWindowDrag() {
+    var shell = $("#SettingsShell");
+    function start(_, callbacks) {
+        if (!isSettingsOverlayOpen()) return false;
+        stopWindowClamp();
+        closeAllColorMenus();
+
+        var proxy = $.CreatePanel("Panel", shell.GetParent(), "", { hittest: false });
+        proxy.style.width = "1px";
+        proxy.style.height = "1px";
+        callbacks.displayPanel = proxy;
+        callbacks.offsetX = 0;
+        callbacks.offsetY = 0;
+        var drag = { proxy: proxy, origin: windowOffset, start: null };
+        windowDrag = drag;
+        $.Schedule(0.0, function () { trackWindowDrag(shell, drag); });
+        return true;
+    }
+    function end(_, proxy) {
+        var drag = windowDrag;
+        windowDrag = null;
+        if (proxy && proxy.IsValid()) proxy.DeleteAsync(0);
+        if (drag && drag.origin !== windowOffset) {
+            settingsStore.set(shell, {
+                "window.x": Math.round(windowOffset.x),
+                "window.y": Math.round(windowOffset.y)
+            });
+        }
+        return true;
+    }
+    var handle = $("#SettingsDragHandle");
+    $.RegisterEventHandler("DragStart", handle, start);
+    $.RegisterEventHandler("DragEnd", handle, end);
+    windowDragBound = true;
+}
+
+// Short discrete feedback; no continuous animations or browser APIs.
+function pulsePanelClasses(panel, first, tail, duration) {
+    var token = panel.GetAttributeInt("AnimationPulseToken", 0) + 1;
+    panel.SetAttributeInt("AnimationPulseToken", token);
+    panel.AddClass(first);
+    if (tail) panel.RemoveClass(tail);
+    function current() { return panel.IsValid() && panel.GetAttributeInt("AnimationPulseToken", 0) === token; }
+    if (tail) $.Schedule(duration / 2, function () {
+        if (!current()) return;
+        panel.RemoveClass(first);
+        panel.AddClass(tail);
+    });
+    $.Schedule(duration, function () {
+        if (!current()) return;
+        panel.RemoveClass(first);
+        if (tail) panel.RemoveClass(tail);
+    });
+}
+
+function triggerButtonPress(panel) {
+    var token = panel.GetAttributeInt("PressPulseToken", 0) + 1;
+    panel.SetAttributeInt("PressPulseToken", token);
+    if (panel.BHasClass("SettingsButtonPressed")) {
+        panel.RemoveClass("SettingsButtonPressed");
+        $.Schedule(0.0, function () {
+            if (panel.IsValid() && panel.GetAttributeInt("PressPulseToken", 0) === token) {
+                panel.AddClass("SettingsButtonPressed");
+            }
+        });
+    } else {
+        panel.AddClass("SettingsButtonPressed");
+    }
+    $.Schedule(0.18, function () {
+        if (panel.IsValid() && panel.GetAttributeInt("PressPulseToken", 0) === token) {
+            panel.RemoveClass("SettingsButtonPressed");
+        }
+    });
+}
+
+function cancelPendingReset() {
+    settingsResetButtons.forEach(function (id) {
+        $("#" + id).RemoveClass("SettingsResetPending");
+    });
+}
+
+function activeSettingsTab(shell) {
+    for (var i = 0; i < settingsTabs.length; i++) {
+        if (shell && shell.IsValid() && shell.BHasClass("Settings" + settingsTabs[i] + "Selected")) {
+            return settingsTabs[i];
+        }
+    }
+    return settingsTabs[0];
+}
+
+function offsetWithin(panel, root) {
+    var x = 0;
+    var y = 0;
+    for (var cur = panel; cur && cur.IsValid() && cur !== root; cur = cur.GetParent()) {
+        x += cur.actualxoffset;
+        y += cur.actualyoffset;
+    }
+    return cur === root ? { x: x, y: y } : null;
+}
+
+var titleLogoWave = (function () {
+    var sliceRows = [];
+    var currentTab = settingsTabs[0];
+    var active = null;
+    var queuedTab = null;
+
+    function setTabColor(label, tab) {
+        label.SetHasClass("TitleLockMinimap", tab === "Minimap");
+        label.SetHasClass("TitleLockInterface", tab === "Interface");
+    }
+
+    function showSolid(tab) {
+        currentTab = tab;
+        var text = $("#SettingsTitleLockText");
+        if (text && text.IsValid()) {
+            setTabColor(text, tab);
+            text.GetParent().RemoveClass("TitleLockWaveActive");
+        }
+    }
+
+    function makeSlice(lock, text) {
+        var label = $.CreatePanel("Label", lock, "", { hittest: false });
+        label.AddClass("SettingsTitleLockSlice");
+        label.AddClass("SettingsTitleText");
+        label.AddClass("SettingsTitleLockText");
+        label.text = text;
+        return label;
+    }
+
+    function prepareSlices(lock, text, count, fromTab, toTab) {
+        if (sliceRows.length && !sliceRows[0].changed.IsValid()) sliceRows = [];
+        while (sliceRows.length < count) {
+            sliceRows.push({ before: makeSlice(lock, text), changed: makeSlice(lock, text), after: makeSlice(lock, text) });
+        }
+        for (var i = 0; i < count; i++) {
+            var row = sliceRows[i];
+            setTabColor(row.before, fromTab);
+            setTabColor(row.changed, toTab);
+            setTabColor(row.after, fromTab);
+        }
+    }
+
+    function measureGeometry(text, targetTab) {
+        var windowPanel = $("#SettingsWindow");
+        var tabButton = $("#Settings" + targetTab + "Tab");
+        if (!windowPanel || !windowPanel.IsValid() || !text || !text.IsValid() || !tabButton || !tabButton.IsValid()) return null;
+        if (!windowPanel.IsSizeValid() || !text.IsSizeValid() || !tabButton.IsSizeValid()) return null;
+
+        var tabOffset = offsetWithin(tabButton, windowPanel);
+        var textOffset = offsetWithin(text, windowPanel);
+        if (!tabOffset || !textOffset) return null;
+
+        var scaleX = windowPanel.actualuiscale_x || 1;
+        var scaleY = windowPanel.actualuiscale_y || 1;
+        var width = text.actuallayoutwidth / scaleX;
+        var height = text.actuallayoutheight / scaleY;
+        if (!(width > 0 && height > 0 && tabButton.actuallayoutwidth > 0 && tabButton.actuallayoutheight > 0)) return null;
+
+        var originX = (tabOffset.x + tabButton.actuallayoutwidth / 2 - textOffset.x) / scaleX;
+        var originY = (tabOffset.y + tabButton.actuallayoutheight / 2 - textOffset.y) / scaleY;
+        var rows = [];
+        var minDistance = Infinity;
+        var maxDistance = 0;
+        for (var top = 0; top < height; top += titlePixelSize) {
+            var bottom = Math.min(top + titlePixelSize, height);
+            var dy = (top + bottom) / 2 - originY;
+            var distances = [];
+            for (var left = 0; left < width; left += titlePixelSize) {
+                var right = Math.min(left + titlePixelSize, width);
+                var dx = (left + right) / 2 - originX;
+                var distance = Math.sqrt(dx * dx + dy * dy);
+                distances.push(distance);
+                minDistance = Math.min(minDistance, distance);
+                maxDistance = Math.max(maxDistance, distance);
+            }
+            rows.push({ top: top, bottom: bottom, distances: distances, first: null, last: null });
+        }
+        return { width: width, height: height, rows: rows, minDistance: minDistance, maxDistance: maxDistance };
+    }
+
+    function clipSlice(label, row, left, right, geometry) {
+        if (right <= left) {
+            label.RemoveClass("TitleLockSliceVisible");
+            return;
+        }
+        var rightEdge = right === geometry.width ? "100%" : right + "px";
+        var bottomEdge = row.bottom === geometry.height ? "100%" : row.bottom + "px";
+        label.style.clip = "rect( " + row.top + "px, " + rightEdge + ", " + bottomEdge + ", " + left + "px )";
+        label.AddClass("TitleLockSliceVisible");
+    }
+
+    function paintRadius(geometry, radius) {
+        for (var i = 0; i < geometry.rows.length; i++) {
+            var row = geometry.rows[i];
+            var first = row.distances.findIndex(function (distance) { return distance <= radius; });
+            var last = first;
+            // A circle covers one contiguous span per row. The three clips never overlap.
+            while (last >= 0 && row.distances[last + 1] <= radius) last += 1;
+            if (first === row.first && last === row.last) continue;
+            row.first = first;
+            row.last = last;
+
+            var left = first < 0 ? geometry.width : first * titlePixelSize;
+            var right = last < 0 ? geometry.width : Math.min((last + 1) * titlePixelSize, geometry.width);
+            var slices = sliceRows[i];
+            clipSlice(slices.before, row, 0, left, geometry);
+            clipSlice(slices.changed, row, left, right, geometry);
+            clipSlice(slices.after, row, right, geometry.width, geometry);
+        }
+    }
+
+    function sync(tab) {
+        if (active && active.timer !== null) $.CancelScheduled(active.timer);
+        active = null;
+        queuedTab = null;
+        showSolid(tab);
+    }
+
+    function step() {
+        if (!active) return;
+        active.timer = null;
+        if (!isSettingsOverlayOpen() || !active.text.IsValid()) {
+            sync(activeSettingsTab($("#SettingsShell")));
+            return;
+        }
+
+        var elapsed = Date.now() - active.startTime;
+        var progress = Math.max(0, Math.min(1, elapsed / titleWaveDurationMs));
+        if (progress === 1) {
+            showSolid(active.toTab);
+            active = null;
+            var nextTab = queuedTab;
+            queuedTab = null;
+            if (nextTab && nextTab !== currentTab) startWave(nextTab);
+            return;
+        }
+
+        if (progress >= titleWaveApproachShare) {
+            var geometry = active.geometry;
+            var revealProgress = (progress - titleWaveApproachShare) / (1 - titleWaveApproachShare);
+            var radius = geometry.minDistance + (geometry.maxDistance - geometry.minDistance) * revealProgress;
+            paintRadius(geometry, radius);
+            if (!active.lock.BHasClass("TitleLockWaveActive")) active.lock.AddClass("TitleLockWaveActive");
+        }
+        active.timer = $.Schedule(Math.min(16, titleWaveDurationMs - elapsed) / 1000, step);
+    }
+
+    function startWave(targetTab) {
+        var text = $("#SettingsTitleLockText");
+        var geometry = measureGeometry(text, targetTab);
+        if (!geometry) {
+            showSolid(targetTab);
+            return;
+        }
+        var lock = text.GetParent();
+        prepareSlices(lock, text.text, geometry.rows.length, currentTab, targetTab);
+        // Lay out the clipped text during the approach, with the solid label still visible.
+        paintRadius(geometry, -Infinity);
+        active = { text: text, lock: lock, toTab: targetTab, startTime: Date.now(), geometry: geometry, timer: null };
+        step();
+    }
+
+    return {
+        sync: sync,
+        transitionTo: function (targetTab) {
+            if (active) queuedTab = targetTab;
+            else if (targetTab !== currentTab) startWave(targetTab);
+        }
+    };
+}());
+
+function selectSettingsTab(name) {
+    cancelPendingReset();
+    var shell = $("#SettingsShell");
+    var tabButton = $("#Settings" + name + "Tab");
+    if (closeAllColorMenus()) tabButton.SetFocus();
+    settingsTabs.forEach(function (tab) {
+        shell.SetHasClass("Settings" + tab + "Selected", tab === name);
+    });
+    titleLogoWave.transitionTo(name);
+    triggerButtonPress(tabButton);
+    if (name === "Interface") hitMarkerEditor.anchorSample();
+    clampWindowAfterLayout();
+}
+
+function showSettingValue(id, text, changed) {
+    var label = $("#" + id + "Value");
+    if (label.text !== text) label.text = text;
+    if (label.BHasClass("SettingValueChanged") !== changed) label.SetHasClass("SettingValueChanged", changed);
+}
+
+function sliderStepFromPosition(position, count) {
+    return Math.max(0, Math.min(count, Math.round(position * count)));
+}
+
+function bindSettingsSlider(id, count, onChange) {
+    var slider = $("#" + id);
+    $.RegisterEventHandler("SliderValueChanged", slider, function () {
+        cancelPendingReset();
+        onChange(sliderStepFromPosition(slider.value, count));
+    });
+    $.RegisterEventHandler("SliderReleased", slider, function () {
+        slider.SetValueNoEvents(sliderStepFromPosition(slider.value, count) / count);
+    });
+}
+
+function showSliderStep(id, step, count, fromInput, baseStep) {
+    var track = $("#" + id + "Track");
+    var cellCount = 20;
+    var baseCells = sliderStepFromPosition((baseStep || 0) / count, cellCount);
+    var previousStep = track.GetAttributeInt("SettingsSliderStep", -1);
+    var previousBaseCells = track.GetAttributeInt("SettingsSliderBaseCells", 0);
+    if (previousStep === step && previousBaseCells === baseCells) return;
+    if (!fromInput && previousStep !== step) $("#" + id).SetValueNoEvents(step / count);
+
+    var cells = track.Children();
+    if (previousStep === -1) {
+        for (var i = 0; i < cellCount; i++) {
+            var cell = $.CreatePanel("Panel", track, "");
+            cell.AddClass("SettingsSliderCell");
+            if (i === cellCount - 1) cell.AddClass("SettingsSliderCellLast");
+            cells.push(cell);
+        }
+    }
+
+    var filled = sliderStepFromPosition(step / count, cellCount);
+    cells.forEach(function (cell, index) {
+        var on = index < filled;
+        var changed = cell.BHasClass("SettingsSliderCellFilled") !== on;
+        cell.SetHasClass("SettingsSliderCellFilled", on);
+        if (baseStep !== undefined) {
+            cell.SetHasClass("SettingsSliderCellBaseSize", on && index < baseCells);
+        }
+        if (fromInput && previousStep >= 0 && changed) pulsePanelClasses(cell, "SettingsSliderPulse", "SettingsSliderPulseTail", 0.12);
+    });
+    track.SetAttributeInt("SettingsSliderStep", step);
+    if (previousBaseCells !== baseCells) track.SetAttributeInt("SettingsSliderBaseCells", baseCells);
+    track.AddClass("SettingsSliderTrackReady");
+}
+
+function showAspectRatio(ratio, fromInput) {
+    var step = ratio === 0 ? 0 : 1 + Math.max(0, Math.min(aspectSteps - 1, Math.round((ratio - 1.80) / 0.05)));
+    showSliderStep("AspectRatio", step, aspectSteps, fromInput);
+    showSettingValue("AspectRatio", ratio === 0 ? "auto" : ratio.toFixed(2), ratio !== 0);
+}
+
+function setAspectRatio(ratio, fromInput) {
+    var inner = $("#MenuAspectRatioMirror").FindChildTraverse("Slider");
+    if (inner) {
+        aspectLastSet = ratio;
+        inner.value = ratio / 2.60;
+    }
+    showAspectRatio(ratio, fromInput);
+    settingsStore.set($.GetContextPanel(), { "camera.aspect": Math.round(ratio * 100) });
+}
+
+function watchAspectRatio() {
+    var mirror = $("#MenuAspectRatioMirror");
+
+    if (!aspectBound) {
+        bindSettingsSlider("AspectRatio", aspectSteps, function (step) {
+            var ratio = step === 0 ? 0 : (180 + (step - 1) * 5) / 100;
+            setAspectRatio(ratio, true);
+        });
+        aspectBound = true;
+    }
+    if (aspectWatchActive) return;
+    aspectWatchActive = true;
+    function update() {
+        if (!isSettingsOverlayOpen()) {
+            aspectWatchActive = false;
+            return;
+        }
+        var value = mirror.FindChildTraverse("Value");
+        var ratio = value ? parseFloat(value.text) : NaN;
+        if (!isFinite(ratio)) {
+            var inner = mirror.FindChildTraverse("Slider");
+            if (inner && isFinite(inner.value)) ratio = Math.round(inner.value * 260) / 100;
+        }
+        if (isFinite(ratio) && (aspectLastSet === null || Math.abs(ratio - aspectLastSet) < 0.026)) {
+            aspectLastSet = null;
+            showAspectRatio(ratio);
+        } else if ($("#AspectRatioTrack").GetAttributeInt("SettingsSliderStep", -1) === -1) {
+            var storedAspect = settingsStore.get($.GetContextPanel(), "camera.aspect", 0);
+            showAspectRatio(storedAspect > 0 ? storedAspect / 100 : 0);
+        }
+        $.Schedule(isFinite(ratio) ? 0.2 : 0.016, update);
+    }
+    update();
+}
+
+function showFov(value, fromInput) {
+    showSliderStep("HeroFov", value - fovMin, fovRange, fromInput);
+    showSettingValue("HeroFov", value + "°", value !== defaultFov);
+}
+
+function setFov(value, fromInput) {
+    var inner = $("#HeroFovMirror").FindChildTraverse("Slider");
+    if (!inner) return;
+    inner.value = (value - fovMin) / fovRange;
+    showFov(value, fromInput);
+    settingsStore.set($.GetContextPanel(), { "camera.fov": value });
+}
+
+function watchFov() {
+    var mirror = $("#HeroFovMirror");
+
+    if (!fovBound) {
+        bindSettingsSlider("HeroFov", fovRange, function (step) {
+            setFov(fovMin + step, true);
+        });
+        fovBound = true;
+    }
+
+    if (fovWatchActive) return;
+    fovWatchActive = true;
+    function update() {
+        if (!isSettingsOverlayOpen()) {
+            fovWatchActive = false;
+            return;
+        }
+
+        var nativeValue = mirror.FindChildTraverse("Value");
+        var value = nativeValue ? Math.round(parseFloat(nativeValue.text)) : NaN;
+        if (value >= fovMin && value <= fovMin + fovRange) {
+            showFov(value);
+            settingsStore.set($.GetContextPanel(), { "camera.fov": value });
+        } else if ($("#HeroFovTrack").GetAttributeInt("SettingsSliderStep", -1) === -1) {
+            var storedFov = settingsStore.get($.GetContextPanel(), "camera.fov", defaultFov);
+            showFov(storedFov >= fovMin && storedFov <= fovMin + fovRange ? storedFov : defaultFov);
+        }
+        $.Schedule(isFinite(value) ? 0.2 : 0.016, update);
+    }
+    update();
+}
+
+function showMinimapSlider(control, settings, fromInput) {
+    var count = (control.max - control.min) / minimapStep;
+    var value = settings[control.key];
+    var step = Math.round((value - control.min) / minimapStep);
+    var baseStep;
+    if (control.key === "tabZoom") {
+        baseStep = settings.tabZoomEnabled ? Math.round((settings.size - control.min) / minimapStep) : 0;
+    }
+    showSliderStep(control.id, step, count, fromInput, baseStep);
+    showSettingValue(control.id, value + "%", value !== control.initial);
+}
+
+function syncMinimapSliders(settings) {
+    $("#MinimapTabZoomToggle").checked = settings.tabZoomEnabled;
+    $("#MinimapTabZoom").enabled = settings.tabZoomEnabled;
+    $("#MinimapTabZoomSetting").SetHasClass("MinimapTabZoomDisabled", !settings.tabZoomEnabled);
+    minimapLayout.controls.forEach(function (control) {
+        showMinimapSlider(control, settings, false);
+    });
+}
+
+function saveMinimap(settings, changedKey) {
+    var menu = $.GetContextPanel();
+    minimapLayout.save(menu, settings, changedKey);
+    minimapLayout.apply(minimapLayout.findHud(menu), settings);
+}
+
+function saveMinimapTabZoomToggle() {
+    cancelPendingReset();
+    var settings = minimapLayout.load($.GetContextPanel());
+    settings.tabZoomEnabled = $("#MinimapTabZoomToggle").checked;
+    syncMinimapSliders(settings);
+    saveMinimap(settings, "tabZoomEnabled");
+}
+
+function bindMinimapSliders() {
+    minimapLayout.controls.forEach(function (control) {
+        var count = (control.max - control.min) / minimapStep;
+        bindSettingsSlider(control.id, count, function (step) {
+            var value = control.min + step * minimapStep;
+            var settings = minimapLayout.load($.GetContextPanel());
+            if (control.key === "tabZoom") {
+                if (!settings.tabZoomEnabled) return;
+                if (value < settings.size) {
+                    value = settings.size;
+                    var sizeStep = Math.round((value - control.min) / minimapStep);
+                    $("#" + control.id).SetValueNoEvents(sizeStep / count);
+                }
+            }
+            var changed = settings[control.key] !== value;
+            if (control.key === "size") {
+                settings.tabZoom = settings.tabZoom === settings.size ? value : Math.max(value, settings.tabZoom);
+            }
+            settings[control.key] = value;
+            showMinimapSlider(control, settings, true);
+            if (!changed) return;
+            if (control.key === "size") syncMinimapSliders(settings);
+            saveMinimap(settings, control.key);
+        });
+    });
+    minimapSlidersBound = true;
+}
+
+function confirmSettingsReset() {
+    confirmResetButton("SettingsResetButton", resetSettings);
+}
+
+function confirmResetButton(id, reset) {
+    var button = $("#" + id);
+    triggerButtonPress(button);
+    var confirmed = button.BHasClass("SettingsResetPending");
+    cancelPendingReset();
+    if (confirmed) {
+        reset();
+    } else {
+        button.AddClass("SettingsResetPending");
+    }
+}
+
+function resetSettings() {
+    var settings = minimapLayout.normalize(null);
+    syncMinimapSliders(settings);
+
+    $("#ClassicAbilityBarsToggle").checked = false;
+    $("#ShowUltimateTimerToggle").checked = false;
+    $("#ShowTeamSoulsDiffToggle").checked = false;
+    $("#ShowRiftTimerToggle").checked = false;
+    $("#SwapItemsAndMapToggle").checked = false;
+    $("#HideoutTestingToolsToggle").checked = false;
+    $("#ShowRuneTimersToggle").checked = false;
+    $("#ShowMidBossTimerToggle").checked = false;
+    $("#DisableHealthBarShiftToggle").checked = false;
+    $("#ShowCrosshairPassiveItems").checked = false;
+    $("#ShowCrosshairActiveItems").checked = false;
+
+    saveMinimap(settings);
+    saveClassicAbilityBars();
+    saveUltimateTimerToggle();
+    saveTeamSoulsDiffToggle();
+    saveRiftTimerToggle();
+    saveSwapItemsAndMapToggle();
+    setHideoutTestingToolsVisible();
+    saveRuneTimerToggle();
+    saveMidBossTimerToggle();
+    saveDisableHealthShiftToggle();
+    saveItemSettings();
+    settingsStore.set($.GetContextPanel(), {
+        [reloadAppearance.timerKey]: false,
+        [reloadAppearance.hideRingKey]: false,
+        [reloadColorEnabledKey]: false,
+        [reloadColorKey]: "stock",
+        [statusIconColorEnabledKey]: false,
+        [statusIconColorKey]: "stock",
+        [healthBarColorEnabledKey]: false,
+        [healthBarColorKey]: "stock"
+    });
+    syncReloadAppearance($.GetContextPanel());
+    syncStatusIconColor($.GetContextPanel());
+    syncHealthBarColor($.GetContextPanel());
+    hitMarkerEditor.reset();
+    killStreakEditor.reset();
+    setAspectRatio(0);
+    setFov(defaultFov);
+}
+
+function syncMidBossTimerToggle() {
+    $("#ShowMidBossTimerToggle").checked = minimapLayout.midBossTimerEnabled($.GetContextPanel());
+}
+
+function saveMidBossTimerToggle() {
+    cancelPendingReset();
+    var menu = $.GetContextPanel();
+    settingsStore.set(menu, {
+        [minimapLayout.midBossTimerSetting]: $("#ShowMidBossTimerToggle").checked ? 1 : 0
+    });
+    minimapLayout.apply(minimapLayout.findHud(menu), minimapLayout.load(menu));
+}
+
+function syncDisableHealthShiftToggle() {
+    $("#DisableHealthBarShiftToggle").checked = minimapLayout.healthShiftDisabled($.GetContextPanel());
+}
+
+function saveDisableHealthShiftToggle() {
+    cancelPendingReset();
+    var menu = $.GetContextPanel();
+    settingsStore.set(menu, {
+        [minimapLayout.disableHealthShiftSetting]: $("#DisableHealthBarShiftToggle").checked ? 1 : 0
+    });
+    minimapLayout.apply(minimapLayout.findHud(menu), minimapLayout.load(menu));
+}
+
+function escapeMenuVisible(menu) {
+    for (var panel = menu; panel && panel.IsValid(); panel = panel.GetParent()) {
+        if (panel.BHasClass("ShowEscapeMenu")) return true;
+    }
+    return false;
+}
+
+function watchEscapeMenu(menu) {
+    escapeMenuWatch = null;
+    if (escapeMenuVisible(menu)) {
+        escapeMenuWatch = $.Schedule(0.1, function () { watchEscapeMenu(menu); });
+        return;
+    }
+    // The game can dismiss Escape through a route other than the menu's cancel handler.
+    closeSettingsOverlay();
+}
+
+function syncSettingsOverlay(menu) {
+    syncMinimapSliders(minimapLayout.load(menu));
+    syncClassicAbilityBars();
+    syncRuneTimerToggle();
+    syncMidBossTimerToggle();
+    syncDisableHealthShiftToggle();
+    syncHealthBarColor(menu);
+    syncUltimateTimerToggle();
+    syncTeamSoulsDiffToggle();
+    syncRiftTimerToggle();
+    syncSwapItemsAndMapToggle();
+    $("#HideoutTestingToolsToggle").checked = settingsStore.get(menu, hideoutTestingToolsKey, false);
+    syncItemToggles();
+    syncReloadAppearance(menu);
+    syncStatusIconColor(menu);
+    hitMarkerEditor.openMenu();
+    killStreakEditor.openMenu();
+    restoreWindowPosition(menu);
+}
+
+function syncReloadAppearance(menu) {
+    var preferences = reloadAppearance.load(menu);
+    $("#ReloadTimerToggle").checked = preferences.timer;
+    var hideRing = $("#HideReloadRingToggle");
+    hideRing.checked = preferences.hideRing;
+    hideRing.enabled = preferences.timer;
+    syncReticleColorPicker(menu, "ReloadColor", reloadColorEditor, reloadColorEnabledKey, reloadColorKey);
+}
+
+function saveReloadAppearance(hideRingChanged) {
+    cancelPendingReset();
+    var menu = $.GetContextPanel();
+    if (!hideRingChanged) {
+        settingsStore.set(menu, { [reloadAppearance.timerKey]: $("#ReloadTimerToggle").checked });
+    } else if (reloadAppearance.load(menu).timer) {
+        settingsStore.set(menu, { [reloadAppearance.hideRingKey]: $("#HideReloadRingToggle").checked });
+    }
+    syncReloadAppearance(menu);
+}
+
+function createReticleColorEditor(prefix, enabledKey, colorKey) {
+    var editor = killStreakEditor.createColorDropdown({
+        pickerId: "#" + prefix + "Picker",
+        valueId: "#" + prefix + "Value",
+        menuId: "#" + prefix + "PickerMenu",
+        optionsId: "#" + prefix + "Options",
+        openClass: prefix + "MenuOpen",
+        hoverClass: prefix + "OptionHovered",
+        highlightId: "#" + prefix + "Highlight",
+        presets: reticleColorPresets,
+        onSelect: function (preset) {
+            var menu = $.GetContextPanel();
+            if (!settingsStore.get(menu, enabledKey, false) || settingsStore.get(menu, colorKey, "stock") === preset) return;
+            cancelPendingReset();
+            settingsStore.set(menu, { [colorKey]: preset });
+            editor.syncLabel(preset);
+        }
+    });
+    return editor;
+}
+
+var statusIconColorEditor = createReticleColorEditor("StatusIconColor", statusIconColorEnabledKey, statusIconColorKey);
+var reloadColorEditor = createReticleColorEditor("ReloadColor", reloadColorEnabledKey, reloadColorKey);
+var healthBarColorEditor = createReticleColorEditor("HealthBarColor", healthBarColorEnabledKey, healthBarColorKey);
+
+function closeAllColorMenus() {
+    var closed = killStreakEditor.closeColorMenu();
+    closed = statusIconColorEditor.closeColorMenu() || closed;
+    closed = healthBarColorEditor.closeColorMenu() || closed;
+    return reloadColorEditor.closeColorMenu() || closed;
+}
+
+function dismissActiveColorMenu() {
+    killStreakEditor.dismissColorMenu();
+    statusIconColorEditor.dismissColorMenu();
+    reloadColorEditor.dismissColorMenu();
+    healthBarColorEditor.dismissColorMenu();
+}
+
+function syncReticleColorPicker(menu, prefix, editor, enabledKey, colorKey) {
+    var enabled = settingsStore.get(menu, enabledKey, false);
+    $("#" + prefix + "Toggle").checked = enabled;
+    $("#" + prefix + "Picker").enabled = enabled;
+    if (!enabled) editor.closeColorMenu();
+    editor.syncLabel(settingsStore.get(menu, colorKey, "stock"));
+}
+
+function syncStatusIconColor(menu) {
+    syncReticleColorPicker(menu, "StatusIconColor", statusIconColorEditor, statusIconColorEnabledKey, statusIconColorKey);
+}
+
+function syncHealthBarColor(menu) {
+    syncReticleColorPicker(menu, "HealthBarColor", healthBarColorEditor, healthBarColorEnabledKey, healthBarColorKey);
+}
+
+function saveReloadColor() {
+    cancelPendingReset();
+    var menu = $.GetContextPanel();
+    settingsStore.set(menu, { [reloadColorEnabledKey]: $("#ReloadColorToggle").checked });
+    syncReloadAppearance(menu);
+}
+
+function saveStatusIconColor() {
+    cancelPendingReset();
+    var menu = $.GetContextPanel();
+    settingsStore.set(menu, { [statusIconColorEnabledKey]: $("#StatusIconColorToggle").checked });
+    syncStatusIconColor(menu);
+}
+
+function saveHealthBarColor() {
+    cancelPendingReset();
+    var menu = $.GetContextPanel();
+    settingsStore.set(menu, { [healthBarColorEnabledKey]: $("#HealthBarColorToggle").checked });
+    syncHealthBarColor(menu);
+}
+
+function openSettingsOverlay() {
+    if (isSettingsOverlayOpen()) return;
+    var menu = $.GetContextPanel();
+    previewHud = minimapLayout.findHud(menu);
+    menu.AddClass("LiveHudPreview");
+    if (!windowDragBound) {
+        bindWindowDrag();
+        settingsStore.onRestore(menu, function () {
+            if (isSettingsOverlayOpen()) syncSettingsOverlay(menu);
+        });
+    }
+    if (previewHud) {
+        previewHud.AddClass("LiveHudPreview");
+        watchEscapeMenu(menu);
+    }
+    if (!minimapSlidersBound) bindMinimapSliders();
+    syncSettingsOverlay(menu);
+    titleLogoWave.sync(activeSettingsTab($("#SettingsShell")));
+    watchAspectRatio();
+    watchFov();
+    clampWindowAfterLayout();
+}
+function closeSettingsOverlay() {
+    stopWindowClamp();
+    windowDrag = null;
+    var menu = $.GetContextPanel();
+    if (menu && menu.IsValid()) {
+        closeAllColorMenus();
+        cancelPendingReset();
+        titleLogoWave.sync(activeSettingsTab($("#SettingsShell")));
+        menu.FindChildrenWithClassTraverse("SettingsButtonPressed").forEach(function (panel) {
+            panel.RemoveClass("SettingsButtonPressed");
+        });
+        menu.RemoveClass("LiveHudPreview");
+    }
+    if (previewHud && previewHud.IsValid()) previewHud.RemoveClass("LiveHudPreview");
+    previewHud = null;
+    if (escapeMenuWatch !== null) $.CancelScheduled(escapeMenuWatch);
+    escapeMenuWatch = null;
+}
+function handleEscapeMenuCancel() {
+    if (isSettingsOverlayOpen()) {
+        if (killStreakEditor.closeColorMenu()) {
+            $("#KillStreakColorPicker").SetFocus();
+            return;
+        }
+        if (statusIconColorEditor.closeColorMenu()) {
+            $("#StatusIconColorPicker").SetFocus();
+            return;
+        }
+        if (reloadColorEditor.closeColorMenu()) {
+            $("#ReloadColorPicker").SetFocus();
+            return;
+        }
+        if (healthBarColorEditor.closeColorMenu()) {
+            $("#HealthBarColorPicker").SetFocus();
+            return;
+        }
+        if (settingsResetButtons.some(function (id) {
+            return $("#" + id).BHasClass("SettingsResetPending");
+        })) {
+            cancelPendingReset();
+            return;
+        }
+        closeSettingsOverlay();
+    } else {
+        $.DispatchEvent("CitadelResumePlaying", $.GetContextPanel());
+    }
+}
+
+function setHideoutTestingToolsVisible() {
+    cancelPendingReset();
+    var menu = $.GetContextPanel();
+    settingsStore.set(menu, {
+        [hideoutTestingToolsKey]: $("#HideoutTestingToolsToggle").checked
+    });
+    applyHideoutTestingTools(minimapLayout.findHud(menu));
+}

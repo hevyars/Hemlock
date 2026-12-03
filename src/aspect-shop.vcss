@@ -1,0 +1,24 @@
+.HudCompactAspect #ShopModsContainer
+{
+    margin-right: 0px;
+}
+.HudCompactAspect #Shop > #MainPanel
+{
+    margin-left: 0px;
+    margin-right: 16px;
+    ui-scale: 85%;
+}
+.HudCompactAspect #Shop
+{
+    /* Let the native right-to-left flow place the scaled item panel. */
+    width: 100%;
+    margin-left: 0px;
+    margin-right: 0px;
+    horizontal-align: center;
+    flow-children: left;
+}
+
+.HudAspect16x10 #Shop
+{
+    margin-right: 0px;
+}
