@@ -25,6 +25,9 @@ CitadelHudEscapeMenu#EscapeMenu.LiveHudPreview { background-color: #0000; }
 .connectedToHeroTesting .HudSettingsRoot.LiveHudPreview #minimap_persp { visibility: visible; }
 #minimap_frame.MinimapBackdropHidden { world-blur: none; }
 
+/* The view glow is clipped at the minimap bounds. The player marker shows facing on its own. */
+#hud_minimap .client_cone_fov > #MainImage { opacity: 0; }
+
 .HudSettingsRoot #minimap_persp { overflow: render; }
 .HudSettingsRoot #minimap_hints {
     width: fit-children;

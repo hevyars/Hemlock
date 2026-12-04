@@ -156,10 +156,19 @@ var minimapLayout = (function () {
         var targetLeft = anchorLeft + (availableWidth - width * scale) * (swapped ? horizontal : 1 - horizontal);
         var scaledTop = bottom - topFromBottom * scale;
         var targetTop = (anchorBottom - height * scale) * (1 - settings.vertical / 100);
+        var offsetX = targetLeft - scaledLeft;
+        var offsetY = targetTop - scaledTop;
+        if (!tabZoom && scale > 1) {
+            // Fractional translations resample the already scaled minimap between screen pixels.
+            offsetX = Math.round(offsetX);
+            offsetY = Math.round(offsetY);
+            targetLeft = scaledLeft + offsetX;
+            targetTop = scaledTop + offsetY;
+        }
         return {
             scale: scale,
-            x: (targetLeft - scaledLeft) / parentScaleX,
-            y: (targetTop - scaledTop) / parentScaleY,
+            x: offsetX / parentScaleX,
+            y: offsetY / parentScaleY,
             rect: {
                 left: targetLeft,
                 top: targetTop,
