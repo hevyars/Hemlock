@@ -1,6 +1,10 @@
 ![Hemlock cover showing the mod's HUD, minimap, and crosshair settings](docs/images/hemlock-cover.png)
 
-A HUD customization mod for Deadlock. Open **Esc → HEMLOCK** in game.
+Hemlock adds an in-game settings menu for Deadlock’s HUD, camera controls, and other quality-of-life features. You can switch to classic ability bars, change health bar colors and killstreak effects, and show the soul difference between teams and the Unstable Rift timer in the top bar. You can also adjust the minimap’s position, size, and opacity and customize hit markers, reload indicators, and status icon colors. Hemlock is designed to have minimal impact on FPS.
+
+Hemlock adds support for 4:3 resolutions and automatically adjusts the HUD and in-game shop when you switch resolutions in-game.
+
+Install `pak01_dir.vpk` with Deadlock Mod Manager, then open **Esc → HEMLOCK** in-game.
 
 ## Features
 
@@ -36,4 +40,7 @@ Run from the repository root. For a custom Steam library, add `--game "D:\SteamL
 
 Hemlock is an unofficial community mod. Deadlock and its original assets belong to Valve.
 
-Thanks to Bezna for the 4:3 setting idea. [Original mod](https://gamebanana.com/mods/682834) · [Third-party notices](THIRD_PARTY_NOTICES.md)
+· Thanks to Bezna for the 4:3 setting idea. [4:3/4x3 Ratio in Video Settings](https://gamebanana.com/mods/682834)\
+· Thanks to bonclide for suggesting the Unstable Rift timer. [Top Bar Plus](https://gamebanana.com/mods/623518)
+
+· [Third-party notices](THIRD_PARTY_NOTICES.md)
