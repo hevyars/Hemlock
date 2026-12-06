@@ -8,13 +8,14 @@ Install `pak01_dir.vpk` with Deadlock Mod Manager, then open **Esc → HEMLOCK**
 
 ## Features
 
-• **General.** Classic ability bars, top-bar timers and team soul difference, killstreak effects, and camera controls. In **Health Bar**, you can change the color of the frame and the plate behind the health numbers.
+- **General.** Classic ability bars, top-bar timers and team soul difference, killstreak effects, and camera controls. In **Health Bar**, you can change the color of the frame and the plate behind the health numbers.
+  
+- **Minimap.** Position, size, opacity, Tab zoom, and rune and mid-boss timers. You can also swap the positions of the minimap and the item panel.
+  
+- **Crosshair.** Hit markers with a live preview, a reload timer and reload color, status icon colors, and item icons near the crosshair.
+  
+- **Video.** Adds a 4:3 option to Deadlock's video settings. When you change resolution in game, Hemlock updates the interface without a restart and fixes layout issues. It adjusts the HUD, shop, and Quick Buy for 4:3 and aligns the shop to the right in 16:10.
 
-• **Minimap.** Position, size, opacity, Tab zoom, and rune and mid-boss timers. You can also swap the positions of the minimap and the item panel.
-
-• **Crosshair.** Hit markers with a live preview, a reload timer and reload color, status icon colors, and item icons near the crosshair.
-
-• **Video.** Adds a 4:3 option to Deadlock's video settings. When you change resolution in game, Hemlock updates the interface without a restart and fixes layout issues. It adjusts the HUD, shop, and Quick Buy for 4:3 and aligns the shop to the right in 16:10.
 
 ## Install
 
@@ -40,7 +41,6 @@ Run from the repository root. For a custom Steam library, add `--game "D:\SteamL
 
 Hemlock is an unofficial community mod. Deadlock and its original assets belong to Valve.
 
-· Thanks to Bezna for the 4:3 setting idea. [4:3/4x3 Ratio in Video Settings](https://gamebanana.com/mods/682834)\
-· Thanks to bonclide for suggesting the Unstable Rift timer. [Top Bar Plus](https://gamebanana.com/mods/623518)
-
-· [Third-party notices](THIRD_PARTY_NOTICES.md)
+- Thanks to Bezna for the 4:3 setting idea. [4:3/4x3 Ratio in Video Settings](https://gamebanana.com)
+- Thanks to bonclide for the Unstable Rift timer idea. [Top Bar Plus](https://gamebanana.com)
+- [Third-party notices](THIRD_PARTY_NOTICES.md)
