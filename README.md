@@ -4,7 +4,7 @@ Hemlock adds an in-game settings menu for Deadlock’s HUD, camera controls, and
 
 Hemlock adds support for 4:3 resolutions and automatically adjusts the HUD and in-game shop when you switch resolutions in-game.
 
-Install `pak01_dir.vpk` with Deadlock Mod Manager, then open **Esc → HEMLOCK** in-game.
+Install `pak01_dir.vpk` with Deadlock Mod Manager, Grimoire, and others, then open **Esc → HEMLOCK** in-game.
 
 ## Features
 
@@ -20,7 +20,7 @@ Install `pak01_dir.vpk` with Deadlock Mod Manager, then open **Esc → HEMLOCK**
 ## Install
 
 1. Close Deadlock and download `pak01_dir.vpk`. [Releases](https://github.com/hevyars/hemlock/releases)
-2. Open **Mods Library → Add Local Mod** in [Deadlock Mod Manager](https://deadlockmods.app/download). Select the VPK and enable Hemlock.
+2. Open **Mods Library → Add Local Mod** in [Deadlock Mod Manager](https://deadlockmods.app/download), [Grimoire](https://grimoiremods.com/download), and others. Select the VPK and enable Hemlock.
 3. Launch Deadlock and open **Esc → HEMLOCK**.
 
 For manual installation, place the VPK in `Deadlock\game\citadel\addons` under an unused name such as `pak99_dir.vpk`. In `Deadlock\game\citadel\gameinfo.gi`, add `Game citadel/addons` above `Game citadel` in `SearchPaths`.
