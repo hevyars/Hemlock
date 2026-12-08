@@ -12,14 +12,17 @@ TOP_BAR_LAYOUT = 'citadel_hud_top_bar'
 TOP_BAR_PLAYER_LAYOUT = 'citadel_hud_top_bar_player'
 HERO_BADGE_LAYOUT = 'hero_badge'
 DATA_FEED_INFO_LAYOUT = 'citadel_hud_data_feed_info'
+GAME_ANNOUNCEMENTS_LAYOUT = 'citadel_hud_game_announcements'
+COLOR_PICKER_LAYOUT = 'citadel_ui_color_picker'
 SETTINGS_SCRIPT = 'settings'
 VIDEO_SETTINGS_SCRIPT = 'video-settings'
+FARM_SPAWN_SCRIPT = 'farm-spawn-alerts'
 COMPACT_ASPECT_BUTTON = 'HemlockFourByThreeButton'
 HIT_MARKERS_SCRIPT = 'hit-markers'
 RELOAD_TIMER_SCRIPT = 'reload-timer'
 VIDEO_SCRIPTS = (SETTINGS_SCRIPT, VIDEO_SETTINGS_SCRIPT)
 GUN_SCRIPTS = (SETTINGS_SCRIPT, HIT_MARKERS_SCRIPT, RELOAD_TIMER_SCRIPT)
-HUD_SCRIPTS = (SETTINGS_SCRIPT, 'swap-hud', 'minimap', 'item-bindings', 'rune-timers', 'ultimate-timer',
+HUD_SCRIPTS = (SETTINGS_SCRIPT, 'swap-hud', 'minimap', 'item-bindings', 'rune-timers', FARM_SPAWN_SCRIPT, 'ultimate-timer',
                'team-souls-diff', 'rift-timer', 'classic-ability-bars', 'killstreak', 'reticle-icons', HIT_MARKERS_SCRIPT)
 GUN_LAYOUT = 'ability_hud_elements/element_gun'
 BUTTON_HINT_LAYOUT = 'ability_hud_elements/element_button_hint'
@@ -41,12 +44,14 @@ HIT_MARKER_LINES = ('TopLeftHitMarker', 'TopRightHitMarker', 'BottomLeftHitMarke
 GUN_ONLOAD = 'hitMarkerEditor.attachGun(); startReloadTimer()'
 MENU_SCRIPTS = (*HUD_SCRIPTS, RELOAD_TIMER_SCRIPT, 'settings-overlay')
 SCRIPTS = (*MENU_SCRIPTS, VIDEO_SETTINGS_SCRIPT)
-MOD_STYLES = ('settings-overlay', 'classic-ability-bars', 'reload-effect', 'reticle-icons', 'killstreak',
-              'aspect-hud', 'aspect-quickbuy', 'aspect-shop')
+MOD_STYLES = ('settings-overlay', 'classic-ability-bars', 'reload-effect', 'reticle-icons', 'killstreak', 'farm-spawn-alerts',
+              'reticle-color-picker', 'aspect-hud', 'aspect-quickbuy', 'aspect-shop')
 MOD_IMAGES = ('settings_close_icon.svg',)
 RELOAD_EFFECT_STYLE = 's2r://panorama/styles/reload-effect.vcss'
 RETICLE_ICON_STYLE = 's2r://panorama/styles/reticle-icons.vcss'
 KILLSTREAK_STYLE = '<include src="s2r://panorama/styles/killstreak.vcss" />'
+FARM_SPAWN_STYLE = 's2r://panorama/styles/farm-spawn-alerts.vcss'
+RETICLE_COLOR_PICKER_STYLE = 's2r://panorama/styles/reticle-color-picker.vcss'
 CLASSIC_BARS_STYLE = '<include src="s2r://panorama/styles/classic-ability-bars.vcss" />'
 CLASSIC_PROGRESS_LAYOUTS = (
     'ability_hud_elements/element_progress_bar_text',
@@ -59,7 +64,7 @@ NATIVE_PROGRESS_LAYOUTS = (
 CENTER_MODIFIER_LAYOUT = 'hud_modifiers_entry_center'
 CLASSIC_BAR_LAYOUTS = (*CLASSIC_PROGRESS_LAYOUTS, *NATIVE_PROGRESS_LAYOUTS, CENTER_MODIFIER_LAYOUT)
 HUD_ONLOAD = (
-    'swapItemsAndMap.start(); startMinimapLayout(); startItemBindings(); runeTimers.start(); '
+    'swapItemsAndMap.start(); startMinimapLayout(); startItemBindings(); runeTimers.start(); farmSpawnAlerts.start(); '
     'ultimateTimer.start(); teamSoulsDiff.start(); riftTimer.start(); startClassicAbilityBars(); killStreakEditor.start(); '
     'startReticleColors(); startSettingsStorage()'
 )
@@ -137,8 +142,12 @@ def patch_hud(layout, scripts):
     layout = include_overlay_resources(layout, scripts)
     layout = include_aspect_style(layout, 'hud')
     layout = replace_once(
-        layout, '</styles>', f'\t{CLASSIC_BARS_STYLE}\n\t{KILLSTREAK_STYLE}\n\t</styles>', 'HUD styles closing tag',
+        layout, '</styles>', f'\t{CLASSIC_BARS_STYLE}\n\t{KILLSTREAK_STYLE}\n\t'
+        f'<include src="{FARM_SPAWN_STYLE}" />\n\t</styles>', 'HUD styles closing tag',
     )
+    announcements = '<CitadelHudGameAnnouncements id="CitadelHudGameAnnouncements" />'
+    layout = replace_once(layout, announcements, announcements + '\n' + fragment('farm-spawn-alerts.xml'),
+                          'game announcements')
     crosshair = '<Citadel_AbilityHUDPanels id="crosshair" />'
     column = '<Panel id="ClassicBarColumn" hittest="false" hittestchildren="false" />'
     layout = replace_once(layout, crosshair, crosshair + '\n\t\t\t\t\t' + column, 'HUD crosshair')
@@ -245,6 +254,34 @@ def patch_data_feed_info(layout):
                         'data feed info styles closing tag')
 
 
+def patch_game_announcements(layout):
+    snippet = re.search(r'<snippet name="GenericAnnouncement">.*?</snippet>', layout, re.DOTALL)
+    if not snippet or ET.fromstring(layout).find('scripts') is not None:
+        raise ValueError('Stock game announcements layout changed')
+    stock = snippet.group()
+    patched = replace_once(stock, 'class="GenericAnnouncement"',
+                           'class="GenericAnnouncement HemlockGameAnnouncement"', 'generic announcement panel')
+    for label in ('Title', 'Description'):
+        patched = replace_once(patched, f'class="Announcement{label}"',
+                               f'id="HemlockAnnouncement{label}" class="Announcement{label}"',
+                               f'generic announcement {label.lower()}')
+    layout = replace_once(layout, stock, patched, 'generic announcement snippet')
+    layout = replace_once(layout, '</styles>', f'\t<include src="{FARM_SPAWN_STYLE}" />\n\t</styles>',
+                          'game announcements styles closing tag')
+    return replace_once(
+        include_scripts(layout, script_includes((SETTINGS_SCRIPT, FARM_SPAWN_SCRIPT))),
+        '<CitadelHudGameAnnouncements hittest="false" hittestchildren="false">',
+        '<CitadelHudGameAnnouncements hittest="false" hittestchildren="false" '
+        'onload="farmSpawnAlerts.startRiftAnnouncements()">',
+        'game announcements root',
+    )
+
+
+def patch_color_picker(layout):
+    return replace_once(layout, '</styles>', f'\t<include src="{RETICLE_COLOR_PICKER_STYLE}" />\n\t</styles>',
+                        'color picker styles closing tag')
+
+
 def patch_settings(layout):
     root = ET.fromstring(layout)
     if root.find('scripts') is not None:
@@ -297,6 +334,8 @@ def main():
     parser.add_argument('--top-bar-player', required=True, type=Path, help='locally decompiled citadel_hud_top_bar_player XML')
     parser.add_argument('--hero-badge', required=True, type=Path, help='locally decompiled hero_badge XML')
     parser.add_argument('--data-feed-info', required=True, type=Path, help='locally decompiled citadel_hud_data_feed_info XML')
+    parser.add_argument('--game-announcements', required=True, type=Path, help='locally decompiled game announcements XML')
+    parser.add_argument('--color-picker', required=True, type=Path, help='locally decompiled color picker XML')
     parser.add_argument('--shop', required=True, type=Path, help='locally decompiled citadel_hud_hero_shop XML')
     parser.add_argument('--settings', required=True, type=Path, help='locally decompiled popup_settings XML')
     parser.add_argument('--item-layouts', nargs='+', type=Path, default=[], help='locally decompiled item layouts')
@@ -338,6 +377,8 @@ def main():
         f'{TOP_BAR_PLAYER_LAYOUT}.xml': patch_top_bar_player(args.top_bar_player.read_text(encoding='utf-8-sig')),
         f'{HERO_BADGE_LAYOUT}.xml': patch_hero_badge(args.hero_badge.read_text(encoding='utf-8-sig')),
         f'{DATA_FEED_INFO_LAYOUT}.xml': patch_data_feed_info(args.data_feed_info.read_text(encoding='utf-8-sig')),
+        f'{GAME_ANNOUNCEMENTS_LAYOUT}.xml': patch_game_announcements(args.game_announcements.read_text(encoding='utf-8-sig')),
+        f'{COLOR_PICKER_LAYOUT}.xml': patch_color_picker(args.color_picker.read_text(encoding='utf-8-sig')),
         f'{SHOP_LAYOUT}.xml': include_aspect_style(args.shop.read_text(encoding='utf-8-sig'), SHOP_LAYOUT),
         'popups/popup_settings.xml': patch_settings(args.settings.read_text(encoding='utf-8-sig')),
         f'{BUTTON_HINT_LAYOUT}.xml': include_overlay_style(

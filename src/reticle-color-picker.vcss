@@ -1,0 +1,39 @@
+@define hemlockColorPickerGap: 6px;
+
+CitadelColorPicker.HemlockColorPicker {
+    width: 100%;
+    height: 100%;
+    flow-children: down;
+}
+
+.HemlockColorPicker .ColorPickerHueSatSection,
+.HemlockColorPicker .ColorPickerValueSection {
+    width: 100%;
+    margin-left: 0px;
+}
+.HemlockColorPicker .ColorPickerHueSatSection { height: fill-parent-flow(1); }
+
+.HemlockColorPicker #SaturationValueSelector,
+.HemlockColorPicker #HueSelector {
+    width: 100%;
+    border-radius: 0px;
+}
+.HemlockColorPicker #SaturationValueSelector {
+    height: fill-parent-flow(1);
+    margin-bottom: hemlockColorPickerGap;
+}
+.HemlockColorPicker #HueSelector { height: 12px; }
+
+.HemlockColorPicker .ColorPickerValueSection {
+    height: 26px;
+    flow-children: right;
+    margin-top: hemlockColorPickerGap;
+}
+.HemlockColorPicker #Preview {
+    width: 26px;
+    height: 26px;
+    margin: 0px 6px 0px 0px;
+    border: 0px;
+    border-radius: 0px;
+}
+.HemlockColorPicker .ColorPickerValueRow { visibility: collapse; }

@@ -8,14 +8,13 @@ Install `pak01_dir.vpk` with Deadlock Mod Manager, Grimoire, and others, then op
 
 ## Features
 
-- **General.** Classic ability bars, top-bar timers and team soul difference, killstreak effects, and camera controls. In **Health Bar**, you can change the color of the frame and the plate behind the health numbers.
-  
-- **Minimap.** Position, size, opacity, Tab zoom, and rune and mid-boss timers. You can also swap the positions of the minimap and the item panel.
-  
-- **Crosshair.** Hit markers with a live preview, a reload timer and reload color, status icon colors, and item icons near the crosshair.
-  
-- **Video.** Adds a 4:3 option to Deadlock's video settings. When you change resolution in game, Hemlock updates the interface without a restart and fixes layout issues. It adjusts the HUD, shop, and Quick Buy for 4:3 and aligns the shop to the right in 16:10.
+- **General.** Classic ability bars, ultimate cooldown timers, team soul difference and the Unstable Rift timer in the top bar, killstreak effects, hideout testing tools, and camera controls (`aspect ratio` and `hero FOV`). In **Health Bar**, you can disable health bar shift and customize the frame and number-plate colors.
 
+- **Minimap.** Position, size, opacity, Tab zoom, rune and mid-boss timers, and map spawn alerts. You can also swap the positions of the minimap and the item panel.
+
+- **Crosshair.** Hit markers with a live preview, a reload timer (with an option to hide the stock reload ring), custom reload and status icon colors with HEX support, and item icons near the crosshair.
+
+- **Video.** Adds a 4:3 option to Deadlock's video settings. When you change resolution in game, Hemlock updates the interface without a restart and fixes layout issues. It adjusts the HUD, shop, and Quick Buy for 4:3 and aligns the shop to the right in 16:10.
 
 ## Install
 

@@ -88,7 +88,7 @@ var hitMarkerEditor = (function () {
         var units = { opacity: "%", rotation: "°" };
         var unit = units[control.key] || " px";
         showSliderStep(control.id, step, count, fromInput);
-        showSettingValue(control.id, value + unit, value !== control.initial);
+        showSettingValue(control.id, value + unit);
     }
 
     function syncMenu(settings) {

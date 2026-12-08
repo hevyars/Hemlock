@@ -1,0 +1,59 @@
+<GlobalClassListener id="FarmSpawnAlerts" classes="gPVE gStreetBrawl gScoreboardOpen gShopOpen" hittest="false" hittestchildren="false">
+    <Panel id="SmallCampSpawnAlert" class="FarmSpawnAlert">
+        <Label class="FarmSpawnTitle" text="Camps Spawned" />
+        <Panel class="FarmSpawnItems">
+            <Panel class="FarmSpawnItem">
+                <Panel class="FarmSpawnIcon FarmMapIcon FarmSmallCampIcon" />
+                <Label text="Small Camps" />
+            </Panel>
+        </Panel>
+    </Panel>
+    <Panel id="BreakableSpawnAlert" class="FarmSpawnAlert">
+        <Label class="FarmSpawnTitle" text="Loot Spawned" />
+        <Panel class="FarmSpawnItems">
+            <Panel class="FarmSpawnItem">
+                <Image class="FarmSpawnIcon FarmCrateIcon" src="s2r://panorama/images/icons/icon_treasure.vsvg" />
+                <Label text="Chests &amp; Golden Statue" />
+            </Panel>
+        </Panel>
+    </Panel>
+    <Panel id="MediumCampSpawnAlert" class="FarmSpawnAlert">
+        <Label class="FarmSpawnTitle" text="Camps &amp; Loot Spawned" />
+        <Panel class="FarmSpawnItems">
+            <Panel class="FarmSpawnItem">
+                <Panel class="FarmSpawnIcon FarmMapIcon FarmMediumCampIcon" />
+                <Label text="Medium Camps" />
+            </Panel>
+            <Panel class="FarmSpawnItem">
+                <Image class="FarmSpawnIcon FarmCrateIcon" src="s2r://panorama/images/icons/icon_treasure.vsvg" />
+                <Label text="Tunnel Crates" />
+            </Panel>
+        </Panel>
+    </Panel>
+    <Panel id="LargeCampSpawnAlert" class="FarmSpawnAlert">
+        <Label class="FarmSpawnTitle" text="Camps Spawned" />
+        <Panel class="FarmSpawnItems">
+            <Panel class="FarmSpawnItem">
+                <Panel class="FarmSpawnIcon FarmMapIcon FarmLargeCampIcon" />
+                <Label text="Large Camps" />
+            </Panel>
+            <Panel class="FarmSpawnItem">
+                <Panel class="FarmSpawnIcon FarmMapIcon FarmSinnerIcon" />
+                <Label text="Sinner's Sacrifice" />
+            </Panel>
+        </Panel>
+    </Panel>
+    <Panel id="UrnAndMidBossLootSpawnAlert" class="FarmSpawnAlert">
+        <Label class="FarmSpawnTitle" text="Urn &amp; Loot Spawned" />
+        <Panel class="FarmSpawnItems">
+            <Panel class="FarmSpawnItem">
+                <Panel class="FarmSpawnIcon FarmMapIcon FarmUrnIcon" />
+                <Label text="Soul Urn" />
+            </Panel>
+            <Panel class="FarmSpawnItem">
+                <Image class="FarmSpawnIcon FarmCrateIcon" src="s2r://panorama/images/icons/icon_treasure.vsvg" />
+                <Label text="Chests &amp; Golden Statue Above Mid Boss" />
+            </Panel>
+        </Panel>
+    </Panel>
+</GlobalClassListener>

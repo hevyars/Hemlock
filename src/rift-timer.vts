@@ -6,9 +6,8 @@ var riftTimer = (function () {
     var earlyWarningDuration = 60;
     var warningDuration = 20;
 
-    function readClock(topBar) {
-        var clock = topBar && topBar.FindChildTraverse("GameTime");
-        var time = clock && String(clock.text).trim().match(/^(\d+):([0-5]\d)$/);
+    function readClock(clock) {
+        var time = clock && clock.IsValid() && String(clock.text).trim().match(/^(\d+):([0-5]\d)$/);
         return time ? Number(time[1]) * 60 + Number(time[2]) : null;
     }
 
@@ -25,37 +24,57 @@ var riftTimer = (function () {
             : lastOpening + respawnInterval;
         var earliest = Math.max(0, expectedOpening - spawnVariation - time);
         var latest = expectedOpening + spawnVariation - time;
-        return latest > 0 ? "~" + formatTime(earliest) + "-" + formatTime(latest) : "";
+        return latest > 0 ? formatTime(earliest) + "-" + formatTime(latest) : "";
     }
 
     function start() {
         var topBar;
+        var clock;
+        var timer;
+        var rightScore;
+        var label;
+        var minimap;
         var lastTime = null;
         var lastOpening = null;
         var previousPhase = null;
+        var markerSkipTicks = 0;
         var warningDeadline;
         var warningUpperBound;
 
+        function setClass(panel, name, active) {
+            if (panel.BHasClass(name) !== active) panel.SetHasClass(name, active);
+        }
+
         function update(hud) {
             var enabled = settingsStore.get(hud, setting, false);
-            if (!topBar || !topBar.IsValid()) topBar = hud.FindChildTraverse("TopBar");
-            var timer = topBar && topBar.FindChildTraverse("RiftTimer");
-            var time = enabled ? readClock(topBar) : null;
+            if (!topBar || !topBar.IsValid()) {
+                topBar = hud.FindChildTraverse("TopBar");
+                clock = timer = rightScore = label = null;
+            }
+            if (!timer || !timer.IsValid()) {
+                timer = topBar && topBar.FindChildTraverse("RiftTimer");
+                label = null;
+            }
+            if (enabled && (!clock || !clock.IsValid())) {
+                clock = topBar && topBar.FindChildTraverse("GameTime");
+            }
+            var time = enabled ? readClock(clock) : null;
 
             if (!enabled || (time !== null && lastTime !== null && time < lastTime)) {
                 lastTime = null;
                 lastOpening = null;
                 previousPhase = null;
+                markerSkipTicks = 0;
             }
             if (time === null) {
-                if (timer) timer.RemoveClass("RiftTimerLive");
+                if (timer && timer.BHasClass("RiftTimerLive")) timer.RemoveClass("RiftTimerLive");
                 return enabled;
             }
             lastTime = time;
 
-            var minimap = hud.FindChildTraverse("hud_minimap");
+            if (!minimap || !minimap.IsValid()) minimap = hud.FindChildTraverse("hud_minimap");
             var phase = previousPhase;
-            if (minimap) {
+            if (minimap && (phase !== "idle" || markerSkipTicks <= 0)) {
                 var markers = minimap.FindChildrenWithClassTraverse("capture_point");
                 var warning = markers.some(function (marker) { return marker.BHasClass("koth_warning"); });
                 phase = warning ? "warning" : markers.length > 0 ? "active" : "idle";
@@ -65,6 +84,9 @@ var riftTimer = (function () {
                 }
                 if (phase === "active" && previousPhase === "warning") lastOpening = time;
                 previousPhase = phase;
+                markerSkipTicks = phase === "idle" ? 2 : 0;
+            } else if (markerSkipTicks > 0) {
+                markerSkipTicks--;
             }
 
             var isWarning = phase === "warning";
@@ -73,17 +95,17 @@ var riftTimer = (function () {
                 var remaining = warningDeadline - time;
                 if (remaining > 0) text = (warningUpperBound ? "≤" : "") + formatTime(remaining);
             }
-            if (!timer) return true;
+            if (!timer) return 0.25;
 
-            var rightScore = topBar.FindChildTraverse("TeamScoreEnemy");
-            timer.SetHasClass("team1", !!rightScore && rightScore.BHasClass("team1"));
-            timer.SetHasClass("team2", !!rightScore && rightScore.BHasClass("team2"));
-            timer.SetHasClass("RiftTimerEstimated", !isWarning);
-            var label = timer.FindChildTraverse("RiftTimerLabel");
-            var labelText = "RIFT " + text;
+            if (!rightScore || !rightScore.IsValid()) rightScore = topBar.FindChildTraverse("TeamScoreEnemy");
+            setClass(timer, "team1", !!rightScore && rightScore.BHasClass("team1"));
+            setClass(timer, "team2", !!rightScore && rightScore.BHasClass("team2"));
+            setClass(timer, "RiftTimerEstimated", !isWarning);
+            if (!label || !label.IsValid()) label = timer.FindChildTraverse("RiftTimerLabel");
+            var labelText = "RIFT: " + text;
             if (label && label.text !== labelText) label.text = labelText;
-            timer.AddClass("RiftTimerLive");
-            return true;
+            if (!timer.BHasClass("RiftTimerLive")) timer.AddClass("RiftTimerLive");
+            return phase === "idle" ? 0.25 : 0.2;
         }
 
         settingsStore.pollWhileEnabled($.GetContextPanel(), [setting], 0.2, update);

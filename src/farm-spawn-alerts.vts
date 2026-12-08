@@ -1,0 +1,169 @@
+var farmSpawnAlerts = (function () {
+    var setting = "hud.farmSpawnAlerts";
+    var defaultEnabled = false;
+    var catchUpWindow = 15;
+    var matchTimeKey = "HemlockFarmSpawnMatchTime";
+    var shownTimeKey = "HemlockFarmSpawnShownTime";
+    var spawns = [
+        { time: 120, panel: "SmallCampSpawnAlert" },
+        { time: 180, panel: "BreakableSpawnAlert" },
+        { time: 300, panel: "MediumCampSpawnAlert" },
+        { time: 480, panel: "LargeCampSpawnAlert" },
+        { time: 600, panel: "UrnAndMidBossLootSpawnAlert" }
+    ];
+
+    function findClass(panel, className) {
+        for (; panel; panel = panel.GetParent()) {
+            if (panel.BHasClass(className)) return true;
+        }
+        return false;
+    }
+
+    function showBlocked(alerts) {
+        return (findClass(alerts, "ShowEscapeMenu") && !findClass(alerts, "LiveHudPreview"))
+            || findClass(alerts, "wants_scoreboard")
+            || findClass(alerts, "deathReplayActive")
+            || findClass(alerts, "gScoreboardOpen")
+            || findClass(alerts, "gShopOpen");
+    }
+
+    function start() {
+        var hud = $.GetContextPanel();
+        var session = settingsStore.windowRoot(hud);
+        var alerts;
+        var clock;
+        var next = 0;
+        var rollbackStart = null;
+        var pending;
+        var shown;
+        var hideAt;
+
+        function hide() {
+            if (shown && shown.IsValid()) shown.RemoveClass("FarmSpawnVisible");
+            shown = null;
+        }
+
+        function resetMatch() {
+            next = 0;
+            rollbackStart = null;
+            pending = null;
+            hide();
+            if (session.GetAttributeInt(matchTimeKey, -1) >= 0) {
+                session.SetAttributeInt(matchTimeKey, -1);
+                session.SetAttributeInt(shownTimeKey, -1);
+            }
+        }
+
+        function update() {
+            if (!settingsStore.get(hud, setting, defaultEnabled)) {
+                pending = null;
+                hide();
+                return false;
+            }
+            if (!alerts || !alerts.IsValid()) alerts = hud.FindChildTraverse("FarmSpawnAlerts");
+            if (!alerts) return 1;
+            if (alerts.BHasClass("gPVE") || alerts.BHasClass("gStreetBrawl")
+                || findClass(alerts, "gamemode_streetbrawl") || findClass(alerts, "connectedToHideout")
+                || findClass(alerts, "connectedToHeroTesting")) {
+                resetMatch();
+                return 1;
+            }
+
+            var now = Date.now();
+            if (shown && (!shown.IsValid() || now >= hideAt || showBlocked(alerts))) hide();
+            if (!clock || !clock.IsValid()) {
+                var topBar = hud.FindChildTraverse("TopBar");
+                clock = topBar && topBar.FindChildTraverse("GameTime");
+            }
+            var sample = clock && String(clock.text).replace(/<[^>]*>/g, "").trim().match(/^(\d+):([0-5]\d)$/);
+            if (!sample) {
+                rollbackStart = null;
+                return pending || shown ? 0.2 : 1;
+            }
+
+            var time = Number(sample[1]) * 60 + Number(sample[2]);
+            var lastTime = session.GetAttributeInt(matchTimeKey, -1);
+            if (time < lastTime) {
+                if (lastTime - time <= 30) return 0.2;
+                // Resolution changes can briefly put a zero on the rebuilt clock.
+                if (rollbackStart === null || time < rollbackStart) rollbackStart = time;
+                if (time - rollbackStart < 2) return 0.2;
+                resetMatch();
+            }
+            rollbackStart = null;
+            if (time !== lastTime) session.SetAttributeInt(matchTimeKey, time);
+
+            // Catch recent spawns after a clock jump, then keep the latest alert while a menu is open.
+            var lastShown = session.GetAttributeInt(shownTimeKey, -1);
+            while (next < spawns.length && spawns[next].time <= time) {
+                var spawn = spawns[next++];
+                if (spawn.time > lastShown && time - spawn.time <= catchUpWindow) pending = spawn;
+            }
+
+            if (pending && !shown) {
+                if (showBlocked(alerts)) return 0.2;
+                if (pending.time > lastShown) shown = alerts.FindChildTraverse(pending.panel);
+                if (shown) {
+                    session.SetAttributeInt(shownTimeKey, pending.time);
+                    shown.AddClass("FarmSpawnVisible");
+                    hideAt = now + 4000;
+                }
+                pending = null;
+            }
+            if (pending || shown) return 0.2;
+            return next < spawns.length && spawns[next].time - time <= 3 ? 0.05 : 1;
+        }
+
+        settingsStore.pollWhileEnabled(hud, [setting], 0.2, update);
+    }
+
+    function normalizeAnnouncement(text) {
+        return String(text || "").replace(/<[^>]*>/g, "").trim().replace(/[.\u2026]+$/, "").trim().toLowerCase();
+    }
+
+    function startRiftAnnouncements() {
+        var announcements = $.GetContextPanel();
+        var toastManager = announcements.FindChildTraverse("ToastManager");
+        var riftText = [];
+        ["#Citadel_HUD_Koth_Warning", "#Citadel_HUD_Koth_Warning_Desc"].forEach(function (token) {
+            riftText.push(normalizeAnnouncement(token), normalizeAnnouncement(token.slice(1)),
+                normalizeAnnouncement($.Localize(token, announcements)));
+        });
+
+        function update() {
+            var enabled = settingsStore.get(announcements, setting, defaultEnabled);
+            if (!toastManager || !toastManager.IsValid()) toastManager = announcements.FindChildTraverse("ToastManager");
+            if (toastManager && toastManager.GetChildCount() === 0) return enabled ? 0.1 : false;
+
+            var toasts = announcements.FindChildrenWithClassTraverse("HemlockGameAnnouncement");
+            toasts.forEach(function (toast) {
+                var title = toast.FindChildTraverse("HemlockAnnouncementTitle");
+                var description = toast.FindChildTraverse("HemlockAnnouncementDescription");
+                var rift = enabled && [title, description].some(function (label) {
+                    var text = normalizeAnnouncement(label && label.text);
+                    return text && riftText.indexOf(text) !== -1;
+                });
+                if (toast.BHasClass("HemlockRiftSpawnAlert") !== rift) {
+                    toast.SetHasClass("HemlockRiftSpawnAlert", rift);
+                }
+            });
+            return enabled ? (toasts.length ? 0.05 : 0.1) : false;
+        }
+
+        settingsStore.pollWhileEnabled(announcements, [setting], 0.1, update);
+    }
+
+    return { setting: setting, defaultEnabled: defaultEnabled, start: start, startRiftAnnouncements: startRiftAnnouncements };
+})();
+
+function syncFarmSpawnAlertsToggle() {
+    $("#ShowFarmSpawnAlertsToggle").checked =
+        settingsStore.get($.GetContextPanel(), farmSpawnAlerts.setting, farmSpawnAlerts.defaultEnabled);
+}
+
+function saveFarmSpawnAlertsToggle() {
+    cancelPendingReset();
+    settingsStore.set($.GetContextPanel(), {
+        [farmSpawnAlerts.setting]: $("#ShowFarmSpawnAlertsToggle").checked
+    });
+}

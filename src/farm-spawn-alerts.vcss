@@ -1,0 +1,133 @@
+#FarmSpawnAlerts {
+    width: 100%;
+    height: fit-children;
+    horizontal-align: center;
+    vertical-align: top;
+    margin-top: 365px;
+    overflow: noclip;
+}
+
+.FarmSpawnAlert,
+.GenericAnnouncement.HemlockRiftSpawnAlert {
+    width: fit-children;
+    height: fit-children;
+    horizontal-align: center;
+    flow-children: down;
+    padding: 8px 20px;
+}
+
+.FarmSpawnAlert {
+    opacity: 0;
+    transition-property: opacity;
+    transition-duration: 0.3s;
+}
+
+.FarmSpawnAlert.FarmSpawnVisible {
+    opacity: 1;
+    transition-duration: 0s;
+}
+
+.FarmSpawnAlert.FarmSpawnVisible,
+.HemlockRiftSpawnAlert {
+    animation-name: FarmSpawnArrival;
+    animation-duration: 0.36s;
+    animation-iteration-count: 1;
+}
+
+@keyframes 'FarmSpawnArrival' {
+    0% { pre-transform-scale2d: 0.98; brightness: 1.25; }
+    36% { pre-transform-scale2d: 1.06; brightness: 1.45; }
+    100% { pre-transform-scale2d: 1; brightness: 1; }
+}
+
+.FarmSpawnTitle,
+.HemlockRiftSpawnAlert #HemlockAnnouncementTitle {
+    horizontal-align: center;
+    margin-bottom: 5px;
+    color: shardColor;
+    font-family: oracle;
+    font-size: 30px;
+    font-weight: bold;
+    text-transform: uppercase;
+    text-shadow: 0px 0px 4.0 offBlack;
+}
+
+.FarmSpawnItems, .FarmSpawnItem {
+    width: fit-children;
+    horizontal-align: center;
+    flow-children: right;
+}
+
+.FarmSpawnItem {
+    margin: 0px 9px;
+}
+
+.FarmSpawnItem Label,
+.HemlockRiftSpawnAlert #HemlockAnnouncementDescription {
+    vertical-align: center;
+    color: offWhite;
+    font-size: 18px;
+    font-weight: bold;
+    text-shadow: 0px 0px 4.0 offBlack;
+}
+
+.FarmSpawnItem Label { margin-left: 8px; }
+
+.HemlockRiftSpawnAlert #HemlockAnnouncementTitle {
+    margin: 0px 0px 5px 0px;
+    padding: 0px;
+    transform: none;
+}
+
+.HemlockRiftSpawnAlert #HemlockAnnouncementDescription {
+    min-height: 20px;
+    padding-left: 28px;
+    opacity: 1;
+    transform: none;
+    background-image: url("s2r://panorama/images/minimap/minimap_icon_koth_png.vtex");
+    background-size: 20px 20px;
+    background-position: 0% 50%;
+    background-repeat: no-repeat;
+}
+
+.FarmSpawnIcon {
+    width: 20px;
+    height: 20px;
+    vertical-align: center;
+    img-shadow: 0px 0px 3.0 offBlack;
+}
+
+/* Center the stock minimap glyphs inside the HUD icon slots. */
+.FarmMapIcon {
+    background-position: 50% 50%;
+    background-repeat: no-repeat;
+}
+
+.FarmSmallCampIcon, .FarmMediumCampIcon, .FarmLargeCampIcon {
+    height: 24px;
+    background-size: 44px 44px;
+}
+
+.FarmSmallCampIcon {
+    background-image: url("s2r://panorama/images/minimap/neutral_small_psd.vtex");
+}
+
+.FarmMediumCampIcon {
+    background-image: url("s2r://panorama/images/minimap/neutral_medium_psd.vtex");
+}
+
+.FarmLargeCampIcon {
+    background-image: url("s2r://panorama/images/minimap/neutral_large_psd.vtex");
+}
+
+.FarmSinnerIcon {
+    background-image: url("s2r://panorama/images/minimap/neutral_vault_psd.vtex");
+    background-size: 52px 52px;
+}
+
+.FarmUrnIcon {
+    background-image: url("s2r://panorama/images/minimap/soul_jar_marker_psd.vtex");
+    background-size: 24px 24px;
+}
+
+.FarmCrateIcon { wash-color: offWhite; }

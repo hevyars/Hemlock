@@ -11,9 +11,14 @@ function startClassicAbilityBars() {
     var nextOrder = 0;
     var column = hud.FindChildTraverse("ClassicBarColumn");
     var topBar = null;
+    var teamsContainer = null;
+    var heroCheckTicks = 0;
     var lastHero = "";
     var lastCrosshair = null;
     var lastModifiers = null;
+    var crosshairSources = null;
+    var crosshairRescanTicks = 0;
+    var partCache = new WeakMap();
     var inGameplay = false;
     var enabled = false;
     var scheduled = null;
@@ -34,10 +39,16 @@ function startClassicAbilityBars() {
     }
 
     function currentHero() {
-        if (!topBar || !topBar.IsValid()) topBar = hud.FindChildTraverse("TopBar");
+        if (!topBar || !topBar.IsValid()) {
+            topBar = hud.FindChildTraverse("TopBar");
+            teamsContainer = null;
+        }
         if (!topBar || !topBar.IsValid()) return "";
-        var player = topBar.FindChildrenWithClassTraverse("SpectatorTarget")[0]
-            || topBar.FindChildrenWithClassTraverse("LocalPlayer")[0];
+        if (!teamsContainer || !teamsContainer.IsValid()) {
+            teamsContainer = topBar.FindChildTraverse("TeamsContainer") || topBar;
+        }
+        var player = teamsContainer.FindChildrenWithClassTraverse("SpectatorTarget")[0]
+            || teamsContainer.FindChildrenWithClassTraverse("LocalPlayer")[0];
         if (!player || !player.IsValid()) return "";
         var label = player.FindChildrenWithClassTraverse("HeroName")[0];
         return label && label.IsValid() ? String(label.text).trim() : "";
@@ -55,16 +66,18 @@ function startClassicAbilityBars() {
             : NaN;
     }
 
-    function barParts(panel) {
-        if (!panel.IsValid() || panel.visible === false) return null;
+    function cachedBarParts(panel) {
+        var cached = partCache.get(panel);
+        if (cached && cached.name.IsValid() && cached.fill.IsValid()
+            && (!cached.channel || cached.channel.IsValid())) {
+            return cached;
+        }
         var fillId;
         var trackId;
         if (panel.BHasClass("ClassicModifier")) {
-            if (panel.BHasClass("hide_progress_bar")) return null;
             fillId = "modifier_progress";
             trackId = "bar_container";
         } else {
-            if (!panel.BHasClass("active")) return null;
             var textBar = panel.BHasClass("TextAbilityProgress");
             fillId = textBar ? "ClassicAbilityFill" : "bar_fg";
             trackId = textBar ? "ClassicAbilityTrack" : "bar_container";
@@ -72,12 +85,29 @@ function startClassicAbilityBars() {
         var name = panel.FindChildTraverse("ClassicSourceName");
         var track = panel.FindChildTraverse(trackId);
         var fill = track && track.FindChildTraverse(fillId);
-        if (!name || !name.IsValid() || !name.text || !fill || !fill.IsValid()) return null;
-        var progress = readProgress(fill);
+        if (!name || !name.IsValid() || !fill || !fill.IsValid()) return null;
+        cached = {
+            name: name,
+            fill: fill,
+            channel: panel.FindChildTraverse("channel_and_name")
+        };
+        partCache.set(panel, cached);
+        return cached;
+    }
+
+    function barParts(panel) {
+        if (!panel.IsValid() || panel.visible === false) return null;
+        if (panel.BHasClass("ClassicModifier")) {
+            if (panel.BHasClass("hide_progress_bar")) return null;
+        } else if (!panel.BHasClass("active")) {
+            return null;
+        }
+        var cached = cachedBarParts(panel);
+        if (!cached || !cached.name.text) return null;
+        var progress = readProgress(cached.fill);
         if (!isFinite(progress)) return null;
-        var channel = panel.FindChildTraverse("channel_and_name");
-        var charged = channel && channel.BHasClass("fully_charged")
-            && channel.FindChildrenWithClassTraverse("charged_text")[0];
+        var charged = cached.channel && cached.channel.BHasClass("fully_charged")
+            && cached.channel.FindChildrenWithClassTraverse("charged_text")[0];
         var stacks = "";
         if (panel.BHasClass("showStacks")) {
             var labels = panel.FindChildrenWithClassTraverse("ClassicBarStacks");
@@ -85,7 +115,7 @@ function startClassicAbilityBars() {
             stacks = labels.map(function (label) { return label.text; }).join("");
         }
         return {
-            name: name.text, status: charged ? charged.text : "", stacks: stacks, fill: fill,
+            name: cached.name.text, status: charged ? charged.text : "", stacks: stacks, fill: cached.fill,
             progress: Math.min(1, Math.max(0, progress))
         };
     }
@@ -158,9 +188,15 @@ function startClassicAbilityBars() {
             return;
         }
 
-        var hero = currentHero();
-        var crosshair = hud.FindChildTraverse("crosshair");
-        var modifiers = hud.FindChildTraverse("hud_modifiers");
+        var hero = lastHero;
+        if (!inGameplay || heroCheckTicks <= 0 || !lastHero) {
+            hero = currentHero();
+            heroCheckTicks = 10;
+        } else {
+            heroCheckTicks--;
+        }
+        var crosshair = lastCrosshair && lastCrosshair.IsValid() ? lastCrosshair : hud.FindChildTraverse("crosshair");
+        var modifiers = lastModifiers && lastModifiers.IsValid() ? lastModifiers : hud.FindChildTraverse("hud_modifiers");
         if (!inGameplay || (hero && lastHero && hero !== lastHero) ||
             crosshair !== lastCrosshair || modifiers !== lastModifiers ||
             views.some(function (view) {
@@ -168,6 +204,10 @@ function startClassicAbilityBars() {
                     || !view.stacks.IsValid() || !view.status.IsValid();
             })) {
             resetColumn();
+            if (crosshair !== lastCrosshair) {
+                crosshairSources = null;
+                crosshairRescanTicks = 0;
+            }
         }
         inGameplay = true;
         if (hero) lastHero = hero;
@@ -179,10 +219,21 @@ function startClassicAbilityBars() {
         var now = Date.now() / 1000;
         var startedTimer = false;
         rows = [];
-        var sources = crosshair && crosshair.IsValid() && modifiers && modifiers.IsValid()
-            ? crosshair.FindChildrenWithClassTraverse("ClassicBarSource")
-                .concat(modifiers.FindChildrenWithClassTraverse("ClassicBarSource"))
-            : hud.FindChildrenWithClassTraverse("ClassicBarSource");
+        var sources;
+        if (crosshair && crosshair.IsValid()) {
+            if (!crosshairSources || crosshairRescanTicks <= 0
+                || crosshairSources.some(function (panel) { return !panel.IsValid(); })) {
+                crosshairSources = crosshair.FindChildrenWithClassTraverse("ClassicBarSource");
+                crosshairRescanTicks = 15;
+            } else {
+                crosshairRescanTicks--;
+            }
+            sources = modifiers && modifiers.IsValid() && modifiers.GetChildCount() > 0
+                ? crosshairSources.concat(modifiers.FindChildrenWithClassTraverse("ClassicBarSource"))
+                : crosshairSources;
+        } else {
+            sources = hud.FindChildrenWithClassTraverse("ClassicBarSource");
+        }
         sources.forEach(function (panel) {
             var parts = barParts(panel);
             if (!parts) return;

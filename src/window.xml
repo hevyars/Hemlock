@@ -221,6 +221,9 @@
                                 <Panel class="ToggleSetting">
                                     <ToggleButton id="ShowMidBossTimerToggle" class="SettingsToggle" text="always show mid-boss timer" onactivate="saveMidBossTimerToggle()" />
                                 </Panel>
+                                <Panel class="ToggleSetting">
+                                    <ToggleButton id="ShowFarmSpawnAlertsToggle" class="SettingsToggle" text="show map spawn alerts" onactivate="saveFarmSpawnAlertsToggle()" />
+                                </Panel>
                             </Panel>
                         </Panel>
                     </Panel>
@@ -365,7 +368,9 @@
             </Panel>
             <CitadelSettingsSlider id="MenuAspectRatioMirror" class="SettingsMirror" convar="r_aspectratio" min="0" max="2.60" snap="0.05" percentage="false" displayprecision="2" textentry="true" updateonvaluechange="true" hittest="false" hittestchildren="false" />
             <CitadelSettingsSlider id="HeroFovMirror" class="SettingsMirror" convar="citadel_camera_hero_fov" min="75" max="90" snap="1" percentage="false" displayprecision="0" textentry="true" updateonvaluechange="true" hittest="false" hittestchildren="false" />
-            <Label id="SettingsFooterMeta" class="SettingsHint" text="by hevyars" hittest="false" />
+            <Panel id="SettingsFooterCredit" hittest="true" hittestchildren="false">
+                <Label id="SettingsFooterMeta" class="SettingsHint" text="by hevyars" hittest="false" />
+            </Panel>
         </Panel>
         <Panel id="KillStreakColorPickerMenu">
             <Panel id="KillStreakColorHighlight" hittest="false" hittestchildren="false" />
@@ -382,6 +387,13 @@
         <Panel id="HealthBarColorPickerMenu">
             <Panel id="HealthBarColorHighlight" hittest="false" hittestchildren="false" />
             <Panel id="HealthBarColorOptions" hittest="false" />
+        </Panel>
+        <Panel id="CustomReticleColorEditor" hittest="true" acceptsfocus="true">
+            <CitadelColorPicker id="CustomReticleNativePicker" class="HemlockColorPicker" />
+            <Panel id="HemlockHexRow" hittest="false">
+                <Label text="#" hittest="false" />
+                <TextEntry id="HemlockHexValue" acceptsfocus="true" acceptsinput="true" unlocalized="true" maxchars="7" ontextentrychange="customReticleColorEditor.editHex()" />
+            </Panel>
         </Panel>
     </Panel>
 </Panel>

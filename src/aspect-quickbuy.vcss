@@ -1,31 +1,22 @@
-.HudCompactAspect .gShopOpen .QuickbuyShopSummaryContainer,
-.HudCompactAspect.gShopOpen .QuickbuyShopSummaryContainer
-{
-    horizontal-align: left;
-    margin-left: 0px;
-    margin-right: 0px;
-}
-.HudCompactAspect .gShopOpen .QuickbuyQueueOuter,
-.HudCompactAspect.gShopOpen .QuickbuyQueueOuter,
-.HudCompactAspect .gShopOpen .gShopOpen .QuickbuyQueueOuter
-{
-    horizontal-align: left;
-    margin-left: 0px;
-    margin-right: 0px;
-    margin-bottom: 0px;
-}
+/* Keep Quick Buy aligned like 16:10 / 16:9 while scaling the expanded queue to clear the 4:3 shop panel. */
 .HudCompactAspect .gShopOpen #QuickBuyQueueContainer,
 .HudCompactAspect.gShopOpen #QuickBuyQueueContainer
 {
     horizontal-align: left;
     vertical-align: top;
-    margin-left: 0px;
+    margin-left: 90px;
+    margin-top: 100px;
     margin-right: 0px;
-    margin-top: 110px;
     padding-bottom: 0px;
 }
-.HudCompactAspect .gShopOpen .HudQuickbuy,
-.HudCompactAspect.gShopOpen .HudQuickbuy
+.HudCompactAspect .gShopOpen .QuickbuyQueueOuter,
+.HudCompactAspect.gShopOpen .QuickbuyQueueOuter
 {
-    width: 100%;
+    horizontal-align: left;
+    vertical-align: top;
+    margin-left: 0px;
+    margin-top: 0px;
+    margin-right: 0px;
+    margin-bottom: 0px;
+    ui-scale: 78%;
 }

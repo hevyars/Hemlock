@@ -1,12 +1,13 @@
 var killStreakEditor = (function () {
     var animKey = "killstreak.anim";
-    var defaultAnimation = "none";
+    var defaultAnimation = "stylized";
     var presetKey = "killstreak.preset";
     var animations = ["stylized", "none"];
     var presets = ["stock", "0", "30", "45", "135", "195", "225", "270", "315", "white"];
     var colorNames = {
         stock: "default",
-        crosshair: "crosshair color",
+        crosshair: "crosshair",
+        custom: "custom",
         "0": "red",
         "30": "orange",
         "45": "yellow",
@@ -21,6 +22,9 @@ var killStreakEditor = (function () {
     var dropdowns = [];
     var portraits = new WeakMap();
     var watchedPlayers = new WeakSet();
+    var portraitTopBar = null;
+    var cachedPlayers = [];
+    var playerRescanTicks = 0;
     var heroCardSlugs = {
         1: "inferno", 2: "gigawatt", 3: "hornet", 4: "spectre", 6: "bull", 7: "wraith",
         8: "engineer", 10: "chrono", 11: "sumo", 12: "kelvin", 13: "haze", 14: "astro",
@@ -101,10 +105,21 @@ var killStreakEditor = (function () {
     }
 
     function syncPortraits(hud) {
-        var topBar = hud.FindChildTraverse("TopBar");
-        if (!topBar || !topBar.IsValid()) return;
+        if (!portraitTopBar || !portraitTopBar.IsValid()) {
+            portraitTopBar = hud.FindChildTraverse("TopBar");
+            cachedPlayers = [];
+            playerRescanTicks = 0;
+        }
+        if (!portraitTopBar || !portraitTopBar.IsValid()) return;
         var noneMode = hud.BHasClass("KillStreakAnim_none");
-        topBar.FindChildrenWithClassTraverse("HemlockKillStreakPlayer").forEach(function (player) {
+        var stale = playerRescanTicks <= 0 || !cachedPlayers.length || cachedPlayers.some(function (p) { return !p.IsValid(); });
+        if (stale) {
+            cachedPlayers = portraitTopBar.FindChildrenWithClassTraverse("HemlockKillStreakPlayer");
+            playerRescanTicks = cachedPlayers.length >= 12 ? 5 : 2;
+        } else {
+            playerRescanTicks--;
+        }
+        cachedPlayers.forEach(function (player) {
             if (noneMode && !watchedPlayers.has(player)) {
                 watchedPlayers.add(player);
                 $.RegisterEventHandler("StyleClassesChanged", player, function () {
@@ -138,7 +153,8 @@ var killStreakEditor = (function () {
 
         function syncLabel(preset) {
             var active = list.indexOf(preset) !== -1 ? preset : "stock";
-            $(config.valueId).text = colorNames[active];
+            var label = config.labelForValue && config.labelForValue(preset);
+            $(config.valueId).text = label || colorNames[active];
         }
 
         function closeMenu() {
@@ -178,35 +194,36 @@ var killStreakEditor = (function () {
             });
         }
 
-        function toggleColorMenu() {
-            if (closeMenu()) return;
+        function isOpen() {
+            var overlay = $("#SettingsOverlay");
+            return !!overlay && overlay.IsValid() && overlay.BHasClass(config.openClass);
+        }
+
+        function placeMenu() {
+            return placeSettingsPopup($(config.menuId), $(config.pickerId), colorRowHeight * list.length, colorRowHeight);
+        }
+
+        function reposition() {
+            if (isOpen()) placeMenu();
+        }
+
+        function openMenu() {
             for (var i = 0; i < dropdowns.length; i++) {
                 if (dropdowns[i] !== api) dropdowns[i].closeColorMenu();
             }
             var overlay = $("#SettingsOverlay");
-            var shell = $("#SettingsShell");
-            var picker = $(config.pickerId);
-            if (!picker.enabled || !picker.IsSizeValid() || !overlay.IsSizeValid()) return;
-
-            var offset = offsetWithin(picker, shell);
-            if (!offset) return;
-            var scaleX = overlay.actualuiscale_x || 1;
-            var scaleY = overlay.actualuiscale_y || 1;
-            var popup = $(config.menuId);
-            var top = shell.actualyoffset + windowOffset.y * scaleY + offset.y;
-            var below = overlay.actuallayoutheight - top - picker.actuallayoutheight;
-            var fullHeight = colorRowHeight * list.length * scaleY;
-            var openAbove = below < fullHeight && top > below;
-            var popupHeight = Math.min(fullHeight, Math.max(0, openAbove ? top : below)) / scaleY;
-            if (popupHeight < colorRowHeight) return;
-            var popupY = openAbove ? offset.y / scaleY - popupHeight : (offset.y + picker.actuallayoutheight) / scaleY;
-            popup.style.height = popupHeight.toFixed(2) + "px";
-            popup.style.width = (picker.actuallayoutwidth / scaleX).toFixed(2) + "px";
-            popup.style.position = (offset.x / scaleX).toFixed(2) + "px " + popupY.toFixed(2) + "px 0px";
+            if (!placeMenu()) return;
 
             buildOptions();
             overlay.RemoveClass(config.hoverClass);
             overlay.AddClass(config.openClass);
+        }
+
+        function toggleColorMenu() {
+            if (closeMenu()) return;
+            if (customReticleColorEditor.close(false, $(config.pickerId))) return;
+            customReticleColorEditor.close();
+            openMenu();
         }
 
         function selectColor(preset) {
@@ -221,7 +238,8 @@ var killStreakEditor = (function () {
             syncLabel: syncLabel,
             closeColorMenu: closeMenu,
             dismissColorMenu: dismissMenu,
-            toggleColorMenu: toggleColorMenu
+            toggleColorMenu: toggleColorMenu,
+            reposition: reposition
         };
         dropdowns.push(api);
         return api;
@@ -296,6 +314,10 @@ var killStreakEditor = (function () {
         });
     }
 
+    function repositionColorMenus() {
+        for (var i = 0; i < dropdowns.length; i++) dropdowns[i].reposition();
+    }
+
     return {
         start: start,
         openMenu: openMenu,
@@ -303,6 +325,7 @@ var killStreakEditor = (function () {
         closeColorMenu: dropdown.closeColorMenu,
         dismissColorMenu: dropdown.dismissColorMenu,
         toggleColorMenu: dropdown.toggleColorMenu,
+        repositionColorMenus: repositionColorMenus,
         setAnim: setAnim,
         reset: reset
     };

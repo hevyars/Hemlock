@@ -70,11 +70,18 @@ var runeTimers = (function () {
 
         var topBar = enabled && cachedChild(hud, "topBar", hud, "TopBar");
         var gameTime = enabled ? readClock(cachedChild(hud, "gameTime", topBar, "GameTime")) : null;
-        overlay.SetHasClass("RuneTimersUnavailable", gameTime === null);
+        if (overlay.BHasClass("RuneTimersUnavailable") !== (gameTime === null)) {
+            overlay.SetHasClass("RuneTimersUnavailable", gameTime === null);
+        }
         if (!active || !(overlay.actuallayoutwidth > 0 && overlay.actuallayoutheight > 0)) return active;
 
         var map = overlay.GetParent();
-        var boss = map.FindChildrenWithClassTraverse("mid_boss")[0];
+        var boss = cache.boss && cache.bossParent === map && cache.boss.IsValid() ? cache.boss : null;
+        if (!boss) {
+            boss = map.FindChildrenWithClassTraverse("mid_boss")[0] || null;
+            cache.boss = boss;
+            cache.bossParent = map;
+        }
         var bossCenter = boss && markerCenter(boss, map);
         var rowOffset = bossCenter ? bossCenter.y - overlay.actualyoffset - overlay.actuallayoutheight / 2 : 0;
         if (midBossEnabled) {
@@ -84,16 +91,25 @@ var runeTimers = (function () {
         }
         if (gameTime === null) return active;
 
-        var markers = map.FindChildrenWithClassTraverse("bridge_buff")
-            .concat(map.FindChildrenWithClassTraverse("powerup_spawn"));
-        var west;
-        var east;
-        markers.forEach(function (marker) {
-            var center = markerCenter(marker, map);
-            if (!center) return;
-            if (center.x < map.actuallayoutwidth / 2) west = center;
-            else east = center;
-        });
+        var westMarker = cache.westMarker && cache.westMarker.IsValid() ? cache.westMarker : null;
+        var eastMarker = cache.eastMarker && cache.eastMarker.IsValid() ? cache.eastMarker : null;
+        if (!westMarker || !eastMarker || cache.runeParent !== map) {
+            var markers = map.FindChildrenWithClassTraverse("bridge_buff")
+                .concat(map.FindChildrenWithClassTraverse("powerup_spawn"));
+            westMarker = null;
+            eastMarker = null;
+            markers.forEach(function (marker) {
+                var center = markerCenter(marker, map);
+                if (!center) return;
+                if (center.x < map.actuallayoutwidth / 2) westMarker = marker;
+                else eastMarker = marker;
+            });
+            cache.westMarker = westMarker;
+            cache.eastMarker = eastMarker;
+            cache.runeParent = map;
+        }
+        var west = westMarker && markerCenter(westMarker, map);
+        var east = eastMarker && markerCenter(eastMarker, map);
 
         var remaining = gameTime === 0 ? spawnInterval : (spawnInterval - gameTime % spawnInterval) % spawnInterval;
         // Midtown spawner X positions relative to the center of the minimap bounds.

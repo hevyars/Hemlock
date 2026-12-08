@@ -35,13 +35,13 @@
 }
 
 /* A neutral arc lets the live color use wash-color, which Panorama can clear directly. */
-.HudSettingsRoot.HemlockReloadColorFromCrosshair .reloading #attack_delayed_progress_bar.HemlockCrosshairColorReady {
+.HudSettingsRoot.HemlockReloadColorInline .reloading #attack_delayed_progress_bar.HemlockInlineColorReady {
     border-color: rgba(255, 255, 255, 0.8);
 }
 
-.HudSettingsRoot.HemlockReloadColorFromCrosshair .reloading #attack_delayed_progress_bar:not(.HemlockCrosshairColorReady),
-.HudSettingsRoot.HemlockReloadColorFromCrosshair #attackDelayedReloading:not(.HemlockCrosshairColorReady),
-.HudSettingsRoot.HemlockReloadColorFromCrosshair #HemlockReloadTimer:not(.HemlockCrosshairColorReady) {
+.HudSettingsRoot.HemlockReloadColorInline .reloading #attack_delayed_progress_bar:not(.HemlockInlineColorReady),
+.HudSettingsRoot.HemlockReloadColorInline #attackDelayedReloading:not(.HemlockInlineColorReady),
+.HudSettingsRoot.HemlockReloadColorInline #HemlockReloadTimer:not(.HemlockInlineColorReady) {
     visibility: collapse;
 }
 

@@ -16,7 +16,21 @@ var reticlePalette = {
     white: "#FFFFFF"
 };
 var reticlePalettePresets = Object.keys(reticlePalette);
-var reticleColorPresets = ["stock"].concat(reticlePalettePresets, "crosshair");
+var reticleColorPresets = ["stock"].concat(reticlePalettePresets.filter(function (preset) {
+    return preset !== "white";
+}), "crosshair");
+
+function parseCustomReticleColor(value) {
+    var match = String(value || "").trim().match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+    if (!match) return null;
+    var hex = match[1];
+    if (hex.length === 3) hex = hex.replace(/./g, function (digit) { return digit + digit; });
+    return "#" + hex.toUpperCase();
+}
+
+function reticleFixedColor(value) {
+    return reticlePalettePresets.indexOf(value) !== -1 ? reticlePalette[value] : parseCustomReticleColor(value);
+}
 
 function parseCrosshairColor(value) {
     var text = String(value || "").trim();
@@ -44,37 +58,58 @@ function readPanelColor(panel, property, cssProperty) {
     return declaration ? parseCrosshairColor(declaration[1]) : null;
 }
 
-function readCrosshairColor(hud, gunData, gun) {
-    var mirror = hud.FindChildTraverse("HudCrosshairColor");
-    var value = mirror && mirror.FindChildTraverse("Value");
-    var color = value && parseCrosshairColor(value.text);
-    if (color) return color;
-
-    // The reticle can expose its native color before the settings control is initialized.
-    var pip = gunData && gunData.FindChildTraverse("TopPip");
-    var dot = gun && gun.FindChildTraverse("Dot");
-    var swatch = mirror && mirror.FindChildTraverse("Swatch");
-    return readPanelColor(pip, "washColor", "wash-color")
-        || readPanelColor(dot, "backgroundColor", "background-color")
-        || readPanelColor(swatch, "backgroundColor", "background-color");
-}
-
 function startReticleColors() {
     var hud = $.GetContextPanel();
     var painted = {};
     var statusPreset;
     var reloadPreset;
-    var color;
+    var crosshairColor;
+    var statusTint;
+    var reloadTint;
     var healthBarTint;
     var healthBarBackerTint;
+    var crosshair;
     var gunData;
     var gun;
     var jumpRow;
     var dashRow;
+    var mirror;
+    var mirrorValue;
+    var mirrorSwatch;
+    var topPip;
+    var dot;
+    var parryPanel;
+    var reloadRing;
+    var reloadAmmo;
+    var reloadTimer;
+    var healthContainer;
+    var healthFrame;
+    var healthBacker;
+    var iconCache = new WeakMap();
     var watchedPanels = new WeakSet();
     var watchedHealthPanels = new WeakSet();
 
-    function applyInlineColor(name, panel, property, color, readyClass = "HemlockCrosshairColorReady") {
+    function cachedNode(current, parent, id) {
+        if (current && current.IsValid()) return current;
+        return parent && parent.IsValid() ? parent.FindChildTraverse(id) : null;
+    }
+
+    function readLiveCrosshairColor() {
+        mirror = cachedNode(mirror, hud, "HudCrosshairColor");
+        mirrorValue = cachedNode(mirrorValue, mirror, "Value");
+        var color = mirrorValue && parseCrosshairColor(mirrorValue.text);
+        if (color) return color;
+
+        // The reticle can expose its native color before the settings control is initialized.
+        topPip = cachedNode(topPip, gunData, "TopPip");
+        dot = cachedNode(dot, gun, "Dot");
+        mirrorSwatch = cachedNode(mirrorSwatch, mirror, "Swatch");
+        return readPanelColor(topPip, "washColor", "wash-color")
+            || readPanelColor(dot, "backgroundColor", "background-color")
+            || readPanelColor(mirrorSwatch, "backgroundColor", "background-color");
+    }
+
+    function applyInlineColor(name, panel, property, color, readyClass = "HemlockInlineColorReady") {
         if (!color) panel = null;
         var previous = painted[name];
         if (previous && previous.panel === panel && previous.color === color) return;
@@ -99,28 +134,36 @@ function startReticleColors() {
     }
 
     function depletedIcon(row, iconClass) {
-        return row && row.IsValid() && row.BHasClass("depleted") ? row.FindChildrenWithClassTraverse(iconClass)[0] : null;
+        if (!row || !row.IsValid() || !row.BHasClass("depleted")) return null;
+        var icon = iconCache.get(row);
+        if (!icon || !icon.IsValid()) {
+            icon = row.FindChildrenWithClassTraverse(iconClass)[0] || null;
+            if (icon) iconCache.set(row, icon);
+        }
+        return icon;
     }
 
     function repaint() {
-        var followStatus = statusPreset === "crosshair";
-        var followReload = reloadPreset === "crosshair";
         var data = gunData && gunData.IsValid() ? gunData : null;
-        var reloading = followReload && data && gun && gun.IsValid() && gun.BHasClass("reloading");
+        var reloading = data && gun && gun.IsValid() && gun.BHasClass("reloading");
+        parryPanel = statusTint ? cachedNode(parryPanel, data, "parry_unavailable") : null;
+        reloadRing = reloadTint && reloading ? cachedNode(reloadRing, data, "attack_delayed_progress_bar") : null;
+        reloadAmmo = reloadTint ? cachedNode(reloadAmmo, data, "attackDelayedReloading") : null;
+        reloadTimer = reloadTint ? cachedNode(reloadTimer, data, "HemlockReloadTimer") : null;
 
-        applyInlineColor("parry", followStatus && data && data.FindChildTraverse("parry_unavailable"), "washColor", color);
-        applyInlineColor("jump", followStatus && depletedIcon(jumpRow, "air_move_icon--jump"), "washColor", color);
-        applyInlineColor("dash", followStatus && depletedIcon(dashRow, "air_move_icon--dash"), "washColor", color);
-        applyInlineColor("reloadRing", reloading && data.FindChildTraverse("attack_delayed_progress_bar"), "washColor", color);
-        applyInlineColor("reloadAmmo", followReload && data && data.FindChildTraverse("attackDelayedReloading"), "washColor", color);
-        applyInlineColor("reloadTimer", followReload && data && data.FindChildTraverse("HemlockReloadTimer"), "color", color);
+        applyInlineColor("parry", parryPanel, "washColor", statusTint);
+        applyInlineColor("jump", statusTint && depletedIcon(jumpRow, "air_move_icon--jump"), "washColor", statusTint);
+        applyInlineColor("dash", statusTint && depletedIcon(dashRow, "air_move_icon--dash"), "washColor", statusTint);
+        applyInlineColor("reloadRing", reloadRing, "washColor", reloadTint);
+        applyInlineColor("reloadAmmo", reloadAmmo, "washColor", reloadTint);
+        applyInlineColor("reloadTimer", reloadTimer, "color", reloadTint);
     }
 
     function watchNativeState(panel) {
         if (!panel || watchedPanels.has(panel)) return;
         watchedPanels.add(panel);
         $.RegisterEventHandler("StyleClassesChanged", panel, function () {
-            if (color && hud.IsValid() && (panel === gun || panel === jumpRow || panel === dashRow)) repaint();
+            if ((statusTint || reloadTint) && hud.IsValid() && (panel === gun || panel === jumpRow || panel === dashRow)) repaint();
         });
     }
 
@@ -156,12 +199,19 @@ function startReticleColors() {
     }
 
     function repaintHealthBar() {
-        var health = healthBarTint && hud.FindChildTraverse("health_and_abilities_container");
-        var frame = health && health.FindChildTraverse("health_bar_frame");
-        var backer = health && health.FindChildrenWithClassTraverse("healthBacker")[0];
-        if (frame && healthFrameIsCritical(frame)) frame = null;
+        if (!healthBarTint) {
+            applyInlineColor("healthFrame", null, "washColor", null, null);
+            applyInlineColor("healthBacker", null, "washColor", null, null);
+            return;
+        }
+        healthContainer = cachedNode(healthContainer, hud, "health_and_abilities_container");
+        healthFrame = cachedNode(healthFrame, healthContainer, "health_bar_frame");
+        if (!healthBacker || !healthBacker.IsValid()) {
+            healthBacker = healthContainer && healthContainer.FindChildrenWithClassTraverse("healthBacker")[0] || null;
+        }
+        var frame = healthFrame && !healthFrameIsCritical(healthFrame) ? healthFrame : null;
         applyInlineColor("healthFrame", frame, "washColor", healthBarTint, null);
-        applyInlineColor("healthBacker", backer, "washColor", healthBarBackerTint, null);
+        applyInlineColor("healthBacker", healthBacker, "washColor", healthBarBackerTint, null);
     }
 
     function update() {
@@ -171,13 +221,17 @@ function startReticleColors() {
             ? settingsStore.get(hud, reloadColorKey, "stock") : "stock";
         var nextHealth = settingsStore.get(hud, healthBarColorEnabledKey, false)
             ? settingsStore.get(hud, healthBarColorKey, "stock") : "stock";
+        var customStatus = parseCustomReticleColor(nextStatus);
+        var customReload = parseCustomReticleColor(nextReload);
+        var inlineStatus = nextStatus === "crosshair" || !!customStatus;
+        var inlineReload = nextReload === "crosshair" || !!customReload;
         if (nextStatus !== statusPreset) {
             syncPreset("HemlockStatusIconColor_", nextStatus);
-            hud.SetHasClass("HemlockStatusIconColorFromCrosshair", nextStatus === "crosshair");
+            hud.SetHasClass("HemlockStatusIconColorInline", inlineStatus);
         }
         if (nextReload !== reloadPreset) {
             syncPreset("HemlockReloadColor_", nextReload);
-            hud.SetHasClass("HemlockReloadColorFromCrosshair", nextReload === "crosshair");
+            hud.SetHasClass("HemlockReloadColorInline", inlineReload);
         }
         statusPreset = nextStatus;
         reloadPreset = nextReload;
@@ -186,22 +240,28 @@ function startReticleColors() {
         var followReload = reloadPreset === "crosshair";
         var followHealth = nextHealth === "crosshair";
         var following = followStatus || followReload || followHealth;
-        var crosshair = following && hud.FindChildTraverse("crosshair");
-        gunData = crosshair && crosshair.FindChildTraverse("gun_data");
-        gun = gunData && gunData.GetParent();
-        jumpRow = followStatus && crosshair && crosshair.FindChildTraverse("air_jumps");
-        dashRow = followStatus && crosshair && crosshair.FindChildTraverse("air_dashes");
-        color = following ? readCrosshairColor(hud, gunData, gun) || color : null;
-        var tint = reticlePalettePresets.indexOf(nextHealth) !== -1 ? reticlePalette[nextHealth] : null;
-        setHealthBarTint(followHealth ? color : tint);
+        if (following || inlineStatus || inlineReload) {
+            crosshair = cachedNode(crosshair, hud, "crosshair");
+            gunData = cachedNode(gunData, crosshair, "gun_data");
+            gun = gunData && gunData.IsValid() ? gunData.GetParent() : null;
+        } else {
+            gunData = gun = null;
+        }
+        jumpRow = inlineStatus ? cachedNode(jumpRow, crosshair, "air_jumps") : null;
+        dashRow = inlineStatus ? cachedNode(dashRow, crosshair, "air_dashes") : null;
+        crosshairColor = following ? readLiveCrosshairColor() || crosshairColor : null;
+        statusTint = followStatus ? crosshairColor : customStatus;
+        reloadTint = followReload ? crosshairColor : customReload;
+        var tint = reticleFixedColor(nextHealth);
+        setHealthBarTint(followHealth ? crosshairColor : tint);
 
-        watchNativeState(followReload && gun);
+        watchNativeState(inlineReload && gun);
         watchNativeState(jumpRow);
         watchNativeState(dashRow);
         repaint();
         repaintHealthBar();
-        if (following) return true;
-        return healthBarTint ? 0.5 : false;
+        if (following) return 0.25;
+        return statusTint || reloadTint || healthBarTint ? 0.5 : false;
     }
 
     settingsStore.pollWhileEnabled(hud, [

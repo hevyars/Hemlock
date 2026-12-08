@@ -268,39 +268,48 @@ var minimapLayout = (function () {
     function applyHealthShift(hud, map, scale, mapRect, horizontal, targeting, disabled) {
         var hpPanel = cachedChild(hud, hud, "health_and_abilities_container");
         if (!hpPanel || !hpPanel.IsValid()) return;
+        var active = !disabled && !targeting && (scale > 1 || horizontal > 0) && mapRect && hpPanel.IsSizeValid();
+        var bounds = active ? map.GetParent() : null;
+        var hpW = active ? hpPanel.actuallayoutwidth : 0;
+        var hpH = active ? hpPanel.actuallayoutheight : 0;
+        var boundsOffset = active && hpW > 0 && hpH > 0 ? offsetWithin(bounds, hud) : null;
+        var hpOffset = boundsOffset ? offsetWithin(hpPanel, hud) : null;
+        var cacheKey = hpOffset ? [
+            Math.round(scale * 1000), horizontal,
+            Math.round(mapRect.left), Math.round(mapRect.top), Math.round(mapRect.right), Math.round(mapRect.bottom),
+            Math.round(boundsOffset.x), Math.round(boundsOffset.y),
+            Math.round(bounds.actuallayoutwidth), Math.round(bounds.actuallayoutheight),
+            Math.round(hpOffset.x), Math.round(hpOffset.y), Math.round(hpW), Math.round(hpH)
+        ].join("|") : "off";
+        if (hpPanel.GetAttributeString("MinimapHealthInputs", "") === cacheKey) return;
+        hpPanel.SetAttributeString("MinimapHealthInputs", cacheKey);
+
         var shiftX = 0;
         var shiftY = 0;
         var dir = "";
-        if (!disabled && !targeting && (scale > 1 || horizontal > 0) && mapRect && hpPanel.IsSizeValid()) {
-            var bounds = map.GetParent();
-            var boundsOffset = offsetWithin(bounds, hud);
-            var hpOffset = offsetWithin(hpPanel, hud);
-            var hpW = hpPanel.actuallayoutwidth;
-            var hpH = hpPanel.actuallayoutheight;
-            if (hpW > 0 && hpH > 0) {
-                var px = bounds.actualuiscale_x || 1;
-                var py = bounds.actualuiscale_y || px;
-                // Account for the overflowing circular frame at large map scales.
-                var gap = (12 + 64 * Math.max(0, scale - 1)) * px;
-                var boundsBox = box(boundsOffset.x, boundsOffset.y,
-                    boundsOffset.x + bounds.actuallayoutwidth, boundsOffset.y + bounds.actuallayoutheight);
-                var screen = box(boundsBox.left + 16 * px, boundsBox.top + 16 * py,
-                    boundsBox.right - 16 * px, boundsBox.bottom - 16 * py);
-                var hp = box(hpOffset.x + hpW * 0.28, hpOffset.y + hpH * 0.08,
-                    hpOffset.x + hpW * 0.94, hpOffset.y + hpH * 0.82);
-                var mapBox = box(boundsOffset.x + mapRect.left - gap, boundsOffset.y + mapRect.top - gap,
-                    boundsOffset.x + mapRect.right + gap, boundsOffset.y + mapRect.bottom + gap);
-                var hit = overlap(hp, mapBox);
-                if (hit) {
-                    var obstacles = hudObstacles(hud, boundsBox, px, py);
-                    var prevDir = hpPanel.GetAttributeString("MinimapHealthDir", "");
-                    var escape = solveEscape(hp, mapBox, obstacles, screen, gap, prevDir, px);
-                    if (escape) {
-                        var ramp = Math.min(1, hit.x / (24 * px), hit.y / (24 * py));
-                        shiftX = Math.round(escape.dx * ramp / px);
-                        shiftY = Math.round(escape.dy * ramp / py);
-                        dir = escape.id;
-                    }
+        if (hpOffset) {
+            var px = bounds.actualuiscale_x || 1;
+            var py = bounds.actualuiscale_y || px;
+            // Account for the overflowing circular frame at large map scales.
+            var gap = (12 + 64 * Math.max(0, scale - 1)) * px;
+            var boundsBox = box(boundsOffset.x, boundsOffset.y,
+                boundsOffset.x + bounds.actuallayoutwidth, boundsOffset.y + bounds.actuallayoutheight);
+            var screen = box(boundsBox.left + 16 * px, boundsBox.top + 16 * py,
+                boundsBox.right - 16 * px, boundsBox.bottom - 16 * py);
+            var hp = box(hpOffset.x + hpW * 0.28, hpOffset.y + hpH * 0.08,
+                hpOffset.x + hpW * 0.94, hpOffset.y + hpH * 0.82);
+            var mapBox = box(boundsOffset.x + mapRect.left - gap, boundsOffset.y + mapRect.top - gap,
+                boundsOffset.x + mapRect.right + gap, boundsOffset.y + mapRect.bottom + gap);
+            var hit = overlap(hp, mapBox);
+            if (hit) {
+                var obstacles = hudObstacles(hud, boundsBox, px, py);
+                var prevDir = hpPanel.GetAttributeString("MinimapHealthDir", "");
+                var escape = solveEscape(hp, mapBox, obstacles, screen, gap, prevDir, px);
+                if (escape) {
+                    var ramp = Math.min(1, hit.x / (24 * px), hit.y / (24 * py));
+                    shiftX = Math.round(escape.dx * ramp / px);
+                    shiftY = Math.round(escape.dy * ramp / py);
+                    dir = escape.id;
                 }
             }
         }
@@ -392,7 +401,12 @@ var minimapLayout = (function () {
         if (!label) return;
 
         var container = label.GetParent();
-        var marker = minimap.FindChildrenWithClassTraverse("mid_boss")[0];
+        var panels = panelCaches.get(hud);
+        var marker = panels && panels.bossMarker;
+        if (!marker || !marker.IsValid()) {
+            marker = minimap.FindChildrenWithClassTraverse("mid_boss")[0] || null;
+            if (panels) panels.bossMarker = marker;
+        }
         var spawned = marker && marker.BHasClass("midboss_spawned");
         var gameTime = timerSeconds(cachedChild(hud, topBar, "GameTime"));
         var lastGameTime = hud.GetAttributeInt("MidBossGameTime", -1);
@@ -481,7 +495,10 @@ var minimapLayout = (function () {
         apply(hud, layout.settings);
         var settings = layout.settings;
         var map = settings.tabZoomEnabled && settings.tabZoom > settings.size && cachedChild(hud, hud, "minimap_persp");
-        return map && !map.BHasClass("gMinimapTargeting") && scoreboardOpen(map) ? 0.075 : 0.2;
+        if (map && !map.BHasClass("gMinimapTargeting") && scoreboardOpen(map)) return 0.075;
+        var defaultLayout = settings.horizontal === 0 && settings.vertical === 0 && settings.size === 100
+            && settings.opacity === 100 && !settings.tabZoomEnabled && !midBossTimerEnabled(hud);
+        return defaultLayout ? 0.5 : 0.2;
     }
 
     function start() {

@@ -34,17 +34,34 @@ var teamSoulsDiff = (function () {
         return value;
     }
 
-    function readTeamScore(scorePanel) {
+    function readTeamScore(hud, cacheKey, scorePanel) {
         if (!scorePanel || !scorePanel.IsValid()) return null;
-        var labels = scorePanel.FindChildrenWithClassTraverse("ScoreLabel");
-        return labels && labels.length > 0 ? parseSouls(labels[0].text) : null;
+        var entry = cache[cacheKey];
+        if (!entry || entry.parent !== scorePanel || !entry.label || !entry.label.IsValid()) {
+            var labels = scorePanel.FindChildrenWithClassTraverse("ScoreLabel");
+            entry = { parent: scorePanel, label: labels && labels[0] ? labels[0] : null };
+            cache[cacheKey] = entry;
+        }
+        return entry.label && entry.label.IsValid() ? parseSouls(entry.label.text) : null;
     }
 
     function readPlayerSum(hud, topBar, key, teamId) {
         var teamPanel = cachedChild(hud, key, topBar, teamId);
         if (!teamPanel) return null;
-        var labels = teamPanel.FindChildrenWithClassTraverse("SoulsValue");
-        if (!labels || labels.length === 0) return null;
+        var listKey = key + "Labels";
+        var entry = cache[listKey];
+        var needRescan = !entry || entry.parent !== teamPanel || !entry.labels.length
+            || entry.ticksLeft <= 0
+            || entry.labels.some(function (label) { return !label.IsValid(); });
+        if (needRescan) {
+            var found = teamPanel.FindChildrenWithClassTraverse("SoulsValue") || [];
+            entry = { parent: teamPanel, labels: found, ticksLeft: found.length >= 6 ? 15 : 5 };
+            cache[listKey] = entry;
+        } else {
+            entry.ticksLeft--;
+        }
+        var labels = entry.labels;
+        if (!labels.length) return null;
         var sum = 0;
         var count = 0;
         for (var i = 0; i < labels.length; i++) {
@@ -57,8 +74,8 @@ var teamSoulsDiff = (function () {
         return count > 0 ? sum : null;
     }
 
-    function resolveTeamSouls(hud, topBar, scorePanel, teamCacheKey, teamId) {
-        var scoreValue = readTeamScore(scorePanel);
+    function resolveTeamSouls(hud, topBar, scorePanel, scoreCacheKey, teamCacheKey, teamId) {
+        var scoreValue = readTeamScore(hud, scoreCacheKey, scorePanel);
         var playerSum = readPlayerSum(hud, topBar, teamCacheKey, teamId);
         if (playerSum !== null) {
             if (scoreValue === null) return playerSum;
@@ -103,12 +120,14 @@ var teamSoulsDiff = (function () {
         var friendlyScore = cachedChild(hud, "friendlyScore", topBar, "TeamScoreFriendly");
         var enemyScore = cachedChild(hud, "enemyScore", topBar, "TeamScoreEnemy");
         if (friendlyScore) {
-            diffPanel.SetHasClass("team1", friendlyScore.BHasClass("team1"));
-            diffPanel.SetHasClass("team2", friendlyScore.BHasClass("team2"));
+            var t1 = friendlyScore.BHasClass("team1");
+            var t2 = friendlyScore.BHasClass("team2");
+            if (diffPanel.BHasClass("team1") !== t1) diffPanel.SetHasClass("team1", t1);
+            if (diffPanel.BHasClass("team2") !== t2) diffPanel.SetHasClass("team2", t2);
         }
 
-        var friendly = resolveTeamSouls(hud, topBar, friendlyScore, "friendlyTeam", "TeamFriendly");
-        var enemy = resolveTeamSouls(hud, topBar, enemyScore, "enemyTeam", "TeamEnemy");
+        var friendly = resolveTeamSouls(hud, topBar, friendlyScore, "friendlyScoreLabel", "friendlyTeam", "TeamFriendly");
+        var enemy = resolveTeamSouls(hud, topBar, enemyScore, "enemyScoreLabel", "enemyTeam", "TeamEnemy");
         if (friendly === null || enemy === null) {
             diffPanel.RemoveClass("TeamSoulsDiffLive");
             return true;

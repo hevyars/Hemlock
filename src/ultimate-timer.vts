@@ -33,7 +33,7 @@ var ultimateTimer = (function () {
         });
         if (stale) {
             collectSlots(topBar);
-            ticksUntilRescan = 2;
+            ticksUntilRescan = cachedSlots.length >= 12 ? 50 : (cachedSlots.length > 0 ? 20 : 2);
         } else {
             ticksUntilRescan--;
         }

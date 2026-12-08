@@ -1,4 +1,4 @@
-var crosshairItemCache = { hud: null, passives: null, actives: null };
+var crosshairItemCache = { hud: null, passives: null, actives: null, passiveIcons: new WeakMap() };
 
 function findCrosshairItemPanel(hud, key, id) {
     if (crosshairItemCache.hud !== hud) {
@@ -24,7 +24,6 @@ function syncItemToggles() {
     var menu = $.GetContextPanel();
     $("#ShowCrosshairPassiveItems").checked = settingsStore.get(menu, "items.passives", false);
     $("#ShowCrosshairActiveItems").checked = settingsStore.get(menu, "items.actives", false);
-    $("#ShowCrosshairActiveItems").enabled = true;
 }
 
 function saveItemSettings(changed) {
@@ -36,6 +35,27 @@ function saveItemSettings(changed) {
     settingsStore.set(menu, values);
 }
 
+function cachedPassiveParts(icon) {
+    var count = icon.GetChildCount();
+    var cached = crosshairItemCache.passiveIcons.get(icon);
+    if (cached && cached.count === count
+        && (!cached.subcasts || cached.subcasts.IsValid())
+        && (!cached.mask || cached.mask.IsValid())
+        && !cached.bindings.some(function (b) { return !b.IsValid(); })
+        && !cached.timers.some(function (t) { return !t.IsValid(); })) {
+        return cached;
+    }
+    cached = {
+        count: count,
+        subcasts: icon.FindChildTraverse("ability_subcasts"),
+        mask: icon.FindChildTraverse("cooldown_mask"),
+        bindings: icon.FindChildrenWithClassTraverse("ability_key_container"),
+        timers: icon.FindChildrenWithClassTraverse("cooldown_timer")
+    };
+    crosshairItemCache.passiveIcons.set(icon, cached);
+    return cached;
+}
+
 function updatePassiveItems(hud) {
     var root = findCrosshairItemPanel(hud, "passives", "CrosshairPassiveItems");
     if (root) {
@@ -45,14 +65,15 @@ function updatePassiveItems(hud) {
             if (icon.BHasClass("empty") || icon.BHasClass("Hidden")) continue;
 
             if (icon.style.opacity !== "1") icon.style.opacity = "1";
-            var subcasts = icon.FindChildTraverse("ability_subcasts");
-            if (subcasts && subcasts.style.visibility !== "collapse") subcasts.style.visibility = "collapse";
+            var parts = cachedPassiveParts(icon);
+            if (parts.subcasts && parts.subcasts.style.visibility !== "collapse") parts.subcasts.style.visibility = "collapse";
+            if (parts.mask && parts.mask.style.visibility !== "collapse") parts.mask.style.visibility = "collapse";
+            for (var b = 0; b < parts.bindings.length; b++) {
+                var binding = parts.bindings[b];
+                if (binding.style.visibility !== "collapse") binding.style.visibility = "collapse";
+            }
 
-            var mask = icon.FindChildTraverse("cooldown_mask");
-            if (mask && mask.style.visibility !== "collapse") mask.style.visibility = "collapse";
-            collapseItemBindings(icon);
-
-            var timers = icon.FindChildrenWithClassTraverse("cooldown_timer");
+            var timers = parts.timers;
             var parent = icon.GetParent();
             var cooling = icon.BHasClass("cooling_down") ||
                 (parent && parent.BHasClass("cooling_down"));

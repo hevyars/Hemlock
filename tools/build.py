@@ -4,6 +4,7 @@
 import argparse
 import hashlib
 from pathlib import Path
+import random
 import re
 import struct
 import subprocess
@@ -13,17 +14,24 @@ import xml.etree.ElementTree as ET
 import zlib
 from prepare import (
     AIR_MOVE_LAYOUT, ASPECT_STYLES, BUTTON_HINT_LAYOUT, CENTER_MODIFIER_LAYOUT, CLASSIC_BAR_LAYOUTS, COMPACT_ASPECT_BUTTON,
-    CLASSIC_PROGRESS_LAYOUTS, DATA_FEED_INFO_LAYOUT,
+    CLASSIC_PROGRESS_LAYOUTS, COLOR_PICKER_LAYOUT, DATA_FEED_INFO_LAYOUT, FARM_SPAWN_STYLE, GAME_ANNOUNCEMENTS_LAYOUT,
     GUN_LAYOUT, GUN_ONLOAD, GUN_SCRIPTS, HERO_BADGE_LAYOUT, HIT_MARKER_LINES,
     HUD_ONLOAD, HUD_SCRIPTS, ITEM_LAYOUTS, MENU_SCRIPTS, MOD_IMAGES, MOD_STYLES, RELOAD_EFFECT_STYLE,
-    RETICLE_ICON_STYLE, SCRIPTS, SHOP_LAYOUT, SWAP_STYLE_LAYOUTS,
+    RETICLE_COLOR_PICKER_STYLE, RETICLE_ICON_STYLE, SCRIPTS, SHOP_LAYOUT, SWAP_STYLE_LAYOUTS,
     TOP_BAR_LAYOUT, TOP_BAR_PLAYER_LAYOUT, VIDEO_SCRIPTS,
 )
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_GAME = Path(r'C:\Program Files (x86)\Steam\steamapps\common\Deadlock\game')
+PICKER_MASK = Path('panorama/images/hemlock_sv_mask_png')
+PICKER_MASK_SIZE = 64
+PICKER_MARKERS = {
+    'hemlock_hue_marker_png': (4, 12),
+    'hemlock_shade_marker_png': (6, 6),
+}
 LAYOUTS = ('hud_escape_menu', 'hud', 'hud_minimap', TOP_BAR_LAYOUT, TOP_BAR_PLAYER_LAYOUT, HERO_BADGE_LAYOUT,
-           DATA_FEED_INFO_LAYOUT, SHOP_LAYOUT, *ITEM_LAYOUTS, *SWAP_STYLE_LAYOUTS, 'popups/popup_settings',
+           DATA_FEED_INFO_LAYOUT, GAME_ANNOUNCEMENTS_LAYOUT, COLOR_PICKER_LAYOUT, SHOP_LAYOUT, *ITEM_LAYOUTS,
+           *SWAP_STYLE_LAYOUTS, 'popups/popup_settings',
            *CLASSIC_BAR_LAYOUTS, GUN_LAYOUT, BUTTON_HINT_LAYOUT, AIR_MOVE_LAYOUT)
 
 def run(args):
@@ -34,6 +42,29 @@ def resource(text, version, script=False):
     if not script:
         data = struct.pack('<IH', zlib.crc32(data) & 0xffffffff, 0) + data
     return struct.pack('<IHHII4sII', 32 + len(data), 12, version, 8, 1, b'DATA', 12, len(data)) + bytes(4) + data
+
+
+def color_picker_mask():
+    """Make a dithered grayscale value ramp with a horizontal saturation mask."""
+    size = PICKER_MASK_SIZE
+    noise = random.Random(0)
+    pixels = bytearray()
+    for y in range(size):
+        gray = ((size - 1 - y) * 255) / (size - 1)
+        for x in range(size):
+            alpha = round(((size - 1 - x) * 255) / (size - 1))
+            level = round(gray + 0.5 * (noise.random() - noise.random())) if 0 < y < size - 1 else round(gray)
+            level = max(0, min(255, level))
+            pixels.extend((level, level, level, alpha))
+
+    return bgra_texture(size, size, pixels)
+
+
+def bgra_texture(width, height, pixels):
+    # Source 2 texture DATA, with one full-resolution uncompressed BGRA8888 mip.
+    data = struct.pack('<HH4fHHHBBIII', 1, 8, 0, 0, 0, 0, width, height, 1, 28, 1, 0, 0, 0)
+    header = struct.pack('<IHHII4sII', 32 + len(data), 12, 1, 8, 1, b'DATA', 12, len(data))
+    return header + bytes(4) + data + pixels
 
 def compact_layout(text):
     # Collapse only formatting between tags in attribute-only Panorama layouts.
@@ -67,6 +98,8 @@ def validate_layouts(layouts):
     top_bar_player = ET.parse(layouts / f'{TOP_BAR_PLAYER_LAYOUT}.xml').getroot()
     hero_badge = ET.parse(layouts / f'{HERO_BADGE_LAYOUT}.xml').getroot()
     data_feed_info = ET.parse(layouts / f'{DATA_FEED_INFO_LAYOUT}.xml').getroot()
+    announcements = ET.parse(layouts / f'{GAME_ANNOUNCEMENTS_LAYOUT}.xml').getroot()
+    color_picker = ET.parse(layouts / f'{COLOR_PICKER_LAYOUT}.xml').getroot()
     settings = ET.parse(layouts / 'popups/popup_settings.xml').getroot()
     gun = ET.parse(layouts / f'{GUN_LAYOUT}.xml').getroot()
     button_hint = ET.parse(layouts / f'{BUTTON_HINT_LAYOUT}.xml').getroot()
@@ -161,6 +194,8 @@ def validate_layouts(layouts):
         (menu, preview_stage + '/Citadel_AbilityHUDElement_Gun[@id="HitMarkerPreviewReticle"][@is_reticle_preview="true"]'),
         (settings, './/Panel[@id="ReticlePreviewContainer"]/Citadel_AbilityHUDElement_Gun[@id="ReticlePreview"][@is_reticle_preview="true"]'),
         (menu, './/ToggleButton[@id="ShowRuneTimersToggle"][@onactivate="saveRuneTimerToggle()"]'),
+        (menu, map_pane + '//ToggleButton[@id="ShowFarmSpawnAlertsToggle"][@onactivate="saveFarmSpawnAlertsToggle()"]'
+                         '[@text="show map spawn alerts"]'),
         (menu, map_pane + '//ToggleButton[@id="MinimapTabZoomToggle"][@onactivate="saveMinimapTabZoomToggle()"]'),
         (menu, map_pane + '//Slider[@id="MinimapTabZoom"][@enabled="false"]'),
         (menu, './/ToggleButton[@id="ShowMidBossTimerToggle"][@onactivate="saveMidBossTimerToggle()"]'),
@@ -178,6 +213,16 @@ def validate_layouts(layouts):
         (hud, './CitadelHud/CitadelSettingsColorSlider[@id="HudCrosshairColor"]'
               '[@convar="citadel_crosshair_color"][@hittest="false"][@hittestchildren="false"]'),
         (hud, './styles/include[@src="s2r://panorama/styles/classic-ability-bars.vcss"]'),
+        (hud, f'./styles/include[@src="{FARM_SPAWN_STYLE}"]'),
+        (hud, './/Panel[@id="gameplay_hud"]/GlobalClassListener[@id="FarmSpawnAlerts"]'
+              '[@hittest="false"][@hittestchildren="false"]'),
+        (announcements, f'./styles/include[@src="{FARM_SPAWN_STYLE}"]'),
+        (announcements, './CitadelHudGameAnnouncements[@onload="farmSpawnAlerts.startRiftAnnouncements()"]'
+                        '/ToastManager[@id="ToastManager"]'),
+        (announcements, './snippets/snippet[@name="GenericAnnouncement"]/Panel/Label'
+                        '[@id="HemlockAnnouncementTitle"][@text="{s:title_string}"]'),
+        (announcements, './snippets/snippet[@name="GenericAnnouncement"]/Panel/Label'
+                        '[@id="HemlockAnnouncementDescription"][@text="{s:description_string}"]'),
         (hud, './/Panel[@id="gameplay_hud_alive"]/Panel[@id="ClassicBarColumn"][@hittest="false"][@hittestchildren="false"]'),
         (hud, './/CitadelHudModifiers[@id="hud_modifiers"][@display_location="center"]'),
         (hud, './CitadelHud/CitadelHudEscapeMenu[@id="EscapeMenu"]'),
@@ -219,15 +264,27 @@ def validate_layouts(layouts):
         options = menu.findall(popup + f'/Panel[@id="{prefix}Options"][@hittest="false"]')
         if len(options) != 1 or len(options[0]) or len(menu.findall(popup + f'/Panel[@id="{prefix}Highlight"]')) != 1:
             raise ValueError(f'Expected the {prefix} popup with an empty options container')
+    custom_color = shell + '/Panel[@id="CustomReticleColorEditor"]'
+    if len(menu.findall(custom_color + '/CitadelColorPicker[@id="CustomReticleNativePicker"][@class="HemlockColorPicker"]')) != 1:
+        raise ValueError('Expected the native color picker inside the floating Hemlock editor')
+    if menu.find(custom_color + '/Panel[@id="HemlockHexRow"]/TextEntry[@id="HemlockHexValue"]'
+                 '[@ontextentrychange="customReticleColorEditor.editHex()"]') is None:
+        raise ValueError('Expected a live HEX change handler outside the native color picker')
+    value_section = './CitadelColorPicker/Panel[@class="ColorPickerValueSection"]'
+    if (color_picker.find(f'./styles/include[@src="{RETICLE_COLOR_PICKER_STYLE}"]') is None
+            or color_picker.find(value_section + '/Panel[@class="ColorPickerValueRow"]'
+                                 '/TextEntry[@id="HexValue"]') is None
+            or color_picker.find(value_section + '/Button[@id="HemlockColorPickerApply"]') is not None):
+        raise ValueError('Expected the Hemlock stylesheet and native HEX state field')
     cooldowns = content + '/Panel[@id="SettingsInterfacePane"]/Panel[@id="CrosshairCooldownSettings"]'
     for prefix, group in (
         ('StatusIconColor', cooldowns + '/Panel[@id="StatusIconSettingsColumn"]'),
         ('ReloadColor', cooldowns + '/Panel[@id="ReloadSettingsColumn"]'),
-        ('HealthBarColor', health_bar + '/Panel[@class="SettingsOptionGroupContent"]/Panel[@id="HealthBarColorRow"]'),
+        ('HealthBarColor', health_bar + '/Panel[@class="SettingsOptionGroupContent"]'),
     ):
         picker = group + f'//Button[@id="{prefix}Picker"][@enabled="false"]/Label[@id="{prefix}Value"]'
         toggle = group + f'//ToggleButton[@id="{prefix}Toggle"]'
-        if len(menu.findall(picker)) != 1 or len(menu.findall(toggle)) != 1:
+        if any(len(menu.findall(selector)) != 1 for selector in (picker, toggle)):
             raise ValueError(f'Expected the {prefix} toggle and color picker')
     for root in (gun, air_moves):
         if len(root.findall(f'./styles/include[@src="{RETICLE_ICON_STYLE}"]')) != 1:
@@ -327,6 +384,8 @@ def main():
              '--top-bar-player', layouts / f'{TOP_BAR_PLAYER_LAYOUT}.xml',
              '--hero-badge', layouts / f'{HERO_BADGE_LAYOUT}.xml',
              '--data-feed-info', layouts / f'{DATA_FEED_INFO_LAYOUT}.xml',
+             '--game-announcements', layouts / f'{GAME_ANNOUNCEMENTS_LAYOUT}.xml',
+             '--color-picker', layouts / f'{COLOR_PICKER_LAYOUT}.xml',
              '--shop', layouts / f'{SHOP_LAYOUT}.xml',
              '--settings', layouts / 'popups/popup_settings.xml',
              '--item-layouts', *item_layouts, '--classic-bars-stock', layouts, '--output', prepared])
@@ -361,6 +420,10 @@ def main():
             path = stage / 'panorama' / compiled
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(resource(text, version, script=name.endswith('.vts')))
+        (stage / PICKER_MASK.with_suffix('.vtex_c')).write_bytes(color_picker_mask())
+        for name, (width, height) in PICKER_MARKERS.items():
+            path = stage / 'panorama/images' / f'{name}.vtex_c'
+            path.write_bytes(bgra_texture(width, height, bytes((34, 34, 34, 255)) * (width * height)))
         candidate = temp / 'pak01_dir.vpk'
         run([viewer, '-i', stage, '--vpk_create', candidate, '--quiet'])
         run([viewer, '-i', candidate, '--vpk_verify'])
@@ -373,6 +436,13 @@ def main():
         for image in images:
             if (readback / 'panorama/images' / image.name).read_text(encoding='utf-8') != image.read_text(encoding='utf-8'):
                 raise ValueError(f'{image.name} changed during packaging')
+        picker_mask_png = (readback / PICKER_MASK.with_suffix('.png')).read_bytes()
+        if struct.unpack('>II', picker_mask_png[16:24]) != (PICKER_MASK_SIZE, PICKER_MASK_SIZE):
+            raise ValueError('The color picker mask was not packaged at full resolution')
+        for name, size in PICKER_MARKERS.items():
+            png = (readback / 'panorama/images' / f'{name}.png').read_bytes()
+            if struct.unpack('>II', png[16:24]) != size:
+                raise ValueError(f'{name} changed size during packaging')
         for layout, fragment in ASPECT_STYLES.items():
             css = (readback / 'panorama/styles' / fragment.replace('.vcss', '.css')).read_text(encoding='utf-8-sig')
             if '.HudCompactAspect' not in css:
