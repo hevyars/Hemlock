@@ -3,23 +3,31 @@
 """
 import argparse
 import hashlib
+import json
 from pathlib import Path
 import random
 import re
+import shutil
 import struct
 import subprocess
 import sys
 import tempfile
 import xml.etree.ElementTree as ET
 import zlib
+from hero_color import (
+    stage_additive_particle_materials, stage_hero_materials,
+    validate_hero_materials, validate_shield_material,
+)
 from prepare import (
     AIR_MOVE_LAYOUT, ASPECT_STYLES, BUTTON_HINT_LAYOUT, CENTER_MODIFIER_LAYOUT, CLASSIC_BAR_LAYOUTS, COMPACT_ASPECT_BUTTON,
     CLASSIC_PROGRESS_LAYOUTS, COLOR_PICKER_LAYOUT, DATA_FEED_INFO_LAYOUT, FARM_SPAWN_STYLE, GAME_ANNOUNCEMENTS_LAYOUT,
-    GUN_LAYOUT, GUN_ONLOAD, GUN_SCRIPTS, HERO_BADGE_LAYOUT, HIT_MARKER_LINES,
-    HUD_ONLOAD, HUD_SCRIPTS, ITEM_LAYOUTS, MENU_SCRIPTS, MOD_IMAGES, MOD_STYLES, RELOAD_EFFECT_STYLE,
-    RETICLE_COLOR_PICKER_STYLE, RETICLE_ICON_STYLE, SCRIPTS, SHOP_LAYOUT, SWAP_STYLE_LAYOUTS,
-    TOP_BAR_LAYOUT, TOP_BAR_PLAYER_LAYOUT, VIDEO_SCRIPTS,
+    GUN_LAYOUT, GUN_ONLOAD, GUN_SCRIPTS, HERO_BADGE_LAYOUT, HERO_COLOR_SCRIPT, HIT_MARKER_LINES,
+    HUD_SCRIPTS, ITEM_LAYOUTS, MENU_SCRIPTS, MOD_IMAGES, MOD_STYLES, RELOAD_EFFECT_STYLE,
+    RETICLE_COLOR_PICKER_STYLE, RETICLE_ICON_STYLE, SCRIPTS, SHOP_FILTERED_LAYOUT, SHOP_LAYOUT, SHOP_MOD_VIEW_LAYOUT,
+    SHOP_RECOMMENDED_LAYOUT, SHOP_TOOLTIP_LAYOUT, SWAP_STYLE_LAYOUTS, TOP_BAR_LAYOUT, TOP_BAR_PLAYER_LAYOUT, VIDEO_SCRIPTS,
+    hud_onload, select_scripts,
 )
+from vpk import directory as vpk_directory
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_GAME = Path(r'C:\Program Files (x86)\Steam\steamapps\common\Deadlock\game')
@@ -30,9 +38,10 @@ PICKER_MARKERS = {
     'hemlock_shade_marker_png': (6, 6),
 }
 LAYOUTS = ('hud_escape_menu', 'hud', 'hud_minimap', TOP_BAR_LAYOUT, TOP_BAR_PLAYER_LAYOUT, HERO_BADGE_LAYOUT,
-           DATA_FEED_INFO_LAYOUT, GAME_ANNOUNCEMENTS_LAYOUT, COLOR_PICKER_LAYOUT, SHOP_LAYOUT, *ITEM_LAYOUTS,
-           *SWAP_STYLE_LAYOUTS, 'popups/popup_settings',
-           *CLASSIC_BAR_LAYOUTS, GUN_LAYOUT, BUTTON_HINT_LAYOUT, AIR_MOVE_LAYOUT)
+           DATA_FEED_INFO_LAYOUT, GAME_ANNOUNCEMENTS_LAYOUT, COLOR_PICKER_LAYOUT, SHOP_LAYOUT,
+           SHOP_FILTERED_LAYOUT, SHOP_RECOMMENDED_LAYOUT, SHOP_MOD_VIEW_LAYOUT, SHOP_TOOLTIP_LAYOUT,
+           *ITEM_LAYOUTS, *SWAP_STYLE_LAYOUTS,
+           'popups/popup_settings', *CLASSIC_BAR_LAYOUTS, GUN_LAYOUT, BUTTON_HINT_LAYOUT, AIR_MOVE_LAYOUT)
 
 def run(args):
     subprocess.run([str(a) for a in args], check=True)
@@ -57,14 +66,39 @@ def color_picker_mask():
             level = max(0, min(255, level))
             pixels.extend((level, level, level, alpha))
 
-    return bgra_texture(size, size, pixels)
+    # The source pixels are grayscale, so RGBA and BGRA have the same channel values.
+    stride = size * 4
+    rows = bytearray()
+    previous = bytes(stride)
+    for start in range(0, len(pixels), stride):
+        row = pixels[start:start + stride]
+        rows.append(4)  # PNG Paeth filter
+        for index, value in enumerate(row):
+            left = row[index - 4] if index >= 4 else 0
+            above_left = previous[index - 4] if index >= 4 else 0
+            rows.append((value - paeth(left, previous[index], above_left)) % 256)
+        previous = row
+    png = (b'\x89PNG\r\n\x1a\n'
+           + png_chunk(b'IHDR', struct.pack('>IIBBBBB', size, size, 8, 6, 0, 0, 0))
+           + png_chunk(b'IDAT', zlib.compress(rows, level=9))
+           + png_chunk(b'IEND', b''))
+    # PNG_RGBA8888 with the same texture flags as the stock Panorama PNG resources.
+    return texture_resource(size, size, png, pixel_format=16, flags=136)
 
 
-def bgra_texture(width, height, pixels):
-    # Source 2 texture DATA, with one full-resolution uncompressed BGRA8888 mip.
-    data = struct.pack('<HH4fHHHBBIII', 1, 8, 0, 0, 0, 0, width, height, 1, 28, 1, 0, 0, 0)
+def paeth(left, above, above_left):
+    estimate = left + above - above_left
+    return min((left, above, above_left), key=lambda value: abs(estimate - value))
+
+
+def png_chunk(chunk_type, data):
+    return struct.pack('>I', len(data)) + chunk_type + data + struct.pack('>I', zlib.crc32(chunk_type + data))
+
+
+def texture_resource(width, height, payload, pixel_format, flags):
+    data = struct.pack('<HH4fHHHBBIII', 1, flags, 0, 0, 0, 0, width, height, 1, pixel_format, 1, 0, 0, 0)
     header = struct.pack('<IHHII4sII', 32 + len(data), 12, 1, 8, 1, b'DATA', 12, len(data))
-    return header + bytes(4) + data + pixels
+    return header + bytes(4) + data + payload
 
 def compact_layout(text):
     # Collapse only formatting between tags in attribute-only Panorama layouts.
@@ -75,12 +109,17 @@ def compact_layout(text):
     root = ET.fromstring(text)
     if any((node.text or '').strip() or (node.tail or '').strip() for node in root.iter()):
         return text
-    return re.sub(r'>[ \t\r\n]+(?=<)', '>', text).strip()
+    compact = re.sub(r'>[ \t\r\n]+(?=<)', '>', text).strip()
+    shorter = compact.replace(' />', '/>')
+    if ET.tostring(ET.fromstring(compact)) == ET.tostring(ET.fromstring(shorter)):
+        return shorter
+    return compact
 
 
 def compact_style(text):
     text = re.sub(r'/\*[\s\S]*?\*/', '', text)
-    return '\n'.join(line.strip() for line in text.splitlines() if line.strip())
+    compact = '\n'.join(line.strip() for line in text.splitlines() if line.strip())
+    return re.sub(r'^([a-z][a-z-]*:)[ \t]+([^\n]+;)$', r'\1\2', compact, flags=re.M)
 
 
 def compact_script(text):
@@ -90,7 +129,18 @@ def compact_script(text):
     )
 
 
-def validate_layouts(layouts):
+def prepare_scripts(source, names):
+    scripts = {name: compact_script((source / 'scripts' / f'{name}.vts').read_text(encoding='utf-8-sig'))
+               for name in names}
+    node = shutil.which('node')
+    if node is None:
+        return scripts
+    result = subprocess.run([node, ROOT / 'tools' / 'compact_scripts.cjs'], input=json.dumps(scripts),
+                            capture_output=True, encoding='utf-8', check=True)
+    return json.loads(result.stdout)
+
+
+def validate_layouts(layouts, include_hero_color=True):
     menu = ET.parse(layouts / 'hud_escape_menu.xml').getroot()
     hud = ET.parse(layouts / 'hud.xml').getroot()
     minimap = ET.parse(layouts / 'hud_minimap.xml').getroot()
@@ -134,6 +184,19 @@ def validate_layouts(layouts):
     body = window + '/Panel[@id="SettingsWindowBody"]'
     content = body + '/Panel[@id="SettingsContent"]'
     general = content + '/Panel[@id="SettingsGeneralPane"]'
+    hero_model = general + '/Panel[@id="HemlockHeroColor"]'
+    if include_hero_color:
+        for selector in (
+            '//ToggleButton[@id="HemlockHeroColorToggle"][@onactivate="saveHemlockHeroColorToggle()"]',
+            '//Button[@id="HemlockHeroColorPicker"][@onactivate="openHemlockHeroColorPicker()"]'
+            '/Panel[@id="HemlockHeroColorSwatch"]',
+            '//TextEntry[@id="HemlockHeroOpacity"]',
+            '//Button[@id="HemlockHeroColorApply"][@onactivate="applyHemlockHeroColor()"]',
+        ):
+            if menu.find(hero_model + selector) is None:
+                raise ValueError(f'The Hero Model menu is missing {selector}')
+    elif menu.find(hero_model) is not None:
+        raise ValueError('The Hero Model menu must be absent in the build without hero color')
     camera = general + '/Panel[@id="CameraSettings"]'
     health_bar = general + '/Panel[@id="GeneralToggleSettings"]/Panel[@id="HealthBarSettings"]'
     map_pane = content + '/Panel[@id="SettingsMinimapPane"]'
@@ -208,7 +271,7 @@ def validate_layouts(layouts):
         (menu, './/ToggleButton[@id="ClassicAbilityBarsToggle"][@onactivate="saveClassicAbilityBars()"]'),
         (menu, general + '//Panel[@id="HideoutTestingToolsSetting"]/ToggleButton[@id="HideoutTestingToolsToggle"]'
                           '[@class="SettingsToggle"][@text="#HeroTesting_TestTools"][@onactivate="setHideoutTestingToolsVisible()"]'),
-        (hud, f'./CitadelHud[@onload="{HUD_ONLOAD}"]'),
+        (hud, f'./CitadelHud[@onload="{hud_onload(include_hero_color)}"]'),
         (hud, './CitadelHud/CitadelSettingsSlider[@id="HudAspectRatioMirror"][@convar="r_aspectratio"]'),
         (hud, './CitadelHud/CitadelSettingsColorSlider[@id="HudCrosshairColor"]'
               '[@convar="citadel_crosshair_color"][@hittest="false"][@hittestchildren="false"]'),
@@ -311,6 +374,14 @@ def validate_layouts(layouts):
         root = ET.parse(layouts / f'{name}.xml').getroot()
         if len(root.findall(f'./styles/include[@src="s2r://panorama/styles/{fragment}"]')) != 1:
             raise ValueError(f'Generated {name} is missing the {fragment} stylesheet include')
+        if name in (SHOP_FILTERED_LAYOUT, SHOP_RECOMMENDED_LAYOUT):
+            headers = root.findall('.//Panel[@id="TreeHeaders"]/Panel[@class="tree_header_all"]/Panel')
+            expected = [
+                'HemlockShopTreeHeaderInset', 'HemlockShopTreeHeader Weapon',
+                'HemlockShopTreeHeader Spirit', 'HemlockShopTreeHeader Vitality',
+            ]
+            if [header.get('class') for header in headers] != expected:
+                raise ValueError(f'Generated {name} has unexpected shop category headers')
     for root in (menu, hud, minimap, top_bar_player, button_hint, *item_layouts, *swap_layouts):
         stylesheets = root.findall('./styles/include[@src="s2r://panorama/styles/settings-overlay.vcss"]')
         if len(stylesheets) != 1:
@@ -319,7 +390,7 @@ def validate_layouts(layouts):
         (menu, MENU_SCRIPTS), (hud, HUD_SCRIPTS),
         (settings, VIDEO_SCRIPTS), (gun, GUN_SCRIPTS),
     ):
-        for script in scripts:
+        for script in select_scripts(scripts, include_hero_color):
             if len(root.findall(f'./scripts/include[@src="s2r://panorama/scripts/{script}.vts"]')) != 1:
                 raise ValueError(f'Generated layout is missing the {script} script include')
     markers = gun.find(
@@ -362,14 +433,21 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--game', type=Path, default=DEFAULT_GAME, help='Deadlock game directory')
     ap.add_argument('--viewer', type=Path, required=True, help='Source2Viewer-CLI.exe 21.1')
+    variant = ap.add_mutually_exclusive_group()
+    variant.add_argument('--with-hero-color', action='store_true', help='build the optional Hero Model version')
+    variant.add_argument('--without-hero-color', dest='with_hero_color', action='store_false', help=argparse.SUPPRESS)
+    ap.set_defaults(with_hero_color=False)
     args = ap.parse_args()
+    include_hero_color = args.with_hero_color
+    scripts = select_scripts(SCRIPTS, include_hero_color)
     viewer = args.viewer.resolve()
     gamepak = args.game.resolve() / 'citadel' / 'pak01_dir.vpk'
     if not viewer.is_file() or not gamepak.is_file():
         ap.error('Viewer or game/citadel/pak01_dir.vpk not found')
-    build = ROOT / 'build'
-    build.mkdir(exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix='panorama-build-', dir=build) as temp:
+    output_dir = ROOT / ('build/with-hero-color' if include_hero_color else 'build')
+    output = output_dir / 'pak01_dir.vpk'
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix='panorama-build-', dir=output.parent) as temp:
         temp = Path(temp)
         stock = temp / 'stock'
         filters = ','.join([*(f'panorama/layout/{name}.vxml_c' for name in LAYOUTS),
@@ -387,14 +465,19 @@ def main():
              '--game-announcements', layouts / f'{GAME_ANNOUNCEMENTS_LAYOUT}.xml',
              '--color-picker', layouts / f'{COLOR_PICKER_LAYOUT}.xml',
              '--shop', layouts / f'{SHOP_LAYOUT}.xml',
+             '--shop-filtered', layouts / f'{SHOP_FILTERED_LAYOUT}.xml',
+             '--shop-recommended', layouts / f'{SHOP_RECOMMENDED_LAYOUT}.xml',
+             '--shop-mod-view', layouts / f'{SHOP_MOD_VIEW_LAYOUT}.xml',
+             '--shop-tooltip', layouts / f'{SHOP_TOOLTIP_LAYOUT}.xml',
              '--settings', layouts / 'popups/popup_settings.xml',
-             '--item-layouts', *item_layouts, '--classic-bars-stock', layouts, '--output', prepared])
+             '--item-layouts', *item_layouts, '--classic-bars-stock', layouts, '--output', prepared,
+             *([] if include_hero_color else ['--without-hero-color'])])
         source = prepared / 'panorama'
         for name in ASPECT_STYLES:
             stock_css = (stock / 'panorama/styles' / f'{name}.css').read_text(encoding='utf-8-sig')
             if '.AspectRatio4x3' in stock_css:
                 raise ValueError(f'Stock {name} already has 4:3 rules; review before patching')
-        validate_layouts(source / 'layout')
+        validate_layouts(source / 'layout', include_hero_color)
         for name in MOD_STYLES:
             css = (source / 'styles' / f'{name}.vcss').read_text(encoding='utf-8-sig')
             if css.count('{') != css.count('}'):
@@ -403,34 +486,48 @@ def main():
             if re.search(r':not\([^)]*\):not\(', css_without_comments):
                 raise ValueError(f'Panorama does not support chained :not() selectors in {name}')
         stage = temp / 'stage'
+        if include_hero_color:
+            hero_materials = stage_hero_materials(viewer, gamepak, stock, stage)
+            shield_material = stage_additive_particle_materials(viewer, gamepak, stock, stage)
         images = tuple(source / 'images' / name for name in MOD_IMAGES)
+        script_sources = prepare_scripts(source, scripts)
         for name, compiled, version in (
             *((f'layout/{name}.xml', f'layout/{name}.vxml_c', 3) for name in LAYOUTS),
             *((f'styles/{name}.vcss', f'styles/{name}.vcss_c', 3) for name in MOD_STYLES),
-            *((f'scripts/{name}.vts', f'scripts/{name}.vts_c', 2) for name in SCRIPTS),
+            *((f'scripts/{name}.vts', f'scripts/{name}.vts_c', 2) for name in scripts),
             *((f'images/{image.name}', f'images/{image.stem}.vsvg_c', 2) for image in images),
         ):
-            text = (source / name).read_text(encoding='utf-8-sig')
-            if name.endswith('.xml'):
-                text = compact_layout(text)
-            elif name.endswith('.vcss'):
-                text = compact_style(text)
-            elif name.endswith('.vts'):
-                text = compact_script(text)
+            is_script = name.endswith('.vts')
+            if is_script:
+                text = script_sources[Path(name).stem]
+            else:
+                text = (source / name).read_text(encoding='utf-8-sig')
+                if name.endswith('.xml'):
+                    text = compact_layout(text)
+                elif name.endswith('.vcss'):
+                    text = compact_style(text)
             path = stage / 'panorama' / compiled
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(resource(text, version, script=name.endswith('.vts')))
+            path.write_bytes(resource(text, version, script=is_script))
         (stage / PICKER_MASK.with_suffix('.vtex_c')).write_bytes(color_picker_mask())
         for name, (width, height) in PICKER_MARKERS.items():
             path = stage / 'panorama/images' / f'{name}.vtex_c'
-            path.write_bytes(bgra_texture(width, height, bytes((34, 34, 34, 255)) * (width * height)))
-        candidate = temp / 'pak01_dir.vpk'
+            pixels = bytes((34, 34, 34, 255)) * (width * height)
+            path.write_bytes(texture_resource(width, height, pixels, pixel_format=28, flags=8))
+        candidate = temp / output.name
         run([viewer, '-i', stage, '--vpk_create', candidate, '--quiet'])
         run([viewer, '-i', candidate, '--vpk_verify'])
+        if include_hero_color:
+            validate_hero_materials(viewer, candidate, temp / 'hero-material-readback', hero_materials)
+            validate_shield_material(viewer, candidate, shield_material, gamepak.parent)
+        else:
+            entries, _ = vpk_directory(candidate)
+            if any(name.endswith('.vmat_c') or name == f'panorama/scripts/{HERO_COLOR_SCRIPT}.vts_c' for name in entries):
+                raise ValueError('The build without hero color includes a hero color resource')
         readback = temp / 'readback'
-        run([viewer, '-i', candidate, '-d', '-o', readback, '--quiet'])
-        validate_layouts(readback / 'panorama/layout')
-        for suffix in (*(f'panorama/styles/{name}.css' for name in MOD_STYLES), *(f'panorama/scripts/{name}.js' for name in SCRIPTS)):
+        run([viewer, '-i', candidate, '-f', 'panorama/', '-d', '-o', readback, '--quiet'])
+        validate_layouts(readback / 'panorama/layout', include_hero_color)
+        for suffix in (*(f'panorama/styles/{name}.css' for name in MOD_STYLES), *(f'panorama/scripts/{name}.js' for name in scripts)):
             if not (readback / suffix).is_file():
                 raise ValueError(f'Missing decompiled resource: {suffix}')
         for image in images:
@@ -449,11 +546,13 @@ def main():
                 raise ValueError(f'Missing 4:3 rules in {fragment} stylesheet')
             if layout == SHOP_LAYOUT and '.HudAspect16x10 #Shop' not in css:
                 raise ValueError(f'Missing 16:10 rules in {fragment} stylesheet')
-        output = build / 'pak01_dir.vpk'
-        archive = candidate.read_bytes()
-        digest = hashlib.sha256(archive).hexdigest()
+        size = candidate.stat().st_size
+        digest = hashlib.sha256()
+        with candidate.open('rb') as archive:
+            for chunk in iter(lambda: archive.read(1024 * 1024), b''):
+                digest.update(chunk)
         candidate.replace(output)
-        print(f'Candidate: {output}\nSize: {len(archive):,} bytes\nSHA-256: {digest}')
+        print(f'Candidate: {output}\nSize: {size:,} bytes\nSHA-256: {digest.hexdigest()}')
         print('Archive and decompile checks passed; runtime compatibility is not verified.')
 
 if __name__ == '__main__':

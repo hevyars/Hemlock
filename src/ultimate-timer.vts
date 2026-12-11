@@ -16,9 +16,9 @@ var ultimateTimer = (function () {
     }
 
     function update(hud) {
-        var enabled = settingsStore.get(hud, setting, 0) === 1;
-        hud.SetHasClass("HideUltimateTimers", !enabled);
-        if (!enabled) return false;
+        var hidden = settingsStore.get(hud, setting, 0) !== 1;
+        if (hud.BHasClass("HideUltimateTimers") !== hidden) hud.SetHasClass("HideUltimateTimers", hidden);
+        if (hidden) return false;
 
         if (cachedHud !== hud || !cachedTopBar || !cachedTopBar.IsValid()) {
             cachedHud = hud;
@@ -40,7 +40,10 @@ var ultimateTimer = (function () {
 
         for (var i = 0; i < cachedSlots.length; i++) {
             var slot = cachedSlots[i];
-            var value = String(slot.source.text).trim();
+            var sourceText = slot.source.text;
+            if (slot.text !== null && slot.sourceText === sourceText) continue;
+            slot.sourceText = sourceText;
+            var value = String(sourceText).trim();
             var seconds = /^\d+$/.test(value) ? Number(value) : 0;
             var counting = seconds > 0;
             var text = counting ? String(seconds) : "";

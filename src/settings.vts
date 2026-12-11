@@ -25,7 +25,10 @@ var settingsStore = (function () {
     }
 
     function write(root, state) {
-        root.SetAttributeString(attribute, JSON.stringify(state));
+        var text = JSON.stringify(state);
+        root.SetAttributeString(attribute, text);
+        cachedText = text;
+        cachedState = state;
     }
 
     function storageKey(key) {
@@ -56,8 +59,8 @@ var settingsStore = (function () {
         if (updated) {
             state.revision++;
             write(root, state);
+            $.DispatchEvent(channel, changed);
         }
-        if (state.saved !== state.revision) $.DispatchEvent(channel, changed);
     }
 
     function onRestore(panel, callback) {
@@ -106,6 +109,7 @@ var settingsStore = (function () {
         var browser;
         var pending;
         var failures = 0;
+        var retry = null;
         var sequence = 0;
         var requestPrefix = String(Date.now()) + "-" + Math.random().toString(36).slice(2) + "-";
 
@@ -116,15 +120,15 @@ var settingsStore = (function () {
         function failed() {
             pending = null;
             failures++;
-            if (failures === 1) {
-                $.Schedule(1, sync);
-            } else {
-                $.Msg("[Settings] Storage did not respond or rejected the request.");
-            }
+            if (failures === 2) $.Msg("[Settings] Storage is unavailable. Will retry.");
+            retry = $.Schedule(Math.min(60, Math.pow(2, failures - 1)), function () {
+                retry = null;
+                sync();
+            });
         }
 
         function sync() {
-            if (!current() || pending) return;
+            if (!current() || pending || retry !== null) return;
             var state = read(root);
             if (state.loaded && state.saved === state.revision) return;
             if (!browser) {
@@ -195,7 +199,6 @@ var settingsStore = (function () {
         root.SetAttributeString(ownerAttribute, requestPrefix);
         $.RegisterForUnhandledEvent(channel, function (message) {
             if (message !== changed || !current()) return;
-            failures = 0;
             sync();
         });
         if (read(root).loaded) apply();

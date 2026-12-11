@@ -1,0 +1,512 @@
+var heroColor = (function () {
+    var colorKey = "hero.color";
+    var opacityKey = "hero.opacity";
+    var enabledKey = "hero.colorEnabled";
+    var appliedAttr = "HemlockHeroColorApplied";
+    var defaultInputColor = "#FFE600";
+    var defaultInputOpacity = 85;
+    var neutralColor = "#FFFFFF";
+    var neutralOpacity = 100;
+    var colorAttribute = "$hemlockcolor";
+    var opacityAttribute = "$hemlockopacity";
+    var localRefreshDelay = 0.1;
+    var localRefreshTimer = null;
+    var followUpDelay = 0.3;
+    var shopLoadDelays = [0.05, 0.2, 0.5];
+    var pollInterval = 0.25;
+    var shopTargets = ["hero", "*hero_root"];
+
+    function normalizeHex(value) {
+        var trimmed = String(value === undefined || value === null ? "" : value).trim();
+        if (!/^#?[0-9A-Fa-f]{6}$/.test(trimmed)) return "";
+        return "#" + trimmed.replace(/^#/, "").toUpperCase();
+    }
+
+    function parseOpacity(value) {
+        var trimmed = String(value === undefined || value === null ? "" : value).trim();
+        if (!/^\d{1,3}$/.test(trimmed)) return NaN;
+        var parsed = Number(trimmed);
+        return parsed >= 0 && parsed <= 100 ? parsed : NaN;
+    }
+
+    function clampOpacity(value) {
+        var parsed = Math.round(Number(value));
+        if (!isFinite(parsed)) return neutralOpacity;
+        return Math.max(0, Math.min(100, parsed));
+    }
+
+    function loadSettings(panel) {
+        var color = normalizeHex(settingsStore.get(panel, colorKey, ""));
+        var opacity = clampOpacity(settingsStore.get(panel, opacityKey, neutralOpacity));
+        var legacyEnabled = !!color && (color !== neutralColor || opacity !== neutralOpacity);
+        return {
+            color: color || defaultInputColor,
+            opacity: color ? opacity : defaultInputOpacity,
+            active: settingsStore.get(panel, enabledKey, legacyEnabled)
+        };
+    }
+
+    function appearanceToken(settings) {
+        return settings.active ? settings.color + ":" + settings.opacity : "default";
+    }
+
+    function findClass(panel, className) {
+        for (var current = panel; current && current.IsValid(); current = current.GetParent()) {
+            if (current.BHasClass(className)) return true;
+        }
+        return false;
+    }
+
+    function findHud(panel) {
+        for (var current = panel; current && current.IsValid(); current = current.GetParent()) {
+            if (current.BHasClass("HudSettingsRoot")) return current;
+        }
+        var root = settingsStore.windowRoot(panel);
+        if (root && root.IsValid() && typeof root.FindChildrenWithClassTraverse === "function") {
+            var huds = root.FindChildrenWithClassTraverse("HudSettingsRoot");
+            if (huds && huds.length && huds[0] && huds[0].IsValid()) return huds[0];
+        }
+        return panel;
+    }
+
+    function findChild(panel, id) {
+        if (panel && panel.IsValid() && typeof panel.FindChildTraverse === "function") {
+            var child = panel.FindChildTraverse(id);
+            if (child && child.IsValid()) return child;
+        }
+        var found = $("#" + id);
+        return found && found.IsValid() ? found : null;
+    }
+
+    function setEntryTextIfIdle(entry, text) {
+        if (!entry) return;
+        if (typeof entry.BHasKeyFocus === "function" && entry.BHasKeyFocus()) return;
+        entry.text = text;
+    }
+
+    function showColor(panel, color) {
+        findChild(panel, "HemlockHeroColorValue").text = color;
+        findChild(panel, "HemlockHeroColorSwatch").style.backgroundColor = color;
+    }
+
+    function syncMenu(panel) {
+        var toggle = findChild(panel, "HemlockHeroColorToggle");
+        if (!toggle) return;
+        var settings = loadSettings(panel);
+        toggle.checked = settings.active;
+        findChild(panel, "HemlockHeroColorPicker").enabled = settings.active;
+        findChild(panel, "HemlockHeroColorApply").enabled = settings.active;
+        var opacity = findChild(panel, "HemlockHeroOpacity");
+        opacity.enabled = settings.active;
+        setEntryTextIfIdle(opacity, String(settings.opacity));
+        showColor(panel, settings.color);
+        var status = findChild(panel, "HemlockHeroColorStatus");
+        if (status) status.visible = false;
+    }
+
+    function hexToRgbString(hex) {
+        var channels = hex.replace(/^#/, "").match(/../g);
+        return channels.map(function (channel) {
+            return parseInt(channel, 16);
+        }).join(" ");
+    }
+
+    function isWorldSupported(panel) {
+        return findClass(panel, "connectedToHeroTesting") || findClass(panel, "connectedToHideout");
+    }
+
+    function findShopPanel(panel) {
+        var hud = findHud(panel);
+        var shop = hud && hud.IsValid() ? hud.FindChildTraverse("CitadelHudHeroShop") : null;
+        if ((!shop || !shop.IsValid()) && panel && panel.IsValid()) {
+            shop = panel.FindChildTraverse("CitadelHudHeroShop");
+        }
+        return shop && shop.IsValid() ? shop : null;
+    }
+
+    function isShopOpen(panel) {
+        var shop = findShopPanel(panel);
+        if (shop && shop.BHasClass("gShopOpen")) return true;
+        var hud = findHud(panel);
+        var gameplay = hud && hud.IsValid() ? hud.FindChildTraverse("gameplay_hud") : null;
+        if (gameplay && gameplay.IsValid() && gameplay.BHasClass("gShopOpen")) return true;
+        return findClass(panel, "gShopOpen");
+    }
+
+    function findShopScene(panel) {
+        var shop = findShopPanel(panel);
+        var scene = shop ? shop.FindChildTraverse("HeroScenePanel") : null;
+        return scene && scene.IsValid() ? scene : null;
+    }
+
+    function applyWorld(panel, color, opacity, active, force) {
+        if (!force && !isWorldSupported(panel)) return false;
+        $.DispatchEvent("CitadelConCommand", 'ent_fire player Color "' + hexToRgbString(color) + '"');
+        var opacityValue = opacityAttribute + "=" + (opacity / 100).toFixed(2);
+        $.DispatchEvent("CitadelConCommand", 'ent_fire player SetRenderAttribute "' + opacityValue + '"');
+        $.DispatchEvent("CitadelConCommand", 'ent_fire player SetRenderAttribute "' + colorAttributeValue(active) + '"');
+
+        if (localRefreshTimer !== null) $.CancelScheduled(localRefreshTimer);
+        localRefreshTimer = $.Schedule(localRefreshDelay, function () {
+            localRefreshTimer = null;
+            if (!panel.IsValid() || !isWorldSupported(panel) || loadSettings(panel).active !== active) return;
+            // Reapply opacity after a local material rebind, then refresh the color flag.
+            $.DispatchEvent("CitadelConCommand", 'ent_fire !self SetRenderAttribute "' + opacityValue + '"');
+            var value = colorAttribute + "=" + (active ? "2" : "-1");
+            $.DispatchEvent("CitadelConCommand", 'ent_fire !self SetRenderAttribute "' + value + '"');
+        });
+        return true;
+    }
+
+    function colorAttributeValue(active) {
+        return colorAttribute + "=" + (active ? "1" : "0");
+    }
+
+    function fireShopInput(scene, target, input, value) {
+        if (typeof scene.FireEntityInput === "function") {
+            scene.FireEntityInput(target, input, value);
+            return;
+        }
+        $.DispatchEvent("GameSceneFireEntityInput", scene, target, input, value);
+    }
+
+    function applyShop(panel, color, opacity, active) {
+        var scene = findShopScene(panel);
+        if (!scene) return false;
+        var rgb = hexToRgbString(color);
+        scene.style.opacity = active ? String(opacity / 100) : "";
+        for (var i = 0; i < shopTargets.length; i++) {
+            fireShopInput(scene, shopTargets[i], "SetRenderAttribute", colorAttributeValue(active));
+            fireShopInput(scene, shopTargets[i], "Color", rgb);
+        }
+        return true;
+    }
+
+    function applyColors(panel, color, opacity, active, forceWorld) {
+        var hud = findHud(panel);
+        applyWorld(hud, color, opacity, active, forceWorld);
+        applyShop(hud, color, opacity, active);
+    }
+
+    function readPlayerSignature(player, index) {
+        var labels = typeof player.FindChildrenWithClassTraverse === "function"
+            ? player.FindChildrenWithClassTraverse("HeroName")
+            : [];
+        var label = labels[0];
+        var hero = label && label.IsValid() ? String(label.text || "").trim() : "";
+        return index + ":" + hero + ":" + (player.BHasClass("Dead") ? "1" : "0");
+    }
+
+    function collectTeamSignature(team) {
+        if (!team || !team.IsValid()) return "";
+        var container = team.FindChildTraverse("PlayersContainer") || team;
+        if (typeof container.GetChildCount === "function") {
+            var count = container.GetChildCount();
+            if (count > 0) {
+                var items = [];
+                for (var i = 0; i < count; i++) {
+                    var child = container.GetChild(i);
+                    if (child && child.IsValid()) items.push(readPlayerSignature(child, i));
+                }
+                return items.join(",");
+            }
+        }
+        var labels = typeof team.FindChildrenWithClassTraverse === "function"
+            ? team.FindChildrenWithClassTraverse("HeroName")
+            : [];
+        return labels.map(function (label, index) {
+            return index + ":" + (label && label.IsValid() ? String(label.text || "").trim() : "");
+        }).join(",");
+    }
+
+    function save(panel, next, reapply) {
+        var root = settingsStore.windowRoot(panel);
+        var token = appearanceToken(next);
+        var changed = token !== appearanceToken(loadSettings(root));
+        if (changed) root.SetAttributeString(appliedAttr, token);
+        settingsStore.set(root, {
+            [enabledKey]: next.active,
+            [colorKey]: next.color,
+            [opacityKey]: next.opacity
+        });
+        if (changed || reapply) {
+            var color = next.active ? next.color : neutralColor;
+            var opacity = next.active ? next.opacity : neutralOpacity;
+            applyColors(panel, color, opacity, next.active, true);
+        }
+        syncMenu(panel);
+    }
+
+    function applyFromMenu(panel) {
+        if (!loadSettings(panel).active) return;
+        var color = findChild(panel, "HemlockHeroColorValue").text;
+        var opacity = parseOpacity(findChild(panel, "HemlockHeroOpacity").text);
+        if (!isFinite(opacity)) {
+            var status = findChild(panel, "HemlockHeroColorStatus");
+            status.text = "Enter an opacity from 0 to 100";
+            status.visible = true;
+            return;
+        }
+        save(panel, { color: color, opacity: opacity, active: true }, true);
+    }
+
+    function setEnabled(panel, enabled) {
+        var settings = loadSettings(panel);
+        settings.active = enabled;
+        save(panel, settings, false);
+    }
+
+    function resetSaved(panel) {
+        save(panel, { color: defaultInputColor, opacity: defaultInputOpacity, active: false }, false);
+    }
+
+    function start() {
+        var hud = $.GetContextPanel();
+        var root = settingsStore.windowRoot(hud);
+        var settings = loadSettings(hud);
+        var initialized = false;
+        var lastActive = false;
+        var lastWorldSupported = false;
+        var lastShopOpen = false;
+        var lastTopBar = "";
+        var cachedTopBar = null;
+        var boundShop = null;
+        var boundScene = null;
+        var followUpTimer = null;
+        var shopTimers = [];
+        var pollTimer = null;
+
+        function clearTimer(timer) {
+            if (timer !== null) $.CancelScheduled(timer);
+            return null;
+        }
+
+        function clearShopTimers() {
+            while (shopTimers.length) {
+                $.CancelScheduled(shopTimers.pop());
+            }
+        }
+
+        function stopAllTimers() {
+            followUpTimer = clearTimer(followUpTimer);
+            clearShopTimers();
+            pollTimer = clearTimer(pollTimer);
+        }
+
+        function readTopBarSignature() {
+            if (!cachedTopBar || !cachedTopBar.IsValid()) {
+                cachedTopBar = hud.FindChildTraverse("TopBar");
+            }
+            if (!cachedTopBar || !cachedTopBar.IsValid()) return "";
+            var friendly = cachedTopBar.FindChildTraverse("TeamFriendly");
+            var enemy = cachedTopBar.FindChildTraverse("TeamEnemy");
+            if ((friendly && friendly.IsValid()) || (enemy && enemy.IsValid())) {
+                return collectTeamSignature(friendly) + "|" + collectTeamSignature(enemy);
+            }
+            return collectTeamSignature(cachedTopBar);
+        }
+
+        function scheduleWorldFollowUp() {
+            followUpTimer = clearTimer(followUpTimer);
+            followUpTimer = $.Schedule(followUpDelay, function () {
+                followUpTimer = null;
+                if (!hud.IsValid()) return;
+                var current = loadSettings(hud);
+                if (!current.active) return;
+                applyWorld(hud, current.color, current.opacity, true);
+            });
+        }
+
+        function triggerWorldApply() {
+            if (!applyWorld(hud, settings.color, settings.opacity, true)) return;
+            scheduleWorldFollowUp();
+        }
+
+        function triggerShopApply() {
+            applyShop(hud, settings.color, settings.opacity, true);
+            clearShopTimers();
+            shopLoadDelays.forEach(function (delay) {
+                shopTimers.push($.Schedule(delay, function () {
+                    if (!hud.IsValid()) return;
+                    var current = loadSettings(hud);
+                    if (!current.active) return;
+                    applyShop(hud, current.color, current.opacity, true);
+                }));
+            });
+        }
+
+        function ensureHooks() {
+            var shop = findShopPanel(hud);
+            if (shop && shop !== boundShop) {
+                boundShop = shop;
+                $.RegisterEventHandler("StyleClassesChanged", shop, function () {
+                    if (!hud.IsValid()) return;
+                    var prevShopOpen = lastShopOpen;
+                    syncSettings(false);
+                    if (!settings.active) return;
+                    var shopNow = shop.BHasClass("gShopOpen");
+                    if (shopNow && !prevShopOpen) {
+                        lastShopOpen = true;
+                        triggerShopApply();
+                    } else {
+                        lastShopOpen = shopNow;
+                    }
+                });
+            }
+            var scene = findShopScene(hud);
+            if (scene && scene !== boundScene) {
+                boundScene = scene;
+                $.RegisterEventHandler("GameScenePanelSceneLoaded", scene, function () {
+                    if (!hud.IsValid()) return;
+                    syncSettings(false);
+                    if (!settings.active) return;
+                    triggerShopApply();
+                });
+            }
+        }
+
+        function tick(initialBoot) {
+            if (!hud.IsValid()) return false;
+            syncSettings(false);
+            if (!settings.active) return false;
+            ensureHooks();
+
+            var shopNow = isShopOpen(hud);
+            var shopOpened = shopNow && !lastShopOpen;
+            if (shopOpened || initialBoot) {
+                if (initialBoot) applyShop(hud, settings.color, settings.opacity, true);
+                else triggerShopApply();
+            }
+            lastShopOpen = shopNow;
+
+            var worldNow = isWorldSupported(hud);
+            var topBarNow = worldNow ? readTopBarSignature() : "";
+            var topBarChanged = worldNow && topBarNow !== lastTopBar;
+            if (worldNow && (!lastWorldSupported || topBarChanged)) {
+                if (initialBoot) applyWorld(hud, settings.color, settings.opacity, true);
+                else triggerWorldApply();
+            }
+            if (!initialBoot && topBarChanged && shopNow && !shopOpened) {
+                triggerShopApply();
+            }
+            lastWorldSupported = worldNow;
+            lastTopBar = topBarNow;
+            return true;
+        }
+
+        function schedulePoll() {
+            pollTimer = clearTimer(pollTimer);
+            if (!hud.IsValid() || !settings.active) return;
+            pollTimer = $.Schedule(pollInterval, function () {
+                pollTimer = null;
+                if (tick(false)) schedulePoll();
+            });
+        }
+
+        function consumeManualToken(next) {
+            if (typeof root.GetAttributeString !== "function") return false;
+            var token = root.GetAttributeString(appliedAttr, "");
+            if (!token) return false;
+            if (typeof root.SetAttributeString === "function") root.SetAttributeString(appliedAttr, "");
+            return token === appearanceToken(next);
+        }
+
+        function syncSettings(fromWatch) {
+            var next = loadSettings(hud);
+            var changed = initialized && appearanceToken(next) !== appearanceToken(settings);
+            if (initialized && !changed && !fromWatch) return;
+            var manualApplied = consumeManualToken(next);
+            settings = next;
+            initialized = true;
+            ensureHooks();
+
+            if (!settings.active) {
+                stopAllTimers();
+                if (lastActive && !manualApplied) {
+                    applyColors(hud, neutralColor, neutralOpacity, false);
+                }
+                lastActive = false;
+                lastWorldSupported = false;
+                lastShopOpen = false;
+                lastTopBar = "";
+                return;
+            }
+
+            lastActive = true;
+            if (changed) {
+                lastWorldSupported = isWorldSupported(hud);
+                lastTopBar = lastWorldSupported ? readTopBarSignature() : "";
+                if (!manualApplied) {
+                    lastShopOpen = isShopOpen(hud);
+                    applyColors(hud, settings.color, settings.opacity, true);
+                    if (lastWorldSupported) scheduleWorldFollowUp();
+                } else {
+                    lastShopOpen = false;
+                }
+            } else if (fromWatch) {
+                tick(true);
+            }
+            schedulePoll();
+        }
+
+        $.RegisterForUnhandledEvent("GlobalClassChanged", function (name) {
+            if (!hud.IsValid()) return;
+            var prevShopOpen = lastShopOpen;
+            var prevWorldSupported = lastWorldSupported;
+            if (name === "gShopOpen" || name === "ShowEscapeMenu" || name === "connectedToHeroTesting"
+                    || name === "connectedToHideout") {
+                syncSettings(false);
+            }
+            if (!settings.active) return;
+            if (name === "gShopOpen") {
+                var shopNow = isShopOpen(hud);
+                if (shopNow && !prevShopOpen) {
+                    lastShopOpen = true;
+                    triggerShopApply();
+                } else {
+                    lastShopOpen = shopNow;
+                }
+            } else if (name === "connectedToHeroTesting" || name === "connectedToHideout") {
+                var worldNow = isWorldSupported(hud);
+                if (worldNow && !prevWorldSupported) {
+                    lastWorldSupported = true;
+                    lastTopBar = readTopBarSignature();
+                    triggerWorldApply();
+                } else {
+                    lastWorldSupported = worldNow;
+                }
+            }
+        });
+
+        settingsStore.watch(hud, [enabledKey, colorKey, opacityKey], function () {
+            syncSettings(true);
+        });
+    }
+
+    return {
+        showColor: showColor,
+        syncMenu: syncMenu,
+        setEnabled: setEnabled,
+        applyFromMenu: applyFromMenu,
+        resetSaved: resetSaved,
+        start: start
+    };
+})();
+
+function initHemlockHeroColor() {
+    heroColor.syncMenu($.GetContextPanel());
+}
+
+function syncHemlockHeroColor(menu) {
+    heroColor.syncMenu(menu);
+}
+
+function applyHemlockHeroColor() {
+    cancelPendingReset();
+    heroColor.applyFromMenu($.GetContextPanel());
+}
+
+function resetHemlockHeroColor() {
+    cancelPendingReset();
+    heroColor.resetSaved($.GetContextPanel());
+}

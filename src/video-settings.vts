@@ -31,6 +31,7 @@ function bindCompactVideoSettings() {
     var catalogRequest = null;
     var catalogAttempted = false;
     var displaySyncScheduled = false;
+    var ratioGuardTimer = null;
 
     function restoredCompactMode() {
         var mode = settingsStore.get(popup, stateKey, -1);
@@ -104,10 +105,10 @@ function bindCompactVideoSettings() {
     function hasRefreshChoices(labels) {
         var rates = {};
         return labels.some(function (text) {
-            var mode = /^\s*(\d+)\s*[x×]\s*(\d+).*?(\d+(?:[.,]\d+)?)\s*Hz\b/i.exec(text);
-            if (!mode) return false;
-            var size = mode[1] + "x" + mode[2];
-            var rate = Number(mode[3].replace(",", "."));
+            var mode = resolutionSortKey(text);
+            var rate = mode[2];
+            if (!rate) return false;
+            var size = mode[0] + "x" + mode[1];
             if (rates[size] !== undefined && rates[size] !== rate) return true;
             rates[size] = rate;
             return false;
@@ -121,12 +122,13 @@ function bindCompactVideoSettings() {
 
     function resolutionSortKey(text) {
         var size = /^\s*(\d+)\s*[x×]\s*(\d+)/i.exec(text);
-        var rate = size && /(\d+(?:[.,]\d+)?)\s*Hz\b/i.exec(text.slice(size[0].length));
+        var rate = size && /(\d+(?:[.,]\d+)?)\s*(?:Hz|Гц)(?![a-zа-я])/i.exec(text.slice(size[0].length));
         return [size ? Number(size[1]) : 0, size ? Number(size[2]) : 0,
             rate ? Number(rate[1].replace(",", ".")) : 0];
     }
 
     function updatePicker(labels, force) {
+        labels = Array.from(new Set(labels));
         labels = labels.map(function (text) {
             return { text: text, key: resolutionSortKey(text) };
         }).sort(function (a, b) {
@@ -163,6 +165,42 @@ function bindCompactVideoSettings() {
         if (panel.visible !== visible) panel.visible = visible;
     }
 
+    function selectRatioButton(active) {
+        stockRatios.forEach(function (button) {
+            var want = button === active;
+            if (button && button.IsSelected() !== want) $.DispatchEvent("SetPanelSelected", button, want);
+        });
+        if (fourByThree) {
+            var wantCompact = fourByThree === active;
+            if (fourByThree.IsSelected() !== wantCompact) $.DispatchEvent("SetPanelSelected", fourByThree, wantCompact);
+        }
+    }
+
+    function syncRatioMarks() {
+        if (compactMode === true) {
+            selectRatioButton(fourByThree);
+        } else if (compactMode === false && wideRatio >= 0 && wideRatio < stockRatios.length) {
+            selectRatioButton(stockRatios[wideRatio]);
+        }
+    }
+
+    function clearRatioGuard() {
+        if (ratioGuardTimer !== null) {
+            $.CancelScheduled(ratioGuardTimer);
+            ratioGuardTimer = null;
+        }
+    }
+
+    function ensureRatioGuard() {
+        if (ratioGuardTimer !== null || !popup.IsValid() || popup.BHasClass("Hidden")) return;
+        ratioGuardTimer = $.Schedule(0.2, function () {
+            ratioGuardTimer = null;
+            if (!popup.IsValid() || popup.BHasClass("Hidden")) return;
+            syncRatioMarks();
+            ensureRatioGuard();
+        });
+    }
+
     function refreshPicker() {
         var mode = windowMode.GetSelected();
         var device = display.GetSelected();
@@ -185,8 +223,10 @@ function bindCompactVideoSettings() {
         if (!compactMode && (!needsChoices || activeRatio() < 0)) return false;
         if (refreshCatalog && !pendingApply) {
             var labels = nativeModes().map(function (option) { return option.text; });
-            if (labels.length && (!needsChoices || hasRefreshChoices(labels))) {
-                refreshCatalog = false;
+            var complete = !needsChoices || hasRefreshChoices(labels);
+            // After a native refresh, a display may legitimately offer just one rate.
+            if (labels.length && (complete || (catalogAttempted && !catalogRequest))) {
+                refreshCatalog = !complete;
                 catalogRequest = null;
                 updatePicker(labels);
                 showStatus("");
@@ -215,14 +255,20 @@ function bindCompactVideoSettings() {
                 if (!popup.IsValid() || popup.BHasClass("Hidden") || catalogRequest !== request) return;
                 catalogRequest = null;
                 syncDisplay();
-                if (!displayedModes.length) showStatus("No refresh-rate list reported. Press Apply Settings to retry.");
+                if (compactMode && !displayedModes.length) {
+                    showStatus("No 4:3 modes reported. Press Apply Settings to retry.");
+                }
             });
         });
     }
 
     function syncDisplay() {
-        if (!popup.IsValid()) return;
+        if (!popup.IsValid()) {
+            clearRatioGuard();
+            return;
+        }
         if (popup.BHasClass("Hidden")) {
+            clearRatioGuard();
             pendingApply = null;
             catalogRequest = null;
             catalogAttempted = false;
@@ -230,17 +276,17 @@ function bindCompactVideoSettings() {
             return;
         }
         if (compactMode === null) {
-            compactMode = fourByThree.IsSelected() ||
-                (!stockRatios.some(function (button) { return button.IsSelected(); }) &&
-                    isCompact(selectedText(nativeResolution)));
+            compactMode = fourByThree.IsSelected() || isCompact(selectedText(nativeResolution));
         }
         if (!compactMode && wideRatio < 0) {
-            wideRatio = stockRatios.findIndex(function (button) { return button.IsSelected(); });
+            wideRatio = stockRatios.findIndex(function (button) { return button && button.IsSelected(); });
         }
-        // The stock settings refresh clears the unsupported radio selection on open.
-        if (compactMode && !fourByThree.IsSelected()) $.DispatchEvent("SetPanelSelected", fourByThree, true);
+        syncRatioMarks();
+        ensureRatioGuard();
         var hasCatalog = refreshPicker();
-        var useCatalog = compactMode || requiresRefreshChoices(windowMode.GetSelected());
+        var catalogUnavailable = catalogAttempted && !catalogRequest && !hasCatalog;
+        var useCatalog = compactMode || (wideRatio >= 0 && !catalogUnavailable && requiresRefreshChoices(windowMode.GetSelected()));
+        if (!useCatalog) showStatus("");
         setVisible(nativePicker, !useCatalog);
         if (nativePicker.hittest === useCatalog) nativePicker.hittest = !useCatalog;
         if (nativePicker.hittestchildren === useCatalog) nativePicker.hittestchildren = !useCatalog;
@@ -340,6 +386,7 @@ function bindCompactVideoSettings() {
         saveState();
         settingsStore.set(popup, { [stateKey]: 1 });
         showStatus("");
+        syncRatioMarks();
         $.DispatchEvent("CitadelSetAspectRatio", fourByThree, 3);
         deferDisplay();
     });
@@ -354,6 +401,7 @@ function bindCompactVideoSettings() {
             saveState();
             settingsStore.set(popup, { [stateKey]: 0 });
             showStatus("");
+            syncRatioMarks();
             deferDisplay();
         });
     });

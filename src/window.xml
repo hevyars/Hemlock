@@ -90,7 +90,7 @@
                                     <Panel id="HealthBarColorRow">
                                         <ToggleButton id="HealthBarColorToggle" class="SettingsToggle" text="custom health bar color" onactivate="saveHealthBarColor()" />
                                         <Button id="HealthBarColorPicker" enabled="false" onactivate="healthBarColorEditor.toggleColorMenu()" hittestchildren="false">
-                                            <Label id="HealthBarColorValue" text="default" hittest="false" />
+                                            <Label id="HealthBarColorValue" text="default" unlocalized="true" hittest="false" />
                                         </Button>
                                     </Panel>
                                 </Panel>
@@ -121,6 +121,33 @@
                                 </Panel>
                             </Panel>
                         </Panel>
+                        <!-- BEGIN HERO COLOR -->
+                        <Panel id="HemlockHeroColor" class="SettingsOptionGroup" onload="initHemlockHeroColor()">
+                            <Panel class="SettingsOptionGroupHeading">
+                                <Label text="hero model" class="SettingsOptionGroupTitle" />
+                            </Panel>
+                            <Panel class="SettingsOptionGroupContent">
+                                <Panel class="ToggleSetting">
+                                    <ToggleButton id="HemlockHeroColorToggle" class="SettingsToggle" text="custom model color" onactivate="saveHemlockHeroColorToggle()" />
+                                </Panel>
+                                <Panel id="HemlockHeroColorRow">
+                                    <Button id="HemlockHeroColorPicker" class="HemlockHeroColorButton" enabled="false" onactivate="openHemlockHeroColorPicker()" hittestchildren="false">
+                                        <Panel id="HemlockHeroColorSwatch" hittest="false" />
+                                        <Label id="HemlockHeroColorValue" unlocalized="true" hittest="false" />
+                                    </Button>
+                                    <Label text="opacity %" class="SettingName" />
+                                    <TextEntry id="HemlockHeroOpacity" enabled="false" textmode="numeric" maxchars="3" ontextentrysubmit="applyHemlockHeroColor()" />
+                                    <Button id="HemlockHeroColorApply" class="HemlockHeroColorButton" enabled="false" onactivate="applyHemlockHeroColor()" hittestchildren="false">
+                                        <Label text="apply" hittest="false" />
+                                    </Button>
+                                    <Button class="HemlockHeroColorButton" onactivate="resetHemlockHeroColor()" hittestchildren="false">
+                                        <Label text="reset" hittest="false" />
+                                    </Button>
+                                </Panel>
+                                <Label id="HemlockHeroColorStatus" class="SettingsHint" visible="false" />
+                            </Panel>
+                        </Panel>
+                        <!-- END HERO COLOR -->
                         <Panel id="CameraSettings" class="SettingsOptionGroup">
                             <Panel class="SettingsOptionGroupHeading">
                                 <Label text="camera" class="SettingsOptionGroupTitle" />
@@ -129,7 +156,7 @@
                                 <Panel class="SettingsRowControl">
                                     <Panel class="SettingInfo">
                                         <Label text="aspect ratio" class="SettingName" />
-                                        <Label id="AspectRatioValue" class="SettingsSliderValue" text="0" />
+                                        <Label id="AspectRatioValue" class="SettingsSliderValue" text="auto" />
                                     </Panel>
                                     <Panel class="SettingsSlider" hittest="true" hittestchildren="true">
                                         <Panel id="AspectRatioTrack" class="SettingsSliderTrack" hittest="false" hittestchildren="false" />
@@ -146,7 +173,7 @@
                                         <Slider id="HeroFov" class="HorizontalSlider" direction="horizontal" increment="0.0666666667" hittest="true" />
                                     </Panel>
                                 </Panel>
-                                <Label text="0 uses automatic aspect ratio" class="SettingsHint" />
+                                <Label text="auto uses your display’s aspect ratio" class="SettingsHint" />
                             </Panel>
                         </Panel>
                     </Panel>
@@ -244,7 +271,7 @@
                                         <ToggleButton id="ReloadColorToggle" class="SettingsToggle" text="custom reload color" onactivate="saveReloadColor()" />
                                     </Panel>
                                     <Button id="ReloadColorPicker" enabled="false" onactivate="reloadColorEditor.toggleColorMenu()" hittestchildren="false">
-                                        <Label id="ReloadColorValue" text="default" hittest="false" />
+                                        <Label id="ReloadColorValue" text="default" unlocalized="true" hittest="false" />
                                     </Button>
                                 </Panel>
                             </Panel>
@@ -257,7 +284,7 @@
                                         <ToggleButton id="StatusIconColorToggle" class="SettingsToggle" text="custom icon color" onactivate="saveStatusIconColor()" />
                                     </Panel>
                                     <Button id="StatusIconColorPicker" enabled="false" onactivate="statusIconColorEditor.toggleColorMenu()" hittestchildren="false">
-                                        <Label id="StatusIconColorValue" text="default" hittest="false" />
+                                        <Label id="StatusIconColorValue" text="default" unlocalized="true" hittest="false" />
                                     </Button>
                                 </Panel>
                             </Panel>
@@ -359,7 +386,7 @@
                                     <ToggleButton id="ShowCrosshairPassiveItems" class="SettingsToggle" text="show passive items" onactivate="saveItemSettings('passives')" />
                                 </Panel>
                                 <Panel class="ToggleSetting">
-                                    <ToggleButton id="ShowCrosshairActiveItems" class="SettingsToggle" text="include active items" onactivate="saveItemSettings('actives')" />
+                                    <ToggleButton id="ShowCrosshairActiveItems" class="SettingsToggle" text="show active items" onactivate="saveItemSettings('actives')" />
                                 </Panel>
                             </Panel>
                         </Panel>

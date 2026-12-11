@@ -20,7 +20,7 @@
     color: #80ffd7;
 }
 
-.HemlockReloadTimerEnabled #attackDelayedReloading {
+.HemlockReloadTimed #attackDelayedReloading {
     opacity: 0;
 }
 

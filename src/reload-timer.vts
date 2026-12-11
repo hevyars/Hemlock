@@ -68,7 +68,6 @@ function startReloadTimer() {
 
         function refreshAppearance() {
             var settings = reloadAppearance.load(gun);
-            gun.SetHasClass("HemlockReloadTimerEnabled", settings.timer);
             gun.SetHasClass("HemlockHideReloadRing", settings.timer && settings.hideRing);
 
             if (timerEnabled === settings.timer) return;
@@ -180,6 +179,7 @@ function startReloadTimer() {
                 samples.length = 0;
                 suppressed = reloading;
             } else if (!reloading) {
+                progress = null;
                 samples.length = 0;
                 suppressed = false;
             } else if (parryStarted || otherAttack) {

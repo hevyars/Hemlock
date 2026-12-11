@@ -519,7 +519,6 @@ function watchFov() {
         var value = nativeValue ? Math.round(parseFloat(nativeValue.text)) : NaN;
         if (value >= fovMin && value <= fovMin + fovRange) {
             showFov(value);
-            settingsStore.set($.GetContextPanel(), { "camera.fov": value });
         } else if ($("#HeroFovTrack").GetAttributeInt("SettingsSliderStep", -1) === -1) {
             var storedFov = settingsStore.get($.GetContextPanel(), "camera.fov", defaultFov);
             showFov(storedFov >= fovMin && storedFov <= fovMin + fovRange ? storedFov : defaultFov);
@@ -652,6 +651,9 @@ function resetSettings() {
     syncHealthBarColor($.GetContextPanel());
     hitMarkerEditor.reset();
     killStreakEditor.reset();
+    // BEGIN HERO COLOR
+    heroColor.resetSaved($.GetContextPanel());
+    // END HERO COLOR
     setAspectRatio(0);
     setFov(defaultFov);
 }
@@ -715,6 +717,9 @@ function syncSettingsOverlay(menu) {
     syncItemToggles();
     syncReloadAppearance(menu);
     syncStatusIconColor(menu);
+    // BEGIN HERO COLOR
+    syncHemlockHeroColor(menu);
+    // END HERO COLOR
     hitMarkerEditor.openMenu();
     killStreakEditor.openMenu();
     restoreWindowPosition(menu);
@@ -931,6 +936,10 @@ var customReticleColorEditor = (function () {
         return !!active && active.picker === picker;
     }
 
+    function previewColorFor(picker) {
+        return isOpenFor(picker) ? active.previewColor : null;
+    }
+
     function reposition() {
         if (!active) return;
         var edit = active;
@@ -1004,6 +1013,10 @@ var customReticleColorEditor = (function () {
     function applyColor(edit, color, source, save) {
         drawSelection(color, source);
         if (edit.preview) edit.preview.style.backgroundColor = color;
+        if (edit.previewColor !== color) {
+            edit.previewColor = color;
+            edit.refreshLabel();
+        }
         if (save && color !== edit.lastColor) {
             edit.lastColor = color;
             edit.onSave(color);
@@ -1063,7 +1076,6 @@ var customReticleColorEditor = (function () {
             view: pickerViews.get(palette), hue: 0, hasHue: false };
         active = edit;
         $("#SettingsOverlay").AddClass("CustomReticleColorOpen");
-        refreshLabel();
         showHex(edit, edit.lastColor);
         syncNativeHex(edit, edit.lastColor);
         applyColor(edit, edit.lastColor, null, false);
@@ -1079,7 +1091,7 @@ var customReticleColorEditor = (function () {
         $.Schedule(0.016, function () { settleLayout(8); });
     }
 
-    return { open: open, close: close, isOpenFor: isOpenFor, editHex: editHex, reposition: reposition };
+    return { open: open, close: close, previewColorFor: previewColorFor, editHex: editHex, reposition: reposition };
 })();
 
 function createReticleColorEditor(prefix, enabledKey, colorKey) {
@@ -1094,7 +1106,6 @@ function createReticleColorEditor(prefix, enabledKey, colorKey) {
         if (!settingsStore.get(menu, enabledKey, false) || settingsStore.get(menu, colorKey, "stock") === value) return;
         cancelPendingReset();
         settingsStore.set(menu, { [colorKey]: value });
-        editor.syncLabel(value);
     }
 
     var editor = killStreakEditor.createColorDropdown({
@@ -1107,8 +1118,8 @@ function createReticleColorEditor(prefix, enabledKey, colorKey) {
         highlightId: "#" + prefix + "Highlight",
         presets: reticleColorPresets.concat("custom"),
         labelForValue: function (value) {
-            return customReticleColorEditor.isOpenFor($(pickerId)) || value === "white" || parseCustomReticleColor(value)
-                ? "custom" : null;
+            return customReticleColorEditor.previewColorFor($(pickerId))
+                || (value === "white" ? reticleFixedColor(value) : parseCustomReticleColor(value));
         },
         onSelect: function (preset) {
             if (preset === "custom") {
@@ -1117,6 +1128,7 @@ function createReticleColorEditor(prefix, enabledKey, colorKey) {
                 customReticleColorEditor.open($(pickerId), reticleFixedColor(value), saveColor, refreshLabel);
             } else {
                 saveColor(preset);
+                refreshLabel();
             }
         }
     });
@@ -1127,6 +1139,24 @@ var statusIconColorEditor = createReticleColorEditor("StatusIconColor", statusIc
 var reloadColorEditor = createReticleColorEditor("ReloadColor", reloadColorEnabledKey, reloadColorKey);
 var healthBarColorEditor = createReticleColorEditor("HealthBarColor", healthBarColorEnabledKey, healthBarColorKey);
 
+// BEGIN HERO COLOR
+function openHemlockHeroColorPicker() {
+    var picker = $("#HemlockHeroColorPicker");
+    if (!picker.enabled || customReticleColorEditor.close(true, picker)) return;
+    var menu = $.GetContextPanel();
+    customReticleColorEditor.open(picker, $("#HemlockHeroColorValue").text, function (color) {
+        cancelPendingReset();
+        heroColor.showColor(menu, color);
+    }, function () {});
+}
+
+function saveHemlockHeroColorToggle() {
+    cancelPendingReset();
+    customReticleColorEditor.close(false, $("#HemlockHeroColorPicker"));
+    heroColor.setEnabled($.GetContextPanel(), $("#HemlockHeroColorToggle").checked);
+}
+
+// END HERO COLOR
 function repositionOpenColorPopups() {
     killStreakEditor.repositionColorMenus();
     customReticleColorEditor.reposition();

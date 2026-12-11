@@ -1,13 +1,241 @@
+/* Match the page artwork's seams at x = 20, 608, 1190 and 1804 of 1825. */
+CitadelShopModsFiltered #TreeHeaders .tree_header_all,
+CitadelShopModsRecommended #TreeHeaders .tree_header_all
+{
+    background-image: none;
+    flow-children: right;
+}
+
+.HemlockShopTreeHeaderInset
+{
+    width: 1.0959%;
+    height: 100%;
+}
+
+.HemlockShopTreeHeader
+{
+    height: 96%;
+    vertical-align: top;
+    background-image: url("s2r://panorama/images/shop/catalog/filters/shop_filtered_tree_header_full_psd.vtex");
+    background-repeat: no-repeat;
+}
+
+.HemlockShopTreeHeader.Weapon
+{
+    width: 32.2192%;
+    background-size: 313.04% 122%;
+    background-position: 1.50% 42.42%;
+}
+
+.HemlockShopTreeHeader.Spirit
+{
+    width: 31.8904%;
+    background-size: 320.47% 122.82%;
+    background-position: 50.34% 61.76%;
+}
+
+.HemlockShopTreeHeader.Vitality
+{
+    width: 33.6438%;
+    background-size: 309.90% 124.49%;
+    background-position: 98.91% 30.56%;
+}
+
+.HudCompactAspect .showingAllItems #ShopModListsContainer,
+.HudCompactAspect .showingRecommendations #ShopModListsContainer
+{
+    background-size: 100% 100%;
+}
+
 .HudCompactAspect #ShopModsContainer
 {
     margin-right: 0px;
 }
+
+.HudCompactAspect #NavPanel
+{
+    overflow: noclip;
+}
+
+.HudCompactAspect #HeroScenePanel
+{
+    width: 650px;
+    horizontal-align: left;
+    margin-left: -40px;
+}
+
+.HudAspect5x4 #HeroScenePanel
+{
+    margin-left: -55px;
+}
+
+/* Use the space above the bottom ability bar for the compact catalog. */
 .HudCompactAspect #Shop > #MainPanel
 {
+    width: 980px;
+    height: 1000px;
     margin-left: 0px;
-    margin-right: 16px;
-    ui-scale: 85%;
+    margin-right: 6px;
+    ui-scale: 96%;
 }
+
+.HudAspect5x4 #Shop > #MainPanel
+{
+    width: 980px;
+    height: 1080px;
+    margin-right: 6px;
+    ui-scale: 88%;
+}
+
+.HudCompactAspect .isShowingTrainingPage #MainPanel
+{
+    margin-top: 20px;
+}
+
+/* Keep the same card size when switching shop tabs. */
+.HudCompactAspect #ShopModListsContainer CitadelShopMod
+{
+    margin: 3px;
+    ui-scale: 82%;
+}
+
+.HudCompactAspect .ShowingWeaponOnly CitadelShopModsFiltered #ModsContainer,
+.HudCompactAspect .ShowingSpiritOnly CitadelShopModsFiltered #ModsContainer,
+.HudCompactAspect .ShowingVitalityOnly CitadelShopModsFiltered #ModsContainer
+{
+    overflow: clip;
+}
+
+/* Fit four cards per category inside the stock tier insets. */
+.HudCompactAspect CitadelShopModsFiltered #ModLists .ModList,
+.HudCompactAspect CitadelShopModsRecommended #ModLists .ModList
+{
+    padding: 4px 0px 4px 10px;
+}
+
+/* Inset the cards from the printed frames as on the widescreen pages. */
+.HudCompactAspect .ShowingWeaponOnly CitadelShopModsFiltered #ModLists .ModList,
+.HudCompactAspect .ShowingSpiritOnly CitadelShopModsFiltered #ModLists .ModList,
+.HudCompactAspect .ShowingVitalityOnly CitadelShopModsFiltered #ModLists .ModList
+{
+    padding: 7px 3px 4px 16px;
+}
+
+.HudCompactAspect .ShowingWeaponOnly CitadelShopModsFiltered #ModTiers,
+.HudCompactAspect .ShowingSpiritOnly CitadelShopModsFiltered #ModTiers,
+.HudCompactAspect .ShowingVitalityOnly CitadelShopModsFiltered #ModTiers
+{
+    margin: 0px 4px;
+}
+
+.HudCompactAspect .ShowingWeaponOnly CitadelShopModsFiltered .tierRow.EModTier_1,
+.HudCompactAspect .ShowingSpiritOnly CitadelShopModsFiltered .tierRow.EModTier_1,
+.HudCompactAspect .ShowingVitalityOnly CitadelShopModsFiltered .tierRow.EModTier_1
+{
+    width: 374px;
+    x: 33px;
+    y: 127px;
+}
+
+.HudAspect5x4 .ShowingWeaponOnly CitadelShopModsFiltered .tierRow.EModTier_1,
+.HudAspect5x4 .ShowingSpiritOnly CitadelShopModsFiltered .tierRow.EModTier_1,
+.HudAspect5x4 .ShowingVitalityOnly CitadelShopModsFiltered .tierRow.EModTier_1
+{
+    y: 139px;
+}
+
+.HudCompactAspect .ShowingWeaponOnly CitadelShopModsFiltered .tierRow.EModTier_1 .CostLabel,
+.HudCompactAspect .ShowingSpiritOnly CitadelShopModsFiltered .tierRow.EModTier_1 .CostLabel,
+.HudCompactAspect .ShowingVitalityOnly CitadelShopModsFiltered .tierRow.EModTier_1 .CostLabel,
+.HudCompactAspect .ShowingWeaponOnly CitadelShopModsFiltered .tierRow.EModTier_3 .CostLabel,
+.HudCompactAspect .ShowingSpiritOnly CitadelShopModsFiltered .tierRow.EModTier_3 .CostLabel,
+.HudCompactAspect .ShowingVitalityOnly CitadelShopModsFiltered .tierRow.EModTier_3 .CostLabel
+{
+    margin-left: -12px;
+}
+
+.HudCompactAspect .ShowingWeaponOnly CitadelShopModsFiltered .tierRow.EModTier_2 .CostLabel,
+.HudCompactAspect .ShowingSpiritOnly CitadelShopModsFiltered .tierRow.EModTier_2 .CostLabel,
+.HudCompactAspect .ShowingVitalityOnly CitadelShopModsFiltered .tierRow.EModTier_2 .CostLabel
+{
+    margin-left: -15px;
+}
+
+.HudCompactAspect .ShowingWeaponOnly CitadelShopModsFiltered .tierRow.EModTier_2,
+.HudCompactAspect .ShowingSpiritOnly CitadelShopModsFiltered .tierRow.EModTier_2,
+.HudCompactAspect .ShowingVitalityOnly CitadelShopModsFiltered .tierRow.EModTier_2
+{
+    width: 448px;
+    x: 432px;
+    margin-left: 0px;
+    y: 10px;
+}
+
+.HudCompactAspect .ShowingSpiritOnly CitadelShopModsFiltered .tierRow.EModTier_3,
+.HudCompactAspect .ShowingVitalityOnly CitadelShopModsFiltered .tierRow.EModTier_3
+{
+    width: 374px;
+    x: 33px;
+    y: 501px;
+}
+
+.HudAspect5x4 .ShowingSpiritOnly CitadelShopModsFiltered .tierRow.EModTier_3,
+.HudAspect5x4 .ShowingVitalityOnly CitadelShopModsFiltered .tierRow.EModTier_3
+{
+    y: 541px;
+}
+
+.HudCompactAspect .ShowingWeaponOnly CitadelShopModsFiltered .tierRow.EModTier_3
+{
+    width: 519px;
+    x: 33px;
+    y: 501px;
+}
+
+.HudAspect5x4 .ShowingWeaponOnly CitadelShopModsFiltered .tierRow.EModTier_3
+{
+    y: 541px;
+}
+
+.HudCompactAspect .ShowingSpiritOnly CitadelShopModsFiltered .tierRow.EModTier_4,
+.HudCompactAspect .ShowingVitalityOnly CitadelShopModsFiltered .tierRow.EModTier_4
+{
+    width: 448px;
+    x: 432px;
+    margin-left: 0px;
+    y: 501px;
+}
+
+.HudCompactAspect .ShowingSpiritOnly CitadelShopModsFiltered .tierRow.EModTier_4 .CostLabel,
+.HudCompactAspect .ShowingVitalityOnly CitadelShopModsFiltered .tierRow.EModTier_4 .CostLabel
+{
+    margin-left: -16px;
+}
+
+.HudAspect5x4 .ShowingSpiritOnly CitadelShopModsFiltered .tierRow.EModTier_4,
+.HudAspect5x4 .ShowingVitalityOnly CitadelShopModsFiltered .tierRow.EModTier_4
+{
+    y: 541px;
+}
+
+.HudCompactAspect .ShowingWeaponOnly CitadelShopModsFiltered .tierRow.EModTier_4
+{
+    width: 302px;
+    x: 567px;
+    margin-left: 0px;
+    y: 501px;
+}
+
+.HudCompactAspect .ShowingWeaponOnly CitadelShopModsFiltered .tierRow.EModTier_4 .CostLabel
+{
+    margin-left: -10px;
+}
+
+.HudAspect5x4 .ShowingWeaponOnly CitadelShopModsFiltered .tierRow.EModTier_4
+{
+    y: 541px;
+}
+
 .HudCompactAspect #Shop
 {
     /* Let the native right-to-left flow place the scaled item panel. */
@@ -21,4 +249,238 @@
 .HudAspect16x10 #Shop
 {
     margin-right: 0px;
+}
+
+/* The editor form ends at x = 520px. Keep the 1200px catalog grid intact
+   and scale the right-aligned panel to leave room for the form and tabs. */
+.HudCompactAspect CitadelHudHeroShop.gEditingBuilds #Shop > #MainPanel
+{
+    width: 1200px;
+    height: 960px;
+    margin-right: 16px;
+    ui-scale: 73%;
+}
+
+.HudAspect5x4 CitadelHudHeroShop.gEditingBuilds #Shop > #MainPanel
+{
+    width: 1200px;
+    height: 960px;
+    margin-right: 16px;
+    ui-scale: 65%;
+}
+
+.HudCompactAspect CitadelHudHeroShop.gEditingBuilds #ShopModListsContainer CitadelShopMod
+{
+    margin: 3px;
+    ui-scale: 100%;
+}
+
+.HudCompactAspect CitadelHudHeroShop.gEditingBuilds .ShowingWeaponOnly CitadelShopModsFiltered #ModsContainer,
+.HudCompactAspect CitadelHudHeroShop.gEditingBuilds .ShowingSpiritOnly CitadelShopModsFiltered #ModsContainer,
+.HudCompactAspect CitadelHudHeroShop.gEditingBuilds .ShowingVitalityOnly CitadelShopModsFiltered #ModsContainer
+{
+    overflow: squish scroll;
+}
+
+.HudCompactAspect CitadelHudHeroShop.gEditingBuilds CitadelShopModsFiltered #ModLists .ModList,
+.HudCompactAspect CitadelHudHeroShop.gEditingBuilds CitadelShopModsRecommended #ModLists .ModList
+{
+    padding: 6px 11px;
+}
+
+.HudCompactAspect CitadelHudHeroShop.gEditingBuilds .ShowingWeaponOnly CitadelShopModsFiltered #ModTiers,
+.HudCompactAspect CitadelHudHeroShop.gEditingBuilds .ShowingSpiritOnly CitadelShopModsFiltered #ModTiers,
+.HudCompactAspect CitadelHudHeroShop.gEditingBuilds .ShowingVitalityOnly CitadelShopModsFiltered #ModTiers
+{
+    margin: 0px 12px;
+}
+
+.HudCompactAspect CitadelHudHeroShop.gEditingBuilds .ShowingWeaponOnly CitadelShopModsFiltered .tierRow.EModTier_1,
+.HudCompactAspect CitadelHudHeroShop.gEditingBuilds .ShowingSpiritOnly CitadelShopModsFiltered .tierRow.EModTier_1,
+.HudCompactAspect CitadelHudHeroShop.gEditingBuilds .ShowingVitalityOnly CitadelShopModsFiltered .tierRow.EModTier_1
+{
+    width: 500px;
+    x: 44px;
+    y: 120px;
+}
+
+.HudCompactAspect CitadelHudHeroShop.gEditingBuilds .ShowingWeaponOnly CitadelShopModsFiltered .tierRow.EModTier_1 .CostLabel,
+.HudCompactAspect CitadelHudHeroShop.gEditingBuilds .ShowingSpiritOnly CitadelShopModsFiltered .tierRow.EModTier_1 .CostLabel,
+.HudCompactAspect CitadelHudHeroShop.gEditingBuilds .ShowingVitalityOnly CitadelShopModsFiltered .tierRow.EModTier_1 .CostLabel,
+.HudCompactAspect CitadelHudHeroShop.gEditingBuilds .ShowingWeaponOnly CitadelShopModsFiltered .tierRow.EModTier_2 .CostLabel,
+.HudCompactAspect CitadelHudHeroShop.gEditingBuilds .ShowingSpiritOnly CitadelShopModsFiltered .tierRow.EModTier_2 .CostLabel,
+.HudCompactAspect CitadelHudHeroShop.gEditingBuilds .ShowingVitalityOnly CitadelShopModsFiltered .tierRow.EModTier_2 .CostLabel
+{
+    margin-left: -20px;
+}
+
+.HudCompactAspect CitadelHudHeroShop.gEditingBuilds .ShowingWeaponOnly CitadelShopModsFiltered .tierRow.EModTier_3 .CostLabel,
+.HudCompactAspect CitadelHudHeroShop.gEditingBuilds .ShowingSpiritOnly CitadelShopModsFiltered .tierRow.EModTier_3 .CostLabel,
+.HudCompactAspect CitadelHudHeroShop.gEditingBuilds .ShowingVitalityOnly CitadelShopModsFiltered .tierRow.EModTier_3 .CostLabel
+{
+    margin-left: -18px;
+}
+
+.HudCompactAspect CitadelHudHeroShop.gEditingBuilds .ShowingSpiritOnly CitadelShopModsFiltered .tierRow.EModTier_4 .CostLabel,
+.HudCompactAspect CitadelHudHeroShop.gEditingBuilds .ShowingVitalityOnly CitadelShopModsFiltered .tierRow.EModTier_4 .CostLabel
+{
+    margin-left: -15px;
+}
+
+.HudCompactAspect CitadelHudHeroShop.gEditingBuilds .ShowingWeaponOnly CitadelShopModsFiltered .tierRow.EModTier_4 .CostLabel
+{
+    margin-left: 0px;
+}
+
+.HudCompactAspect CitadelHudHeroShop.gEditingBuilds .ShowingWeaponOnly CitadelShopModsFiltered .tierRow.EModTier_2,
+.HudCompactAspect CitadelHudHeroShop.gEditingBuilds .ShowingSpiritOnly CitadelShopModsFiltered .tierRow.EModTier_2,
+.HudCompactAspect CitadelHudHeroShop.gEditingBuilds .ShowingVitalityOnly CitadelShopModsFiltered .tierRow.EModTier_2
+{
+    width: 540px;
+    x: 510px;
+    margin-left: 20px;
+    y: 10px;
+}
+
+.HudCompactAspect CitadelHudHeroShop.gEditingBuilds .ShowingSpiritOnly CitadelShopModsFiltered .tierRow.EModTier_3,
+.HudCompactAspect CitadelHudHeroShop.gEditingBuilds .ShowingVitalityOnly CitadelShopModsFiltered .tierRow.EModTier_3
+{
+    width: 500px;
+    x: 44px;
+    y: 480px;
+}
+
+.HudCompactAspect CitadelHudHeroShop.gEditingBuilds .ShowingWeaponOnly CitadelShopModsFiltered .tierRow.EModTier_3
+{
+    width: 600px;
+    x: 44px;
+    y: 480px;
+}
+
+.HudCompactAspect CitadelHudHeroShop.gEditingBuilds .ShowingVitalityOnly CitadelShopModsFiltered .tierRow.EModTier_4
+{
+    width: 550px;
+    x: 510px;
+    margin-left: 20px;
+    y: 480px;
+}
+
+.HudCompactAspect CitadelHudHeroShop.gEditingBuilds .ShowingSpiritOnly CitadelShopModsFiltered .tierRow.EModTier_4
+{
+    width: 560px;
+    x: 510px;
+    margin-left: 20px;
+    y: 480px;
+}
+
+.HudCompactAspect CitadelHudHeroShop.gEditingBuilds .ShowingWeaponOnly CitadelShopModsFiltered .tierRow.EModTier_4
+{
+    width: 400px;
+    x: 674px;
+    margin-left: 20px;
+    y: 480px;
+}
+
+.HudAspect16x10 CitadelHudHeroShop.gEditingBuilds #Shop > #MainPanel
+{
+    ui-scale: 97.5%;
+}
+
+/* Keep the tooltip root unscaled with explicit widths so Panorama positions it
+   accurately, while scaling #PrimaryTooltipContainer inside to clear left items. */
+.HudCompactAspect CitadelTooltipModDetails
+{
+    width: 405px;
+}
+
+.HudAspect5x4 CitadelTooltipModDetails
+{
+    width: 380px;
+}
+
+.HudCompactAspect CitadelTooltipModDetails #PrimaryTooltipContainer
+{
+    ui-scale: 80%;
+}
+
+.HudAspect5x4 CitadelTooltipModDetails #PrimaryTooltipContainer
+{
+    ui-scale: 75%;
+}
+
+.HudCompactAspect CitadelTooltipModDetails .AffectedAbilitiesContainer
+{
+    width: 0px;
+}
+
+.HudCompactAspect CitadelTooltipModDetails.HasModifiedAbilities
+{
+    width: 525px;
+}
+
+.HudAspect5x4 CitadelTooltipModDetails.HasModifiedAbilities
+{
+    width: 495px;
+}
+
+.HudCompactAspect CitadelTooltipModDetails.HasModifiedAbilities .AffectedAbilitiesContainer
+{
+    width: 150px;
+}
+
+.HudCompactAspect CitadelTooltipModDetails.gDetailView.HasModifiedAbilities
+{
+    width: 585px;
+}
+
+.HudAspect5x4 CitadelTooltipModDetails.gDetailView.HasModifiedAbilities
+{
+    width: 548px;
+}
+
+.HudCompactAspect CitadelTooltipModDetails.gDetailView.HasModifiedAbilities #PrimaryTooltipContainer
+{
+    ui-scale: 70%;
+}
+
+.HudAspect5x4 CitadelTooltipModDetails.gDetailView.HasModifiedAbilities #PrimaryTooltipContainer
+{
+    ui-scale: 65%;
+}
+
+.HudCompactAspect CitadelTooltipModDetails.gDetailView.HasModifiedAbilities .AffectedAbilitiesContainer
+{
+    width: 330px;
+}
+
+/* In 16:10 (1728px), stock 840px tooltips cannot fit left or right of Tier 3 column 3,
+   falling back above the item. Trim the collapsed panel width so left/right always fits. */
+.HudAspect16x10 CitadelTooltipModDetails .AffectedAbilitiesContainer
+{
+    width: 0px;
+}
+
+.HudAspect16x10 CitadelTooltipModDetails.HasModifiedAbilities
+{
+    width: 600px;
+}
+
+.HudAspect16x10 CitadelTooltipModDetails.HasModifiedAbilities #PrimaryTooltipContainer
+{
+    ui-scale: 92%;
+}
+
+.HudAspect16x10 CitadelTooltipModDetails.HasModifiedAbilities .AffectedAbilitiesContainer
+{
+    width: 155px;
+}
+
+.HudAspect16x10 CitadelTooltipModDetails.gDetailView.HasModifiedAbilities
+{
+    width: 775px;
+}
+
+.HudAspect16x10 CitadelTooltipModDetails.gDetailView.HasModifiedAbilities .AffectedAbilitiesContainer
+{
+    width: 340px;
 }

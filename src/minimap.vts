@@ -485,9 +485,10 @@ var minimapLayout = (function () {
             if (width > 0 && height > 0 && (width !== layout.width || height !== layout.height)) {
                 layout.width = width;
                 layout.height = height;
-                var compactAspect = Math.abs(width - height * 4 / 3) <= 2 ||
-                    Math.abs(width - height * 5 / 4) <= 2;
+                var aspect5x4 = Math.abs(width - height * 5 / 4) <= 2;
+                var compactAspect = aspect5x4 || Math.abs(width - height * 4 / 3) <= 2;
                 hud.SetHasClass("HudCompactAspect", compactAspect);
+                hud.SetHasClass("HudAspect5x4", aspect5x4);
                 hud.SetHasClass("HudResolution1728x1080", Math.round(width) === 1728 && Math.round(height) === 1080);
                 hud.SetHasClass("HudAspect16x10", Math.abs(width - height * 16 / 10) <= 2);
             }

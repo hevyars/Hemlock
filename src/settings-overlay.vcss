@@ -295,8 +295,8 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
 .SettingsResetButton:hover,
 .SettingsResetButton:focus { background-color: #2B2B2B; }
 .SettingsGeneralSelected #SettingsTabs #SettingsGeneralTab { background-color: settingsAccent; }
-.SettingsMinimapSelected #SettingsTabs #SettingsMinimapTab { background-color: minimapAccent; }
-.SettingsInterfaceSelected #SettingsTabs #SettingsInterfaceTab { background-color: crosshairAccent; }
+.SettingsMinimapSelected #SettingsTabs #SettingsMinimapTab { background-color: #8C5F39; }
+.SettingsInterfaceSelected #SettingsTabs #SettingsInterfaceTab { background-color: #7E5999; }
 #SettingsTabs .SettingsTabLabel {
     width: fit-children; vertical-align: center;
     font-size: 17px;
@@ -338,7 +338,7 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
 .SettingsResetButton.SettingsResetPending:focus { background-color: #70433F; }
 .SettingsResetButton Label {
     width: fit-children; vertical-align: center; text-align: left; white-space: nowrap;
-    color: settingsInactiveTab; font-size: 17px;
+    color: #A89F8F; font-size: 17px;
 }
 .SettingsResetPrompt { visibility: collapse; }
 .SettingsResetPending .SettingsResetPrompt { visibility: visible; color: #E4AEAA; }
@@ -362,7 +362,7 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
     width: 100%; height: 24px;
 }
 #SettingsWindow .SettingsOptionGroupTitle {
-    vertical-align: center; font-size: 14px; color: settingsAccent;
+    vertical-align: center; font-size: 14px; color: #6DAE83;
 }
 .SettingsOptionGroupContent {
     width: 100%; height: fit-children; flow-children: down;
@@ -385,10 +385,36 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
 #HealthBarColorRow > #HealthBarColorPicker { width: fill-parent-flow(1); vertical-align: center; }
 .SettingsRowControl { width: 100%; flow-children: down; margin-bottom: 12px; }
 .SettingsRowControl:last-child { margin-bottom: 0px; }
+/* BEGIN HERO COLOR */
+#HemlockHeroColor { visibility: collapse; }
+.connectedToHeroTesting #HemlockHeroColor { visibility: visible; }
+#HemlockHeroColorRow { width: 100%; flow-children: right; }
+#HemlockHeroColorRow .SettingName {
+    font-size: 13px; color: settingsTextColor; vertical-align: center; margin-right: 5px;
+}
+#HemlockHeroColorRow TextEntry {
+    height: 24px; padding: 2px 4px; background-color: settingsTrackBackground;
+    color: settingsTextColor; font-size: 13px; margin-right: 8px;
+    border: 1px solid settingsDivider;
+}
+#HemlockHeroOpacity { width: 36px; }
+#HemlockHeroColorPicker { width: 180px; flow-children: right; margin-right: 8px; }
+#HemlockHeroColorSwatch { width: 12px; height: 12px; vertical-align: center; margin: 0px 5px 0px 8px; }
+#HemlockHeroColorPicker Label { horizontal-align: left; }
+.HemlockHeroColorButton {
+    width: fill-parent-flow(1); height: 24px; margin-right: 4px;
+    background-color: settingsTrackBackground;
+}
+.HemlockHeroColorButton:enabled:hover, .HemlockHeroColorButton:enabled:focus { brightness: 1.4; }
+.HemlockHeroColorButton:disabled, #HemlockHeroOpacity:disabled { opacity: 0.45; }
+.HemlockHeroColorButton Label {
+    font-size: 13px; color: settingsTextColor; align: center center;
+}
+/* END HERO COLOR */
 .SettingInfo { width: 100%; min-height: 16px; flow-children: right; }
 .SettingInfo Label { color: settingsTextColor; font-size: 11px; vertical-align: center; }
 .SettingInfo .SettingName { width: fill-parent-flow(1); font-size: 13px; text-overflow: shrink; }
-.SettingInfo .SettingsSliderValue { min-width: 48px; margin-left: 8px; text-align: right; color: settingsAccent; }
+.SettingInfo .SettingsSliderValue { min-width: 48px; margin-left: 8px; text-align: right; color: #6DAE83; }
 .SettingsMirror { ignore-parent-flow: true; width: 300px; height: 40px; opacity: 0; }
 .SettingsSlider { width: 100%; height: settingsSliderHeight; }
 /* The centered checkbox leaves 3px below it and the centered track leaves 5px above it. */
@@ -538,7 +564,7 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
 #SettingsWindow #SettingsMinimapPane .SettingsToggle:selected .TickBox { background-color: minimapAccent; }
 
 #SettingsWindow #SettingsInterfacePane .SettingsOptionGroupTitle,
-#SettingsWindow #SettingsInterfacePane .SettingsSliderValue { color: crosshairAccent; }
+#SettingsWindow #SettingsInterfacePane .SettingsSliderValue { color: #AB8AC7; }
 #SettingsWindow #SettingsInterfacePane .SettingsSliderCellFilled,
 #SettingsWindow #SettingsInterfacePane .SettingsToggle:selected .TickBox { background-color: crosshairAccent; }
 
@@ -798,9 +824,10 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
 #HideoutTestingToolsSetting { visibility: collapse; }
 .connectedToHideout #HideoutTestingToolsSetting { visibility: visible; }
 
-/* Override the Hideout's HUD masking for the native panel only. */
+/* Show the native panel below the Hideout party row and friends counter. */
 .connectedToHideout.HideoutTestingToolsEnabled #hud_hero_testing,
 .connectedToHideout .HideoutTestingToolsEnabled #hud_hero_testing {
+    y: 136px;
     opacity: 1;
     pre-transform-scale2d: 1;
     wash-color: #ffffff;
@@ -819,6 +846,7 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
     margin-left: 362px;
     margin-right: 0px;
 }
+/* Move the HUD panels to the right and preserve the item grid's reading order. */
 .HudSettingsRoot.SwapItemsAndMap #StatsAndModsContainer:not(.gShopOpen) #LowerLeft {
     horizontal-align: right;
 }
@@ -826,11 +854,6 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
     horizontal-align: right;
     margin-left: 0px;
     margin-right: 22px;
-    flow-children: left;
-}
-.HudSettingsRoot.SwapItemsAndMap #StatsAndModsContainer:not(.gShopOpen) #ModsContainer #ModIconsContainer {
-    horizontal-align: right;
-    flow-children: left;
 }
 .HudSettingsRoot.SwapItemsAndMap #StatsAndModsContainer:not(.gShopOpen) #gold_and_ap_container {
     horizontal-align: right;
@@ -840,16 +863,45 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
 }
 .HudSettingsRoot.SwapItemsAndMap #StatsAndModsContainer:not(.gShopOpen) #gold_and_ap_container #PlayerLevelContainer {
     horizontal-align: right;
+    /* Center the round body over the last slot, allowing room for the mirrored neck. */
+    margin-right: 16px;
 }
-.HudSettingsRoot.SwapItemsAndMap #StatsAndModsContainer:not(.gShopOpen) #gold_and_ap_container #hudGoldContainer {
+.HudSettingsRoot.SwapItemsAndMap #StatsAndModsContainer:not(.gShopOpen) #gold_and_ap_container #PlayerLevel {
     horizontal-align: right;
     margin-left: 0px;
-    margin-right: 86px;
+}
+.HudSettingsRoot.SwapItemsAndMap #StatsAndModsContainer:not(.gShopOpen) #gold_and_ap_container #PlayerLevel #SoulsFrame,
+.HudSettingsRoot.SwapItemsAndMap #StatsAndModsContainer:not(.gShopOpen) #gold_and_ap_container #PlayerLevel #Souls {
+    transform: scaleX(-1);
+}
+.HudSettingsRoot.SwapItemsAndMap #StatsAndModsContainer:not(.gShopOpen) #gold_and_ap_container #PlayerLevelNumber {
+    margin-left: 0px;
+    margin-right: 5px;
+}
+.HudSettingsRoot.SwapItemsAndMap #StatsAndModsContainer:not(.gShopOpen) #gold_and_ap_container #hudGoldContainer {
+    /* Reserve space for the jar, including while the native soul counter pulses. */
+    horizontal-align: right;
+    margin-left: 0px;
+    margin-right: 80px;
+    margin-bottom: 2px;
+    max-width: 280px;
+    padding: 6px 9px;
+    overflow: clip;
 }
 .HudSettingsRoot.SwapItemsAndMap #StatsAndModsContainer:not(.gShopOpen) #gold_and_ap_container #CurrentGoldAmount,
 .HudSettingsRoot.SwapItemsAndMap #StatsAndModsContainer:not(.gShopOpen) #gold_and_ap_container .hudItemGoldContainer,
 .HudSettingsRoot.SwapItemsAndMap #StatsAndModsContainer:not(.gShopOpen) #gold_and_ap_container .hudDeathGoldContainer {
     horizontal-align: right;
+}
+.HudSettingsRoot.SwapItemsAndMap #StatsAndModsContainer:not(.gShopOpen) #gold_and_ap_container .hudItemGoldContainer {
+    /* The stock trailing padding duplicates the gap beside the jar in the swapped HUD. */
+    padding-right: 0px;
+}
+.HudSettingsRoot.SwapItemsAndMap #StatsAndModsContainer:not(.gShopOpen) #gold_and_ap_container #hudCurGoldLabel,
+.HudSettingsRoot.SwapItemsAndMap #StatsAndModsContainer:not(.gShopOpen) #gold_and_ap_container #hudDeathGoldLabel,
+.HudSettingsRoot.SwapItemsAndMap #StatsAndModsContainer:not(.gShopOpen) #gold_and_ap_container #hudUnsecuredLabel {
+    max-width: 115px;
+    text-overflow: shrink;
 }
 .HudSettingsRoot.SwapItemsAndMap #death_penalty_gold_flash {
     horizontal-align: right;
@@ -886,7 +938,8 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
     margin-left: 0px;
     margin-right: 20px;
 }
-.HudSettingsRoot.SwapItemsAndMap #hudActivePlayerStats:not(.gShopOpen) #HudStatBlock #CoreStats {
+.HudSettingsRoot.SwapItemsAndMap #hudActivePlayerStats:not(.gShopOpen) #CoreStats,
+.HudSettingsRoot.SwapItemsAndMap #hudActivePlayerStats:not(.gShopOpen) #StatList {
     flow-children: left;
 }
 .HudSettingsRoot.SwapItemsAndMap #hudActivePlayerStats:not(.gShopOpen) #CoreStatFXLayer {
@@ -904,7 +957,6 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
 }
 .HudSettingsRoot.SwapItemsAndMap #hudActivePlayerStats:not(.gShopOpen) #StatList {
     horizontal-align: right;
-    flow-children: left;
 }
 .HudSettingsRoot.SwapItemsAndMap.HudCompactAspect #health_and_abilities_container,
 .HudSettingsRoot.SwapItemsAndMap.HudResolution1728x1080 #health_and_abilities_container,

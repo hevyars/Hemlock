@@ -4,7 +4,7 @@ Hemlock adds an in-game settings menu for Deadlock’s HUD, camera controls, and
 
 Hemlock adds support for 4:3 resolutions and automatically adjusts the HUD and in-game shop when you switch resolutions in-game.
 
-Install `pak01_dir.vpk` with Deadlock Mod Manager, Grimoire, and others, then open **Esc → HEMLOCK** in-game.
+Install Hemlock, then open **Esc → HEMLOCK** in-game.
 
 ## Features
 
@@ -19,12 +19,12 @@ Install `pak01_dir.vpk` with Deadlock Mod Manager, Grimoire, and others, then op
 ## Install
 
 1. Close Deadlock and download `pak01_dir.vpk`. [Releases](https://github.com/hevyars/hemlock/releases)
-2. Open **Mods Library → Add Local Mod** in [Deadlock Mod Manager](https://deadlockmods.app/download), [Grimoire](https://grimoiremods.com/download), and others. Select the VPK and enable Hemlock.
+2. Import the VPK into your mod manager and enable Hemlock. [Deadlock Mod Manager](https://deadlockmods.app/download) · [Grimoire](https://grimoiremods.com/download)
 3. Launch Deadlock and open **Esc → HEMLOCK**.
 
-For manual installation, place the VPK in `Deadlock\game\citadel\addons` under an unused name such as `pak99_dir.vpk`. In `Deadlock\game\citadel\gameinfo.gi`, add `Game citadel/addons` above `Game citadel` in `SearchPaths`.
+For manual installation, place the VPK in `Deadlock\game\citadel\addons` under an unused name such as `pak99_dir.vpk`. If addon loading is not configured, add `Game citadel/addons` above `Game citadel` in the `SearchPaths` section of `Deadlock\game\citadel\gameinfo.gi`.
 
-Settings save automatically when the helper page loads. Use **Reset** in Hemlock to restore defaults. [Settings helper](https://hevyars.github.io/hemlock-settings/)
+Hemlock stores preferences on this PC through its settings helper. If the helper is unavailable, edits apply for the current session. Hemlock retries while the HUD is running and saves pending edits when the helper responds. To restore HUD defaults, select **Reset** and confirm. [Settings helper](https://hevyars.github.io/hemlock-settings/)
 
 ## Build
 
@@ -34,7 +34,9 @@ Requires Windows, Deadlock, Python 3.9 or newer, and [Source 2 Viewer CLI 21.1](
 python tools\build.py --viewer "C:\Tools\Source2Viewer\Source2Viewer-CLI.exe"
 ```
 
-Run from the repository root. For a custom Steam library, add `--game "D:\SteamLibrary\steamapps\common\Deadlock\game"`. The result is `build\pak01_dir.vpk`.
+Run from the repository root. For a custom Steam library, add `--game "D:\SteamLibrary\steamapps\common\Deadlock\game"`. The build produces `build\pak01_dir.vpk`.
+
+Install Node.js 20 or newer to compact the scripts during the build.
 
 ## Credits
 

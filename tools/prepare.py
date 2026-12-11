@@ -20,10 +20,12 @@ FARM_SPAWN_SCRIPT = 'farm-spawn-alerts'
 COMPACT_ASPECT_BUTTON = 'HemlockFourByThreeButton'
 HIT_MARKERS_SCRIPT = 'hit-markers'
 RELOAD_TIMER_SCRIPT = 'reload-timer'
+HERO_COLOR_SCRIPT = 'hero-color'
 VIDEO_SCRIPTS = (SETTINGS_SCRIPT, VIDEO_SETTINGS_SCRIPT)
 GUN_SCRIPTS = (SETTINGS_SCRIPT, HIT_MARKERS_SCRIPT, RELOAD_TIMER_SCRIPT)
 HUD_SCRIPTS = (SETTINGS_SCRIPT, 'swap-hud', 'minimap', 'item-bindings', 'rune-timers', FARM_SPAWN_SCRIPT, 'ultimate-timer',
-               'team-souls-diff', 'rift-timer', 'classic-ability-bars', 'killstreak', 'reticle-icons', HIT_MARKERS_SCRIPT)
+               'team-souls-diff', 'rift-timer', 'classic-ability-bars', 'killstreak', 'reticle-icons', HERO_COLOR_SCRIPT,
+               HIT_MARKERS_SCRIPT)
 GUN_LAYOUT = 'ability_hud_elements/element_gun'
 BUTTON_HINT_LAYOUT = 'ability_hud_elements/element_button_hint'
 AIR_MOVE_LAYOUT = 'ability_hud_elements/element_charges'
@@ -31,14 +33,22 @@ ASPECT_STYLES = {
     'hud': 'aspect-hud.vcss',
     'hud_quickbuy': 'aspect-quickbuy.vcss',
     'citadel_hud_hero_shop': 'aspect-shop.vcss',
+    'citadel_shop_mods_filtered': 'aspect-shop.vcss',
+    'citadel_shop_mods_recommended': 'aspect-shop.vcss',
+    'citadel_shop_mod_view': 'aspect-shop.vcss',
+    'tooltips/citadel_tooltip_mod_details': 'aspect-shop.vcss',
 }
 SHOP_LAYOUT = 'citadel_hud_hero_shop'
+SHOP_FILTERED_LAYOUT = 'citadel_shop_mods_filtered'
+SHOP_RECOMMENDED_LAYOUT = 'citadel_shop_mods_recommended'
+SHOP_MOD_VIEW_LAYOUT = 'citadel_shop_mod_view'
+SHOP_TOOLTIP_LAYOUT = 'tooltips/citadel_tooltip_mod_details'
 SWAP_STYLE_LAYOUTS = (
     'hud_quickbuy',
     'citadel_hud_active_player_stats',
+    'citadel_hud_player_level',
     'hud_gold_and_ap_container',
     'citadel_status_effect',
-    'citadel_mods_purchased_panel',
 )
 HIT_MARKER_LINES = ('TopLeftHitMarker', 'TopRightHitMarker', 'BottomLeftHitMarker', 'BottomRightHitMarker')
 GUN_ONLOAD = 'hitMarkerEditor.attachGun(); startReloadTimer()'
@@ -66,8 +76,22 @@ CLASSIC_BAR_LAYOUTS = (*CLASSIC_PROGRESS_LAYOUTS, *NATIVE_PROGRESS_LAYOUTS, CENT
 HUD_ONLOAD = (
     'swapItemsAndMap.start(); startMinimapLayout(); startItemBindings(); runeTimers.start(); farmSpawnAlerts.start(); '
     'ultimateTimer.start(); teamSoulsDiff.start(); riftTimer.start(); startClassicAbilityBars(); killStreakEditor.start(); '
-    'startReticleColors(); startSettingsStorage()'
+    'startReticleColors(); heroColor.start(); startSettingsStorage()'
 )
+HERO_COLOR_BLOCK = re.compile(
+    r'^[ \t]*(?:<!-- |/\* |// )BEGIN HERO COLOR[^\n]*\n(.*?)'
+    r'^[ \t]*(?:<!-- |/\* |// )END HERO COLOR[^\n]*\n?',
+    re.M | re.S,
+)
+
+def hero_color_source(source, include_hero_color):
+    return HERO_COLOR_BLOCK.sub(r'\1' if include_hero_color else '', source)
+
+def select_scripts(scripts, include_hero_color):
+    return scripts if include_hero_color else tuple(name for name in scripts if name != HERO_COLOR_SCRIPT)
+
+def hud_onload(include_hero_color):
+    return HUD_ONLOAD if include_hero_color else HUD_ONLOAD.replace('heroColor.start(); ', '')
 
 def fragment(name):
     return (ROOT / 'src' / name).read_text(encoding='utf-8-sig').strip()
@@ -93,6 +117,21 @@ def include_aspect_style(layout, name):
         f'\t<include src="s2r://panorama/styles/{ASPECT_STYLES[name]}" />\n\t</styles>',
         f'{name} aspect styles closing tag',
     )
+
+
+def patch_shop_categories(layout, name):
+    headers = '\n\t\t\t\t'.join(
+        f'<Panel class="HemlockShopTreeHeader {category}" hittest="false" />'
+        for category in ('Weapon', 'Spirit', 'Vitality')
+    )
+    layout = replace_once(
+        layout, '<Panel class="tree_header_all" />',
+        '<Panel class="tree_header_all">\n\t\t\t\t'
+        '<Panel class="HemlockShopTreeHeaderInset" hittest="false" />\n\t\t\t\t'
+        f'{headers}\n\t\t\t</Panel>',
+        f'{name} category header',
+    )
+    return include_aspect_style(layout, name)
 
 
 def include_scripts(layout, scripts, description='styles closing tag'):
@@ -127,7 +166,7 @@ def patch_gun(layout):
         'gun HUD root',
     )
 
-def patch_hud(layout, scripts):
+def patch_hud(layout, scripts, onload):
     root = ET.fromstring(layout)
     for selector in (
         './/GlobalClassListener[@id="minimap_persp"]',
@@ -164,7 +203,7 @@ def patch_hud(layout, scripts):
     layout = replace_once(layout, escape_menu, '\n\t\t'.join([*mirrors, escape_menu]), 'HUD escape menu')
     return replace_once(
         layout, '<CitadelHud class="WindowRoot"',
-        f'<CitadelHud class="WindowRoot HudSettingsRoot" onload="{HUD_ONLOAD}"',
+        f'<CitadelHud class="WindowRoot HudSettingsRoot" onload="{onload}"',
         'HUD root',
     )
 
@@ -337,19 +376,25 @@ def main():
     parser.add_argument('--game-announcements', required=True, type=Path, help='locally decompiled game announcements XML')
     parser.add_argument('--color-picker', required=True, type=Path, help='locally decompiled color picker XML')
     parser.add_argument('--shop', required=True, type=Path, help='locally decompiled citadel_hud_hero_shop XML')
+    parser.add_argument('--shop-filtered', type=Path, default=None, help='locally decompiled citadel_shop_mods_filtered XML')
+    parser.add_argument('--shop-recommended', type=Path, help='locally decompiled citadel_shop_mods_recommended XML')
+    parser.add_argument('--shop-mod-view', type=Path, default=None, help='locally decompiled citadel_shop_mod_view XML')
+    parser.add_argument('--shop-tooltip', type=Path, default=None, help='locally decompiled citadel_tooltip_mod_details XML')
     parser.add_argument('--settings', required=True, type=Path, help='locally decompiled popup_settings XML')
     parser.add_argument('--item-layouts', nargs='+', type=Path, default=[], help='locally decompiled item layouts')
     parser.add_argument('--classic-bars-stock', required=True, type=Path, help='directory containing the stock ability HUD, button hint and center modifier layouts')
     parser.add_argument('--output', type=Path, default=ROOT / 'build' / 'source')
+    parser.add_argument('--without-hero-color', action='store_true', help='omit the Hero Model feature')
     args = parser.parse_args()
+    include_hero_color = not args.without_hero_color
     layout = args.layout.read_text(encoding='utf-8-sig')
     root = ET.fromstring(layout)
     if 'HudSettingsButton' in layout or 'SettingsOverlay' in layout:
         raise ValueError('Input already contains the settings overlay; use an unmodified game layout')
     if root.find('scripts') is not None:
         raise ValueError('Stock escape menu already has scripts; review the new game layout')
-    hud_scripts = script_includes(HUD_SCRIPTS)
-    layout = include_overlay_resources(layout, script_includes(MENU_SCRIPTS))
+    hud_scripts = script_includes(select_scripts(HUD_SCRIPTS, include_hero_color))
+    layout = include_overlay_resources(layout, script_includes(select_scripts(MENU_SCRIPTS, include_hero_color)))
     layout = replace_once(layout, '</styles>', f'\t{KILLSTREAK_STYLE}\n\t</styles>', 'escape menu styles closing tag')
     layout = replace_once(layout, 'oncancel="CitadelResumePlaying()"', 'oncancel="handleEscapeMenuCancel()"', 'escape cancellation handler')
     layout = replace_once(layout, 'action="MenuBack" onactivate="CitadelResumePlaying()"', 'action="MenuBack" onactivate="handleEscapeMenuCancel()"', 'MenuBack handler')
@@ -367,11 +412,12 @@ def main():
     layout = replace_once(layout, marker, '\n\t\t\t\t</Panel>' + marker, 'end of left menu')
     marker = '<Panel class="SettingsRow">'
     layout = replace_once(layout, marker, fragment('menu-button.xml') + '\n\t\t\t\t\t' + marker, 'settings row')
-    layout = replace_once(layout, '</CitadelHudEscapeMenu>', fragment('window.xml') + '\n\t</CitadelHudEscapeMenu>',
+    window = hero_color_source(fragment('window.xml'), include_hero_color)
+    layout = replace_once(layout, '</CitadelHudEscapeMenu>', window + '\n\t</CitadelHudEscapeMenu>',
                           'escape menu root closing tag')
     layouts = {
         'hud_escape_menu.xml': layout,
-        'hud.xml': patch_hud(args.hud.read_text(encoding='utf-8-sig'), hud_scripts),
+        'hud.xml': patch_hud(args.hud.read_text(encoding='utf-8-sig'), hud_scripts, hud_onload(include_hero_color)),
         'hud_minimap.xml': patch_minimap(args.minimap.read_text(encoding='utf-8-sig')),
         f'{TOP_BAR_LAYOUT}.xml': patch_top_bar(args.top_bar.read_text(encoding='utf-8-sig')),
         f'{TOP_BAR_PLAYER_LAYOUT}.xml': patch_top_bar_player(args.top_bar_player.read_text(encoding='utf-8-sig')),
@@ -380,6 +426,22 @@ def main():
         f'{GAME_ANNOUNCEMENTS_LAYOUT}.xml': patch_game_announcements(args.game_announcements.read_text(encoding='utf-8-sig')),
         f'{COLOR_PICKER_LAYOUT}.xml': patch_color_picker(args.color_picker.read_text(encoding='utf-8-sig')),
         f'{SHOP_LAYOUT}.xml': include_aspect_style(args.shop.read_text(encoding='utf-8-sig'), SHOP_LAYOUT),
+        f'{SHOP_FILTERED_LAYOUT}.xml': patch_shop_categories(
+            (args.shop_filtered or args.shop.with_name(f'{SHOP_FILTERED_LAYOUT}.xml')).read_text(encoding='utf-8-sig'),
+            SHOP_FILTERED_LAYOUT,
+        ),
+        f'{SHOP_RECOMMENDED_LAYOUT}.xml': patch_shop_categories(
+            (args.shop_recommended or args.shop.with_name(f'{SHOP_RECOMMENDED_LAYOUT}.xml')).read_text(encoding='utf-8-sig'),
+            SHOP_RECOMMENDED_LAYOUT,
+        ),
+        f'{SHOP_MOD_VIEW_LAYOUT}.xml': include_aspect_style(
+            (args.shop_mod_view or args.shop.with_name(f'{SHOP_MOD_VIEW_LAYOUT}.xml')).read_text(encoding='utf-8-sig'),
+            SHOP_MOD_VIEW_LAYOUT,
+        ),
+        f'{SHOP_TOOLTIP_LAYOUT}.xml': include_aspect_style(
+            (args.shop_tooltip or args.shop.parent / f'{SHOP_TOOLTIP_LAYOUT}.xml').read_text(encoding='utf-8-sig'),
+            SHOP_TOOLTIP_LAYOUT,
+        ),
         'popups/popup_settings.xml': patch_settings(args.settings.read_text(encoding='utf-8-sig')),
         f'{BUTTON_HINT_LAYOUT}.xml': include_overlay_style(
             (args.classic_bars_stock / f'{BUTTON_HINT_LAYOUT}.xml').read_text(encoding='utf-8-sig'),
@@ -423,13 +485,20 @@ def main():
         path.write_text(patched, encoding='utf-8')
     for directory, resources in (
         ('styles', (ROOT / 'src' / f'{name}.vcss' for name in MOD_STYLES)),
-        ('scripts', (ROOT / 'src' / f'{name}.vts' for name in SCRIPTS)),
+        ('scripts', (ROOT / 'src' / f'{name}.vts' for name in select_scripts(SCRIPTS, include_hero_color))),
         ('images', (ROOT / 'src' / 'images' / name for name in MOD_IMAGES)),
     ):
         destination = target / directory
         destination.mkdir(parents=True, exist_ok=True)
         for path in resources:
-            shutil.copyfile(path, destination / path.name)
+            output_path = destination / path.name
+            if path.stem == 'settings-overlay':
+                source = path.read_text(encoding='utf-8-sig')
+                output_path.write_text(hero_color_source(source, include_hero_color), encoding='utf-8')
+            else:
+                shutil.copyfile(path, output_path)
+    if not include_hero_color:
+        (target / 'scripts' / f'{HERO_COLOR_SCRIPT}.vts').unlink(missing_ok=True)
     print(f'Prepared source in {output}; no compiled addon was produced.')
 
 if __name__ == '__main__':
