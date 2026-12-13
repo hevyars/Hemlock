@@ -73,43 +73,10 @@
     opacity: 1;
 }
 
-#KillStreakControls { flow-children: right; }
-.KillStreakControl { width: fill-parent-flow(1); height: fit-children; flow-children: down; vertical-align: bottom; }
-.KillStreakControl .SettingInfo { margin-bottom: 4px; }
-#KillStreakAnimationControl { margin-right: 16px; }
-
-#KillStreakAnimRow {
-    width: 100%;
-    flow-children: right;
-}
-.KillStreakAnimOption {
-    width: fill-parent-flow(1);
-    height: 26px;
-    margin-right: 6px;
-    padding: 0px 8px;
-    background-color: #222222;
-    border: 0px;
-    border-radius: 0px;
-    box-shadow: none;
-    transition-property: background-color;
-    transition-duration: 0.14s;
-}
-.KillStreakAnimOption.KillStreakAnimLast { margin-right: 0px; }
-.KillStreakAnimOption:hover,
-.KillStreakAnimOption:focus { background-color: #2B2B2B; }
-.KillStreakAnimOption.KillStreakAnimSelected { background-color: #2E834E; }
-.KillStreakAnimOption Label {
-    align: center center;
-    text-align: center;
-    font-size: 17px;
-    color: #A89F8F;
-    white-space: nowrap;
-}
-.KillStreakAnimOption:hover Label,
-.KillStreakAnimOption:focus Label { brightness: 1.3; }
-.KillStreakAnimOption.KillStreakAnimSelected Label { color: #C3B9A3; }
+#KillStreakAnimationControl { width: 100%; height: fit-children; flow-children: down; }
 
 #KillStreakColorPicker,
+#AbilityIconColorPicker,
 #StatusIconColorPicker,
 #HealthBarColorPicker,
 #ReloadColorPicker {
@@ -124,21 +91,26 @@
 }
 #SettingsOverlay:not(.KillStreakColorMenuOpen) #KillStreakColorPicker:enabled:hover,
 #SettingsOverlay.KillStreakColorMenuOpen:not(.KillStreakColorOptionHovered) #KillStreakColorPicker,
+#SettingsOverlay:not(.AbilityIconColorMenuOpen) #AbilityIconColorPicker:enabled:hover,
 #SettingsOverlay:not(.StatusIconColorMenuOpen) #StatusIconColorPicker:enabled:hover,
 #SettingsOverlay:not(.HealthBarColorMenuOpen) #HealthBarColorPicker:enabled:hover,
 #SettingsOverlay:not(.ReloadColorMenuOpen) #ReloadColorPicker:enabled:hover,
+#SettingsOverlay.AbilityIconColorMenuOpen:not(.AbilityIconColorOptionHovered) #AbilityIconColorPicker,
 #SettingsOverlay.StatusIconColorMenuOpen:not(.StatusIconColorOptionHovered) #StatusIconColorPicker,
 #SettingsOverlay.HealthBarColorMenuOpen:not(.HealthBarColorOptionHovered) #HealthBarColorPicker,
 #SettingsOverlay.ReloadColorMenuOpen:not(.ReloadColorOptionHovered) #ReloadColorPicker { background-color: #2B2B2B; }
 #KillStreakColorPicker:disabled,
+#AbilityIconColorPicker:disabled,
 #StatusIconColorPicker:disabled,
 #HealthBarColorPicker:disabled,
 #ReloadColorPicker:disabled { opacity: 0.45; }
 #SettingsWindow #KillStreakColorValue,
+#SettingsWindow #AbilityIconColorValue,
 #SettingsWindow #StatusIconColorValue,
 #SettingsWindow #HealthBarColorValue,
 #SettingsWindow #ReloadColorValue,
 #KillStreakColorOptions Label,
+#AbilityIconColorOptions Label,
 #StatusIconColorOptions Label,
 #HealthBarColorOptions Label,
 #ReloadColorOptions Label {
@@ -154,11 +126,15 @@
     text-transform: uppercase;
     text-shadow: none;
 }
+#SettingsWindow #SettingsGeneralPane .SettingsOptionGroupTitle,
+#SettingsWindow #SettingsGeneralPane .SettingInfo Label { font-size: 13px; }
 #SettingsOverlay:not(.KillStreakColorMenuOpen) #KillStreakColorPicker:enabled:hover Label,
 #SettingsOverlay.KillStreakColorMenuOpen:not(.KillStreakColorOptionHovered) #KillStreakColorPicker Label,
+#SettingsOverlay:not(.AbilityIconColorMenuOpen) #AbilityIconColorPicker:enabled:hover Label,
 #SettingsOverlay:not(.StatusIconColorMenuOpen) #StatusIconColorPicker:enabled:hover Label,
 #SettingsOverlay:not(.HealthBarColorMenuOpen) #HealthBarColorPicker:enabled:hover Label,
 #SettingsOverlay:not(.ReloadColorMenuOpen) #ReloadColorPicker:enabled:hover Label,
+#SettingsOverlay.AbilityIconColorMenuOpen:not(.AbilityIconColorOptionHovered) #AbilityIconColorPicker Label,
 #SettingsOverlay.StatusIconColorMenuOpen:not(.StatusIconColorOptionHovered) #StatusIconColorPicker Label,
 #SettingsOverlay.HealthBarColorMenuOpen:not(.HealthBarColorOptionHovered) #HealthBarColorPicker Label,
 #SettingsOverlay.ReloadColorMenuOpen:not(.ReloadColorOptionHovered) #ReloadColorPicker Label { brightness: 1.3; }
@@ -172,6 +148,7 @@
 }
 
 #KillStreakColorPickerMenu,
+#AbilityIconColorPickerMenu,
 #StatusIconColorPickerMenu,
 #HealthBarColorPickerMenu,
 #ReloadColorPickerMenu {
@@ -186,21 +163,25 @@
 }
 
 #SettingsOverlay.KillStreakColorMenuOpen > #KillStreakColorDismiss,
+#SettingsOverlay.AbilityIconColorMenuOpen > #KillStreakColorDismiss,
 #SettingsOverlay.StatusIconColorMenuOpen > #KillStreakColorDismiss,
 #SettingsOverlay.HealthBarColorMenuOpen > #KillStreakColorDismiss,
 #SettingsOverlay.ReloadColorMenuOpen > #KillStreakColorDismiss,
 #SettingsOverlay.KillStreakColorMenuOpen #KillStreakColorPickerMenu,
+#SettingsOverlay.AbilityIconColorMenuOpen #AbilityIconColorPickerMenu,
 #SettingsOverlay.StatusIconColorMenuOpen #StatusIconColorPickerMenu,
 #SettingsOverlay.HealthBarColorMenuOpen #HealthBarColorPickerMenu,
 #SettingsOverlay.ReloadColorMenuOpen #ReloadColorPickerMenu {
     visibility: visible;
 }
 #SettingsOverlay.KillStreakColorMenuOpen #SettingsShell,
+#SettingsOverlay.AbilityIconColorMenuOpen #SettingsShell,
 #SettingsOverlay.StatusIconColorMenuOpen #SettingsShell,
 #SettingsOverlay.HealthBarColorMenuOpen #SettingsShell,
 #SettingsOverlay.ReloadColorMenuOpen #SettingsShell { z-index: 1; }
 
 #KillStreakColorOptions,
+#AbilityIconColorOptions,
 #StatusIconColorOptions,
 #HealthBarColorOptions,
 #ReloadColorOptions {
@@ -210,6 +191,7 @@
 }
 
 #KillStreakColorHighlight,
+#AbilityIconColorHighlight,
 #StatusIconColorHighlight,
 #HealthBarColorHighlight,
 #ReloadColorHighlight {
@@ -219,6 +201,7 @@
     visibility: collapse;
 }
 #SettingsOverlay.KillStreakColorOptionHovered #KillStreakColorHighlight,
+#SettingsOverlay.AbilityIconColorOptionHovered #AbilityIconColorHighlight,
 #SettingsOverlay.StatusIconColorOptionHovered #StatusIconColorHighlight,
 #SettingsOverlay.HealthBarColorOptionHovered #HealthBarColorHighlight,
 #SettingsOverlay.ReloadColorOptionHovered #ReloadColorHighlight {

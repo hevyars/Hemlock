@@ -41,6 +41,52 @@ CitadelShopModsRecommended #TreeHeaders .tree_header_all
     background-position: 98.91% 30.56%;
 }
 
+/* Center the prices on the stickers printed on the category pages. */
+.HudCompactAspect .ShowingWeaponOnly CitadelShopModsFiltered .tierRow .CostLabel > Label,
+.HudCompactAspect .ShowingSpiritOnly CitadelShopModsFiltered .tierRow .CostLabel > Label,
+.HudCompactAspect .ShowingVitalityOnly CitadelShopModsFiltered .tierRow .CostLabel > Label,
+.ShowingWeaponOnly CitadelShopModsFiltered .tierRow.EModTier_4 .CostLabel > Label
+{
+    margin-left: 0px;
+    text-align: center;
+}
+
+/* The printed Tier 2 sticker extends left of the item column. Keep the
+   native text insets and allow the price to draw beyond the row edge. */
+CitadelShopModsFiltered .tierRow.EModTier_2,
+CitadelShopModsRecommended .tierRow.EModTier_2,
+CitadelShopModsFiltered .tierRow.EModTier_2 .CostLabel,
+CitadelShopModsRecommended .tierRow.EModTier_2 .CostLabel
+{
+    overflow: noclip;
+}
+
+.ShowingWeaponOnly CitadelShopModsFiltered .tierRow.EModTier_2 .CostLabel,
+.ShowingSpiritOnly CitadelShopModsFiltered .tierRow.EModTier_2 .CostLabel,
+.ShowingVitalityOnly CitadelShopModsFiltered .tierRow.EModTier_2 .CostLabel
+{
+    margin-left: -29px;
+}
+
+CitadelShopModsRecommended .tierRow.EModTier_2 .CostLabel
+{
+    margin-left: -9px;
+}
+
+/* Keep the full Tier 4 price above the cards. The bottom spacing belongs on the wrapper. */
+.ShowingWeaponOnly CitadelShopModsFiltered .tierRow.EModTier_4 .CostLabel
+{
+    margin-left: 23px;
+    margin-top: -26px;
+    margin-bottom: 4px;
+    overflow: noclip;
+}
+
+.ShowingWeaponOnly CitadelShopModsFiltered .tierRow.EModTier_4 .CostLabel > Label
+{
+    margin-bottom: 0px;
+}
+
 .HudCompactAspect .showingAllItems #ShopModListsContainer,
 .HudCompactAspect .showingRecommendations #ShopModListsContainer
 {
@@ -146,19 +192,23 @@ CitadelShopModsRecommended #TreeHeaders .tree_header_all
 
 .HudCompactAspect .ShowingWeaponOnly CitadelShopModsFiltered .tierRow.EModTier_1 .CostLabel,
 .HudCompactAspect .ShowingSpiritOnly CitadelShopModsFiltered .tierRow.EModTier_1 .CostLabel,
-.HudCompactAspect .ShowingVitalityOnly CitadelShopModsFiltered .tierRow.EModTier_1 .CostLabel,
+.HudCompactAspect .ShowingVitalityOnly CitadelShopModsFiltered .tierRow.EModTier_1 .CostLabel
+{
+    margin-left: -10px;
+}
+
 .HudCompactAspect .ShowingWeaponOnly CitadelShopModsFiltered .tierRow.EModTier_3 .CostLabel,
 .HudCompactAspect .ShowingSpiritOnly CitadelShopModsFiltered .tierRow.EModTier_3 .CostLabel,
 .HudCompactAspect .ShowingVitalityOnly CitadelShopModsFiltered .tierRow.EModTier_3 .CostLabel
 {
-    margin-left: -12px;
+    margin-left: 5px;
 }
 
 .HudCompactAspect .ShowingWeaponOnly CitadelShopModsFiltered .tierRow.EModTier_2 .CostLabel,
 .HudCompactAspect .ShowingSpiritOnly CitadelShopModsFiltered .tierRow.EModTier_2 .CostLabel,
 .HudCompactAspect .ShowingVitalityOnly CitadelShopModsFiltered .tierRow.EModTier_2 .CostLabel
 {
-    margin-left: -15px;
+    margin-left: 0px;
 }
 
 .HudCompactAspect .ShowingWeaponOnly CitadelShopModsFiltered .tierRow.EModTier_2,
@@ -209,7 +259,7 @@ CitadelShopModsRecommended #TreeHeaders .tree_header_all
 .HudCompactAspect .ShowingSpiritOnly CitadelShopModsFiltered .tierRow.EModTier_4 .CostLabel,
 .HudCompactAspect .ShowingVitalityOnly CitadelShopModsFiltered .tierRow.EModTier_4 .CostLabel
 {
-    margin-left: -16px;
+    margin-left: 7px;
 }
 
 .HudAspect5x4 .ShowingSpiritOnly CitadelShopModsFiltered .tierRow.EModTier_4,
@@ -228,7 +278,7 @@ CitadelShopModsRecommended #TreeHeaders .tree_header_all
 
 .HudCompactAspect .ShowingWeaponOnly CitadelShopModsFiltered .tierRow.EModTier_4 .CostLabel
 {
-    margin-left: -10px;
+    margin-left: 21px;
 }
 
 .HudAspect5x4 .ShowingWeaponOnly CitadelShopModsFiltered .tierRow.EModTier_4
@@ -306,30 +356,34 @@ CitadelShopModsRecommended #TreeHeaders .tree_header_all
 
 .HudCompactAspect CitadelHudHeroShop.gEditingBuilds .ShowingWeaponOnly CitadelShopModsFiltered .tierRow.EModTier_1 .CostLabel,
 .HudCompactAspect CitadelHudHeroShop.gEditingBuilds .ShowingSpiritOnly CitadelShopModsFiltered .tierRow.EModTier_1 .CostLabel,
-.HudCompactAspect CitadelHudHeroShop.gEditingBuilds .ShowingVitalityOnly CitadelShopModsFiltered .tierRow.EModTier_1 .CostLabel,
+.HudCompactAspect CitadelHudHeroShop.gEditingBuilds .ShowingVitalityOnly CitadelShopModsFiltered .tierRow.EModTier_1 .CostLabel
+{
+    margin-left: -18px;
+}
+
 .HudCompactAspect CitadelHudHeroShop.gEditingBuilds .ShowingWeaponOnly CitadelShopModsFiltered .tierRow.EModTier_2 .CostLabel,
 .HudCompactAspect CitadelHudHeroShop.gEditingBuilds .ShowingSpiritOnly CitadelShopModsFiltered .tierRow.EModTier_2 .CostLabel,
 .HudCompactAspect CitadelHudHeroShop.gEditingBuilds .ShowingVitalityOnly CitadelShopModsFiltered .tierRow.EModTier_2 .CostLabel
 {
-    margin-left: -20px;
+    margin-left: 4px;
 }
 
 .HudCompactAspect CitadelHudHeroShop.gEditingBuilds .ShowingWeaponOnly CitadelShopModsFiltered .tierRow.EModTier_3 .CostLabel,
 .HudCompactAspect CitadelHudHeroShop.gEditingBuilds .ShowingSpiritOnly CitadelShopModsFiltered .tierRow.EModTier_3 .CostLabel,
 .HudCompactAspect CitadelHudHeroShop.gEditingBuilds .ShowingVitalityOnly CitadelShopModsFiltered .tierRow.EModTier_3 .CostLabel
 {
-    margin-left: -18px;
+    margin-left: 1px;
 }
 
 .HudCompactAspect CitadelHudHeroShop.gEditingBuilds .ShowingSpiritOnly CitadelShopModsFiltered .tierRow.EModTier_4 .CostLabel,
 .HudCompactAspect CitadelHudHeroShop.gEditingBuilds .ShowingVitalityOnly CitadelShopModsFiltered .tierRow.EModTier_4 .CostLabel
 {
-    margin-left: -15px;
+    margin-left: 17px;
 }
 
 .HudCompactAspect CitadelHudHeroShop.gEditingBuilds .ShowingWeaponOnly CitadelShopModsFiltered .tierRow.EModTier_4 .CostLabel
 {
-    margin-left: 0px;
+    margin-left: 37px;
 }
 
 .HudCompactAspect CitadelHudHeroShop.gEditingBuilds .ShowingWeaponOnly CitadelShopModsFiltered .tierRow.EModTier_2,

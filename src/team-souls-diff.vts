@@ -97,8 +97,7 @@ var teamSoulsDiff = (function () {
         return soulsText + " / " + pctSign + pct.toFixed(1) + "%";
     }
 
-    function update(hud) {
-        var enabled = settingsStore.get(hud, setting, 0) === 1;
+    function update(hud, enabled) {
         hud.SetHasClass("HideTeamSoulsDiff", !enabled);
 
         var topBar = cachedChild(hud, "topBar", hud, "TopBar");
@@ -139,7 +138,7 @@ var teamSoulsDiff = (function () {
             var showRift = settingsStore.get(hud, riftTimer.setting, false);
             hud.SetHasClass("HemlockTopBarExtraRow", showSouls || showRift);
         });
-        settingsStore.pollWhileEnabled(hud, [setting], 0.2, update);
+        settingsStore.pollToggle(hud, setting, 0, 0.2, update);
     }
 
     return { setting: setting, start: start };

@@ -1,3 +1,7 @@
+var abilityIconOpacityKey = "abilities.iconOpacity";
+var abilityIconSizeKey = "abilities.iconSize";
+var abilityIconColorEnabledKey = "abilities.customColor";
+var abilityIconColorKey = "abilities.color";
 var statusIconColorEnabledKey = "crosshair.customStatusIconColor";
 // Retain the saved palette choice from the parry-only setting.
 var statusIconColorKey = "crosshair.parryColor";
@@ -5,6 +9,7 @@ var reloadColorEnabledKey = "reload.customColor";
 var reloadColorKey = "reload.color";
 var healthBarColorEnabledKey = "healthBar.customColor";
 var healthBarColorKey = "healthBar.color";
+var healthBarFillKey = "healthBar.tintFill";
 var reticlePalette = {
     "30": "#F69431",
     "45": "#F6C531",
@@ -18,7 +23,7 @@ var reticlePalette = {
 var reticlePalettePresets = Object.keys(reticlePalette);
 var reticleColorPresets = ["stock"].concat(reticlePalettePresets.filter(function (preset) {
     return preset !== "white";
-}), "crosshair");
+}));
 
 function parseCustomReticleColor(value) {
     var match = String(value || "").trim().match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
@@ -32,52 +37,22 @@ function reticleFixedColor(value) {
     return reticlePalettePresets.indexOf(value) !== -1 ? reticlePalette[value] : parseCustomReticleColor(value);
 }
 
-function parseCrosshairColor(value) {
-    var text = String(value || "").trim();
-    var hex = text.match(/^#([0-9a-f]{3}|[0-9a-f]{4})$/i);
-    if (hex) {
-        return "#" + hex[1].slice(0, 3).replace(/./g, function (digit) { return digit + digit; }).toUpperCase();
-    }
-    hex = text.match(/^#?([0-9a-f]{6})(?:[0-9a-f]{2})?$/i);
-    if (hex) return "#" + hex[1].toUpperCase();
-
-    var rgb = text.match(/^rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})(?:\s*,\s*[\d.]+)?\s*\)$/i)
-        || text.match(/^(\d{1,3})[\s,]+(\d{1,3})[\s,]+(\d{1,3})(?:[\s,]+[\d.]+)?$/);
-    if (!rgb) return null;
-    var channels = rgb.slice(1).map(Number);
-    if (channels.some(function (channel) { return channel > 255; })) return null;
-    return "#" + channels.map(function (channel) { return ("0" + channel.toString(16)).slice(-2); }).join("").toUpperCase();
-}
-
-function readPanelColor(panel, property, cssProperty) {
-    if (!panel) return null;
-    var color = parseCrosshairColor(panel.style[property]);
-    if (color) return color;
-    var inlineStyle = panel.GetAttributeString("style", "");
-    var declaration = new RegExp("(?:^|;)\\s*" + cssProperty + "\\s*:\\s*([^;]+)", "i").exec(inlineStyle);
-    return declaration ? parseCrosshairColor(declaration[1]) : null;
-}
-
 function startReticleColors() {
     var hud = $.GetContextPanel();
     var painted = {};
     var statusPreset;
     var reloadPreset;
-    var crosshairColor;
     var statusTint;
     var reloadTint;
     var healthBarTint;
     var healthBarBackerTint;
+    var healthBarFillTint;
+    var healthFill;
     var crosshair;
     var gunData;
     var gun;
     var jumpRow;
     var dashRow;
-    var mirror;
-    var mirrorValue;
-    var mirrorSwatch;
-    var topPip;
-    var dot;
     var parryPanel;
     var reloadRing;
     var reloadAmmo;
@@ -94,35 +69,21 @@ function startReticleColors() {
         return parent && parent.IsValid() ? parent.FindChildTraverse(id) : null;
     }
 
-    function readLiveCrosshairColor() {
-        mirror = cachedNode(mirror, hud, "HudCrosshairColor");
-        mirrorValue = cachedNode(mirrorValue, mirror, "Value");
-        var color = mirrorValue && parseCrosshairColor(mirrorValue.text);
-        if (color) return color;
-
-        // The reticle can expose its native color before the settings control is initialized.
-        topPip = cachedNode(topPip, gunData, "TopPip");
-        dot = cachedNode(dot, gun, "Dot");
-        mirrorSwatch = cachedNode(mirrorSwatch, mirror, "Swatch");
-        return readPanelColor(topPip, "washColor", "wash-color")
-            || readPanelColor(dot, "backgroundColor", "background-color")
-            || readPanelColor(mirrorSwatch, "backgroundColor", "background-color");
-    }
-
-    function applyInlineColor(name, panel, property, color, readyClass = "HemlockInlineColorReady") {
-        if (!color) panel = null;
+    function applyInlineStyle(name, panel, property, value, readyClass = "HemlockInlineColorReady") {
+        if (!value) panel = null;
         var previous = painted[name];
-        if (previous && previous.panel === panel && previous.color === color) return;
+        if (previous && previous.panel === panel && previous.value === value) return;
         if (previous && previous.panel !== panel) {
             delete painted[name];
             if (previous.panel.IsValid()) {
                 if (readyClass) previous.panel.RemoveClass(readyClass);
-                previous.panel.style[property] = null;
+                // Use a neutral multiplier so Panorama renders the original fill texture.
+                previous.panel.style[property] = name === "healthFill" ? "#FFFFFF" : null;
             }
         }
         if (panel) {
-            panel.style[property] = color;
-            painted[name] = { panel: panel, color: color };
+            panel.style[property] = value;
+            painted[name] = { panel: panel, value: value };
             if (readyClass) panel.AddClass(readyClass);
         }
     }
@@ -151,12 +112,12 @@ function startReticleColors() {
         reloadAmmo = reloadTint ? cachedNode(reloadAmmo, data, "attackDelayedReloading") : null;
         reloadTimer = reloadTint ? cachedNode(reloadTimer, data, "HemlockReloadTimer") : null;
 
-        applyInlineColor("parry", parryPanel, "washColor", statusTint);
-        applyInlineColor("jump", statusTint && depletedIcon(jumpRow, "air_move_icon--jump"), "washColor", statusTint);
-        applyInlineColor("dash", statusTint && depletedIcon(dashRow, "air_move_icon--dash"), "washColor", statusTint);
-        applyInlineColor("reloadRing", reloadRing, "washColor", reloadTint);
-        applyInlineColor("reloadAmmo", reloadAmmo, "washColor", reloadTint);
-        applyInlineColor("reloadTimer", reloadTimer, "color", reloadTint);
+        applyInlineStyle("parry", parryPanel, "washColor", statusTint);
+        applyInlineStyle("jump", statusTint && depletedIcon(jumpRow, "air_move_icon--jump"), "washColor", statusTint);
+        applyInlineStyle("dash", statusTint && depletedIcon(dashRow, "air_move_icon--dash"), "washColor", statusTint);
+        applyInlineStyle("reloadRing", reloadRing, "washColor", reloadTint);
+        applyInlineStyle("reloadAmmo", reloadAmmo, "washColor", reloadTint);
+        applyInlineStyle("reloadTimer", reloadTimer, "color", reloadTint);
     }
 
     function watchNativeState(panel) {
@@ -189,19 +150,24 @@ function startReticleColors() {
         });
     }
 
-    function setHealthBarTint(tint) {
-        if (tint === healthBarTint) return;
-        healthBarTint = tint;
-        // Keep the native health numbers legible on a darker shade of the selected color.
-        healthBarBackerTint = tint && "#" + tint.slice(1).match(/../g).map(function (channel) {
-            return ("0" + Math.round(parseInt(channel, 16) * 0.4).toString(16)).slice(-2);
+    function shadeHealthColor(tint, factor) {
+        return tint && "#" + tint.slice(1).match(/../g).map(function (channel) {
+            return ("0" + Math.round(parseInt(channel, 16) * factor).toString(16)).slice(-2);
         }).join("");
+    }
+
+    function setHealthBarTint(tint, fill) {
+        if (tint === healthBarTint && !!healthBarFillTint === !!(tint && fill)) return;
+        healthBarTint = tint;
+        healthBarBackerTint = shadeHealthColor(tint, 0.4);
+        healthBarFillTint = fill ? shadeHealthColor(tint, 0.8) : null;
     }
 
     function repaintHealthBar() {
         if (!healthBarTint) {
-            applyInlineColor("healthFrame", null, "washColor", null, null);
-            applyInlineColor("healthBacker", null, "washColor", null, null);
+            applyInlineStyle("healthFrame", null, "washColor", null, null);
+            applyInlineStyle("healthFill", null, "washColor", null, null);
+            applyInlineStyle("healthBacker", null, "washColor", null, null);
             return;
         }
         healthContainer = cachedNode(healthContainer, hud, "health_and_abilities_container");
@@ -210,62 +176,296 @@ function startReticleColors() {
             healthBacker = healthContainer && healthContainer.FindChildrenWithClassTraverse("healthBacker")[0] || null;
         }
         var frame = healthFrame && !healthFrameIsCritical(healthFrame) ? healthFrame : null;
-        applyInlineColor("healthFrame", frame, "washColor", healthBarTint, null);
-        applyInlineColor("healthBacker", healthBacker, "washColor", healthBarBackerTint, null);
+        if (frame && healthBarFillTint && (!healthFill || !healthFill.IsValid())) {
+            var bar = healthContainer.FindChildTraverse("health_bar");
+            healthFill = bar && bar.FindChildrenWithClassTraverse("ProgressBarLeft")[0];
+        }
+        applyInlineStyle("healthFill", frame && healthFill || null, "washColor", healthBarFillTint, null);
+        applyInlineStyle("healthFrame", frame, "washColor", healthBarTint, null);
+        applyInlineStyle("healthBacker", healthBacker, "washColor", healthBarBackerTint, null);
     }
 
-    function update() {
+    var abilityOverrides = false;
+    var suggestionLabels = {};
+    function fitSuggestion(index, slot, scale, width, lift) {
+        var label = slot && slot.FindChildrenWithClassTraverse("build_next")[0];
+        var previous = suggestionLabels[index];
+        var full = scale >= 0.85;
+        if (previous && (previous.label !== label || full)) {
+            if (previous.label.IsValid()) previous.label.text = previous.original;
+            delete suggestionLabels[index];
+            previous = null;
+        }
+        applyInlineStyle("suggestionWidth" + index, label || null, "maxWidth", width, null);
+        setAbilityGeometry("suggestionBaseline" + index, label && label.GetParent(), "marginBottom",
+            lift ? (95 + lift * 0.75) + "px" : null);
+        applyInlineStyle("suggestionOffset" + index, label ? label.GetParent() : null, "transform",
+            scale === 0.5 ? "translateY(4px)" : null, null);
+        if (!label) return;
+        // A rebuilt HUD can retain a shortened label from the previous script instance.
+        if (!previous && /\.\.\.$/.test(label.text)) {
+            var localized = $.Localize("#Citadel_HeroBuilds_AP_Next_Indicator");
+            if (localized && localized.charAt(0) !== "#") label.text = localized;
+        }
+        if (full) return;
+        // Keep the game's localized string, including when restoring the full-size menu.
+        if (!previous) previous = suggestionLabels[index] = { label: label, original: label.text };
+        var original = previous.original;
+        var count = Math.round(3 + (scale - 0.5) * 14);
+        var text = original.length > count ? original.slice(0, count) + "..." : original;
+        if (label.text !== text) label.text = text;
+    }
+
+    // Geometry follows the slider synchronously. Only restore native
+    // transitions on the next frame, never replay a previous slider value.
+    var framePending = false;
+    var pausedTransitions = new Set();
+
+    function setAbilityGeometry(key, panel, property, value) {
+        var old = painted[key];
+        if (old && old.panel === panel && old.value === value) return;
+        var target = value ? panel : old && old.panel;
+        if (target && target.IsValid() && !pausedTransitions.has(target)) {
+            target.style.transitionDuration = "0s";
+            pausedTransitions.add(target);
+        }
+        applyInlineStyle(key, panel, property, value, null);
+    }
+
+    function restoreTransitions() {
+        framePending = false;
+        pausedTransitions.forEach(function (panel) {
+            if (panel.IsValid()) panel.style.transitionDuration = null;
+        });
+        pausedTransitions.clear();
+    }
+
+    var watchedAbilitySlots = new WeakSet();
+    function watchAbilitySlot(slot) {
+        if (!slot || watchedAbilitySlots.has(slot)) return;
+        watchedAbilitySlots.add(slot);
+        $.RegisterEventHandler("StyleClassesChanged", slot, function () {
+            if (abilityOverrides && hud.IsValid() && slot.IsValid()) updateAbilityIcons(hud, false);
+        });
+    }
+
+    function abilityAlpha(opacity, nativeAlpha) {
+        return opacity === 1 ? null : String(Math.round(opacity * nativeAlpha * 10000) / 10000);
+    }
+
+    var abilityParts = new WeakMap();
+    function abilityPart(button, name, byClass) {
+        var parts = abilityParts.get(button);
+        if (!parts) {
+            parts = Object.create(null);
+            abilityParts.set(button, parts);
+        }
+        var part = parts[name];
+        if (!part || !part.IsValid()) {
+            parts[name] = part = byClass ? button.FindChildrenWithClassTraverse(name)[0] : button.FindChildTraverse(name);
+        }
+        return part;
+    }
+
+    var abilityOpacity, abilityTint;
+    function updateAbilityIcons(panel, settingsChanged) {
+        // Reconcile the last drag value even if a settings event was coalesced.
+        var scale = settingsStore.get(hud, abilityIconSizeKey, 100) / 100;
+        if (settingsChanged !== false || abilityOpacity === undefined) {
+            abilityOpacity = settingsStore.get(hud, abilityIconOpacityKey, 100) / 100;
+            abilityTint = settingsStore.get(hud, abilityIconColorEnabledKey, false)
+                ? reticleFixedColor(settingsStore.get(hud, abilityIconColorKey, "stock")) : null;
+        }
+        try {
+            return renderAbilityIcons(scale);
+        } finally {
+            if (!framePending && pausedTransitions.size) {
+                framePending = true;
+                $.Schedule(0, restoreTransitions);
+            }
+        }
+    }
+
+    function renderAbilityIcons(scale) {
+        var opacity = abilityOpacity, tint = abilityTint;
+        var enabled = !!tint || scale !== 1 || opacity !== 1;
+        if (!enabled && !abilityOverrides) return false;
+        hud.SetHasClass("HemlockCompactAbilities", scale < 1);
+        abilityOverrides = enabled;
+        var signature = hud.FindChildTraverse("hud_signature");
+        var row = signature && signature.FindChildTraverse("abilities");
+        var pixelScale = (row && row.actualuiscale_x) || hud.actualuiscale_x || 1;
+        // The visible disc spans 86 of the button's 120 layout pixels.
+        var lostDiameter = Math.round(8600 * (1 - scale)) / 100;
+        // Keep adjacent buttons on the same physical pixel phase at fractional UI scales.
+        var pitch = Math.round((110 - lostDiameter) * pixelScale) / pixelScale;
+        var buttons = signature ? signature.FindChildrenWithClassTraverse("button_container") : [];
+        var host = signature && signature.GetParent();
+        var shopOpen = host && host.BHasClass("gShopOpen");
+        // Lay out the image and key glyph at their target resolution instead of
+        // downsampling a composited button. Leave native transforms to the game.
+        var iconScale = scale === 1 ? null : String(scale);
+        var buttonScale = iconScale ? Math.round(scale * 10000) / 100 + "%" : null;
+        // #abilities fits its children. Shrink the actual slot pitch so the Tab backdrop follows.
+        var trim = Math.round(lostDiameter * 0.65);
+        // The slot owns hover events. Keep its bounds within one pitch.
+        var labelWidth = iconScale ? Math.floor(109 - lostDiameter) + "px" : null;
+        applyInlineStyle("abilityRowHeight", row || null, "height", iconScale ? (250 - trim) + "px" : null, null);
+        // The 170px upgrade column renders at 60%. Keep its native gap as slots move inward.
+        var upgradeWidth = iconScale ? Math.floor((pitch - 8) / 0.6) + "px" : null;
+
+        var ink = null;
+        if (tint) {
+            var rgb = parseInt(tint.slice(1), 16);
+            var brightness = 299 * (rgb >> 16) + 587 * ((rgb >> 8) & 255) + 114 * (rgb & 255);
+            ink = brightness < 128000 ? "#FFFFFF" : "#161616";
+        }
+        for (var i = 1; i <= 4; i++) {
+            // The button contains the icon and key hint, but excludes upgrade controls.
+            var button = buttons[i - 1] || null;
+            setAbilityGeometry("buttonCenter" + i, button || null, "horizontalAlign", iconScale ? "center" : null);
+            setAbilityGeometry("abilityScale" + i, button, "uiScale", buttonScale);
+            // Scale the native arc with the discs. The shop owns its own layout.
+            var middle = i === 2 || i === 3;
+            var lift = iconScale && middle && !shopOpen ? Math.round(20 * scale * 100) / 100 : 0;
+            setAbilityGeometry("abilityBaseline" + i, button, "marginBottom", lift ? lift + "px" : null);
+            var background = button && abilityPart(button, "ability_bg", true);
+            var keyHint = button && abilityPart(button, "ability_key_container", true);
+            var slot = button && button.GetParent();
+            if (opacity < 1 || tint) watchAbilitySlot(slot);
+            var active = slot && (slot.BHasClass("active") || slot.BHasClass("channeling") ||
+                slot.BHasClass("toggled_on") || slot.BHasClass("is_trigger") || slot.BHasClass("mode_active"));
+            var unavailable = slot && (slot.BHasClass("cooling_down") || slot.BHasClass("ability_not_ready"));
+            var cooldown = unavailable && !active;
+            var untrained = slot && slot.BHasClass("not_trained") && !active;
+            // Multiply the game's state-specific opacity instead of replacing its dimmed frame.
+            var frameAlpha = cooldown ? 0.05 : untrained ? 0.1 : 1;
+            var keyAlpha = !active && slot && slot.BHasClass("ability_not_ready") ? 0.2 : untrained ? 0.4 : 1;
+            applyInlineStyle("abilityBgOpacity" + i, background || null, "opacity", abilityAlpha(opacity, frameAlpha), null);
+            // Dim the key without letting the colored disc show through its upper half.
+            var dimKey = tint && !untrained && keyAlpha === 0.2 && opacity > 0;
+            applyInlineStyle("abilityKeyOpacity" + i, keyHint || null, "opacity",
+                dimKey ? "1" : abilityAlpha(opacity, keyAlpha), null);
+            applyInlineStyle("abilityKeyBrightness" + i, keyHint || null, "brightness", dimKey ? "0.65" : null, null);
+            var ring = button && abilityPart(button, "ability_ring", true);
+            var mask = button && abilityPart(button, "cooldown_mask");
+            var ringAlpha = active || unavailable || (slot && slot.BHasClass("ability_upgradable")) ? 1 : untrained ? 0.1 : 0.8;
+            applyInlineStyle("abilityRingAlpha" + i, ring || null, "opacity", abilityAlpha(opacity, ringAlpha), null);
+            applyInlineStyle("abilityMaskAlpha" + i, mask || null, "opacity", cooldown ? abilityAlpha(opacity, 0.9) : null, null);
+            // Keep the zero setting free of even animated overlays.
+            var hidden = opacity === 0 && button ? "collapse" : null;
+            var toggle = hidden && abilityPart(button, "active_toggle");
+            applyInlineStyle("abilityRing" + i, ring || null, "visibility", hidden, null);
+            applyInlineStyle("abilityMask" + i, mask || null, "visibility", hidden, null);
+            applyInlineStyle("abilityToggle" + i, toggle || null, "visibility", hidden, null);
+            setAbilityGeometry("abilitySpacing" + i, slot, "margin", iconScale ? "0px" : null);
+            setAbilityGeometry("abilityPadding" + i, slot, "padding", iconScale ? "0px" : null);
+            setAbilityGeometry("abilityWidth" + i, slot, "width", iconScale ? pitch + "px" : null);
+            applyInlineStyle("abilityHeight" + i, slot, "height", iconScale ? (245 - trim) + "px" : null, null);
+            var charges = slot && iconScale && slot.FindChildrenWithClassTraverse("stack_charges")[0];
+            // The disc top is 103px above the bottom of the 120px button.
+            // Tighten the gap on compact buttons, blending back to stock at 100%.
+            var gap = 8 + 4 * Math.max(0, (scale - 0.8) / 0.2);
+            var indicatorBottom = (103 + gap) * scale + lift;
+            setAbilityGeometry("chargesCenter" + i, charges || null, "horizontalAlign", iconScale ? "center" : null);
+            setAbilityGeometry("chargeBaseline" + i, charges || null, "marginBottom",
+                charges ? indicatorBottom.toFixed(3) + "px" : null);
+            var bonus = slot && lift && abilityPart(slot, "BonusContainer");
+            setAbilityGeometry("bonusBaseline" + i, bonus || null, "marginTop", lift ? (85 - lift) + "px" : null);
+            setAbilityGeometry("chargeWidth" + i, charges || null, "width", charges ? 66 * scale + "px" : null);
+            setAbilityGeometry("chargeHeight" + i, charges || null, "height", charges ? 10 * scale + "px" : null);
+            // Active abilities have a separate subcast row. Passive abilities
+            // already scale theirs inside the button. Preserve the turret grid.
+            var subcasts = slot && iconScale && !slot.BHasClass("subcast_mcginnis_turret") &&
+                abilityPart(slot, "ability_subcasts");
+            if (subcasts && subcasts.GetParent() !== slot) subcasts = null;
+            setAbilityGeometry("subcastsCenter" + i, subcasts || null, "horizontalAlign", iconScale ? "center" : null);
+            setAbilityGeometry("subcastAlign" + i, subcasts || null, "verticalAlign", subcasts ? "bottom" : null);
+            setAbilityGeometry("subcastTop" + i, subcasts || null, "marginTop", subcasts ? "0px" : null);
+            // The 26px glyph sits at the top of a 36px host, scaled about its center.
+            setAbilityGeometry("subcastBottom" + i, subcasts || null, "marginBottom",
+                subcasts ? (indicatorBottom - 10 * scale - 18 * (1 - scale)).toFixed(3) + "px" : null);
+            setAbilityGeometry("subcastScale" + i, subcasts || null, "preTransformScale2d", iconScale);
+            fitSuggestion(i, slot, scale, labelWidth, lift);
+            // The inner list fills its parent. Resize the 60%-scale host so the
+            // slot clips neither end of the centered upgrade pills.
+            var pips = slot && upgradeWidth && slot.FindChildTraverse("AbilityUpgradePips");
+            var upgrades = pips && pips.GetParent();
+            if (upgrades === slot) upgrades = pips;
+            applyInlineStyle("upgradeAlign" + i, upgrades || null, "horizontalAlign", upgradeWidth ? "center" : null, null);
+            applyInlineStyle("upgradeWidth" + i, upgrades || null, "width", upgradeWidth, null);
+            // Active modes can persist across spawns. Keep the chosen fill under the native rotating ring.
+            var bg = tint && !untrained && background;
+            // The radial sweep uses a solid fill, not the frame's texture tint.
+            var sweep = bg && cooldown ? tint : null;
+            applyInlineStyle("abilitySweep" + i, mask || null, "backgroundColor", sweep && sweep + "ee", null);
+            applyInlineStyle("abilityRingTint" + i, ring || null, "washColor", sweep, null);
+            var imageTint = opacity === 0 ? tint : bg && ink;
+            var image = imageTint && button && abilityPart(button, "ability_image");
+            // Dark glyphs disappear behind the tinted sweep. Composite them
+            // faintly above it, leaving white glyphs in the native layer.
+            var locked = sweep && opacity > 0 && !slot.BHasClass("cooling_down");
+            var darkCooldown = sweep && opacity > 0 && !locked && ink === "#161616";
+            var glyphAlpha = locked ? "0.55" : darkCooldown ? "0.25" : null;
+            applyInlineStyle("abilityGlyphLayer" + i, image || null, "zIndex", glyphAlpha ? "1" : null, null);
+            applyInlineStyle("abilityGlyphDim" + i, image || null, "opacity", glyphAlpha, null);
+            applyInlineStyle("abilityBg" + i, bg || null, "washColor", tint, null);
+            applyInlineStyle("abilityImage" + i, image || null, "washColor", imageTint, null);
+        }
+        return enabled;
+    }
+
+    function readColors() {
         var nextStatus = settingsStore.get(hud, statusIconColorEnabledKey, false)
             ? settingsStore.get(hud, statusIconColorKey, "stock") : "stock";
         var nextReload = settingsStore.get(hud, reloadColorEnabledKey, false)
             ? settingsStore.get(hud, reloadColorKey, "stock") : "stock";
         var nextHealth = settingsStore.get(hud, healthBarColorEnabledKey, false)
             ? settingsStore.get(hud, healthBarColorKey, "stock") : "stock";
-        var customStatus = parseCustomReticleColor(nextStatus);
-        var customReload = parseCustomReticleColor(nextReload);
-        var inlineStatus = nextStatus === "crosshair" || !!customStatus;
-        var inlineReload = nextReload === "crosshair" || !!customReload;
+        statusTint = parseCustomReticleColor(nextStatus);
+        reloadTint = parseCustomReticleColor(nextReload);
         if (nextStatus !== statusPreset) {
             syncPreset("HemlockStatusIconColor_", nextStatus);
-            hud.SetHasClass("HemlockStatusIconColorInline", inlineStatus);
+            hud.SetHasClass("HemlockStatusIconColorInline", !!statusTint);
         }
         if (nextReload !== reloadPreset) {
             syncPreset("HemlockReloadColor_", nextReload);
-            hud.SetHasClass("HemlockReloadColorInline", inlineReload);
+            hud.SetHasClass("HemlockReloadColorInline", !!reloadTint);
         }
         statusPreset = nextStatus;
         reloadPreset = nextReload;
+        setHealthBarTint(reticleFixedColor(nextHealth), settingsStore.get(hud, healthBarFillKey, false));
+    }
 
-        var followStatus = statusPreset === "crosshair";
-        var followReload = reloadPreset === "crosshair";
-        var followHealth = nextHealth === "crosshair";
-        var following = followStatus || followReload || followHealth;
-        if (following || inlineStatus || inlineReload) {
+    function update(panel, settingsChanged) {
+        if (settingsChanged) readColors();
+
+        if (statusTint || reloadTint) {
             crosshair = cachedNode(crosshair, hud, "crosshair");
             gunData = cachedNode(gunData, crosshair, "gun_data");
             gun = gunData && gunData.IsValid() ? gunData.GetParent() : null;
         } else {
             gunData = gun = null;
         }
-        jumpRow = inlineStatus ? cachedNode(jumpRow, crosshair, "air_jumps") : null;
-        dashRow = inlineStatus ? cachedNode(dashRow, crosshair, "air_dashes") : null;
-        crosshairColor = following ? readLiveCrosshairColor() || crosshairColor : null;
-        statusTint = followStatus ? crosshairColor : customStatus;
-        reloadTint = followReload ? crosshairColor : customReload;
-        var tint = reticleFixedColor(nextHealth);
-        setHealthBarTint(followHealth ? crosshairColor : tint);
+        jumpRow = statusTint ? cachedNode(jumpRow, crosshair, "air_jumps") : null;
+        dashRow = statusTint ? cachedNode(dashRow, crosshair, "air_dashes") : null;
 
-        watchNativeState(inlineReload && gun);
+        watchNativeState(reloadTint && gun);
         watchNativeState(jumpRow);
         watchNativeState(dashRow);
         repaint();
         repaintHealthBar();
-        if (following) return 0.25;
         return statusTint || reloadTint || healthBarTint ? 0.5 : false;
     }
 
+    var refreshAbilities = settingsStore.pollWhileEnabled(hud, [
+        abilityIconSizeKey, abilityIconOpacityKey, abilityIconColorEnabledKey, abilityIconColorKey
+    ], 0.1, updateAbilityIcons);
+    $.RegisterForUnhandledEvent("ClientUI_FireOutput", function (message) {
+        if (message === "hemlock:abilitySizeReleased" && hud.IsValid()) refreshAbilities();
+    });
     settingsStore.pollWhileEnabled(hud, [
         statusIconColorEnabledKey, statusIconColorKey, reloadColorEnabledKey, reloadColorKey,
-        healthBarColorEnabledKey, healthBarColorKey
+        healthBarColorEnabledKey, healthBarColorKey, healthBarFillKey
     ], 0.1, update);
 }

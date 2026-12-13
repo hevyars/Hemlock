@@ -44,4 +44,34 @@ if (bundledParser) {
     }
 }
 
-process.stdout.write(JSON.stringify(scripts));
+async function finish() {
+    // XML callbacks and other Panorama scripts reference top-level names.
+    let terser;
+    const bundle = require("node:path").join(__dirname, "../build/terser.mjs");
+    if (require("node:fs").existsSync(bundle)) {
+        const digest = require("node:crypto").createHash("sha256").update(readFileSync(bundle)).digest("hex");
+        equal(digest, "ac4c20a115313612e52b93153165861ec710d2ec0329f27b968110d53df9c116");
+        await import(require("node:url").pathToFileURL(bundle));
+        terser = globalThis.Terser;
+    } else {
+        try {
+            terser = require("terser");
+        } catch (error) {
+            if (error.code !== "MODULE_NOT_FOUND") throw error;
+        }
+    }
+    if (terser) {
+        for (const [name, source] of Object.entries(scripts)) {
+            const { code } = await terser.minify(source, {
+                compress: { passes: 2, toplevel: false, unsafe: false, directives: false },
+                mangle: { toplevel: false, properties: false },
+                format: { comments: false, inline_script: false }
+            });
+            new (require("node:vm").Script)(code, { filename: name });
+            if (Buffer.byteLength(code) < Buffer.byteLength(source)) scripts[name] = code;
+        }
+    }
+    process.stdout.write(JSON.stringify(scripts));
+}
+
+finish().catch(error => { console.error(error); process.exitCode = 1; });

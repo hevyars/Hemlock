@@ -91,16 +91,28 @@ var settingsStore = (function () {
     function pollWhileEnabled(panel, keys, interval, update) {
         var timer = null;
 
-        function refresh() {
+        function refresh(settingsChanged) {
             timer = null;
-            var next = panel.IsValid() && update(panel);
+            var next = panel.IsValid() && update(panel, settingsChanged === true);
             // A numeric result chooses the next interval in seconds instead of the default.
             if (next) timer = $.Schedule(typeof next === "number" ? next : interval, refresh);
         }
 
-        watch(panel, keys, function () {
+        function restart() {
             if (timer !== null) $.CancelScheduled(timer);
-            refresh();
+            refresh(true);
+        }
+        watch(panel, keys, restart);
+        return restart;
+    }
+
+    // A scheduled tick only runs while enabled. Re-read the toggle on initial
+    // activation, edits and restores, and let the feature clear its UI on disable.
+    function pollToggle(panel, key, fallback, interval, update) {
+        pollWhileEnabled(panel, [key], interval, function (owner, changed) {
+            var enabled = !changed || get(owner, key, fallback) === (fallback === 0 ? 1 : true);
+            var next = update(owner, enabled);
+            return enabled && next;
         });
     }
 
@@ -206,10 +218,11 @@ var settingsStore = (function () {
     }
 
     return { get: get, set: set, start: start, onRestore: onRestore, watch: watch,
-        pollWhileEnabled: pollWhileEnabled, windowRoot: windowRoot, readLegacyAttribute: readLegacyAttribute };
+        pollWhileEnabled: pollWhileEnabled, pollToggle: pollToggle, windowRoot: windowRoot, readLegacyAttribute: readLegacyAttribute };
 })();
 
 var hideoutTestingToolsKey = "hud.hideoutTestingTools";
+var alwaysShowPartyIconKey = "party.alwaysShowIcon";
 
 function applyHideoutTestingTools(hud) {
     if (hud && hud.IsValid()) {
@@ -217,26 +230,43 @@ function applyHideoutTestingTools(hud) {
     }
 }
 
+function savedCameraAspect(panel) {
+    var ratio = settingsStore.get(panel, "camera.aspect", -1);
+    return ratio === 0 || (ratio >= 180 && ratio <= 260 && ratio % 5 === 0) ? ratio : null;
+}
+
 function startSettingsStorage() {
     var hud = $.GetContextPanel();
-    var mirror = hud.FindChildTraverse("HudAspectRatioMirror");
+    var aspectTimer = null;
 
-    function restoreAspect(attemptsLeft) {
-        if (!hud.IsValid()) return;
-        var ratio = settingsStore.get(hud, "camera.aspect", -1);
-        if (ratio !== 0 && (ratio < 180 || ratio > 260 || ratio % 5 !== 0)) return;
-        var slider = mirror.FindChildTraverse("Slider");
-        var value = mirror.FindChildTraverse("Value");
-        if (!slider || !value || !isFinite(parseFloat(value.text))) {
-            if (attemptsLeft > 0) $.Schedule(0.1, function () { restoreAspect(attemptsLeft - 1); });
-            return;
+    // The game can reset r_aspectratio after HUD initialization or popup teardown.
+    function restoreAspect() {
+        if (aspectTimer !== null) $.CancelScheduled(aspectTimer);
+        var delays = [0.1, 0.4, 1, 2, 4];
+        function check(index) {
+            aspectTimer = null;
+            if (!hud.IsValid()) return;
+            var ratio = savedCameraAspect(hud);
+            if (ratio === null) return;
+            var mirror = hud.FindChildTraverse("HudAspectRatioMirror");
+            var slider = mirror && mirror.FindChildTraverse("Slider");
+            if (slider && Math.abs(slider.value * 260 - ratio) > 0.1) {
+                slider.value = ratio / 260;
+            }
+            if (index < delays.length) {
+                aspectTimer = $.Schedule(delays[index], function () { check(index + 1); });
+            }
         }
-        if (Math.abs(parseFloat(value.text) - ratio / 100) > 0.001) slider.value = ratio / 260;
+        check(0);
     }
+
+    settingsStore.watch(hud, ["camera.aspect"], restoreAspect);
+    $.RegisterForUnhandledEvent("ClientUI_FireOutput", function (message) {
+        if (message === "hemlock:closed" && hud.IsValid()) restoreAspect();
+    });
 
     applyHideoutTestingTools(hud);
     settingsStore.start(hud, function () {
-        restoreAspect(20);
         hitMarkerEditor.refreshPanel(hud);
         applyHideoutTestingTools(hud);
     });

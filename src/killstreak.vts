@@ -2,11 +2,9 @@ var killStreakEditor = (function () {
     var animKey = "killstreak.anim";
     var defaultAnimation = "stylized";
     var presetKey = "killstreak.preset";
-    var animations = ["stylized", "none"];
     var presets = ["stock", "0", "30", "45", "135", "195", "225", "270", "315", "white"];
     var colorNames = {
         stock: "default",
-        crosshair: "crosshair",
         custom: "custom",
         "0": "red",
         "30": "orange",
@@ -46,7 +44,7 @@ var killStreakEditor = (function () {
             preset = oldMode === "hue" ? String(settingsStore.get(panel, "killstreak.hue", -1)) : oldMode;
         }
         return {
-            anim: anim === "none" ? "none" : "stylized",
+            anim: anim === "none" ? "none" : defaultAnimation,
             preset: presets.indexOf(preset) !== -1 ? preset : "stock"
         };
     }
@@ -150,10 +148,12 @@ var killStreakEditor = (function () {
 
     function createColorDropdown(config) {
         var list = config.presets || presets;
+        var firstVisible = 1;
 
         function syncLabel(preset) {
             var active = list.indexOf(preset) !== -1 ? preset : "stock";
             var label = config.labelForValue && config.labelForValue(preset);
+            firstVisible = list[0] === "stock" && active === "stock" && !label ? 1 : 0;
             $(config.valueId).text = label || colorNames[active];
         }
 
@@ -170,7 +170,7 @@ var killStreakEditor = (function () {
         }
 
         function highlightColor(preset) {
-            var index = list.indexOf(preset);
+            var index = list.indexOf(preset) - firstVisible;
             if (index < 0) return;
             var overlay = $("#SettingsOverlay");
             if (overlay) overlay.AddClass(config.hoverClass);
@@ -200,7 +200,7 @@ var killStreakEditor = (function () {
         }
 
         function placeMenu() {
-            return placeSettingsPopup($(config.menuId), $(config.pickerId), colorRowHeight * list.length, colorRowHeight);
+            return placeSettingsPopup($(config.menuId), $(config.pickerId), colorRowHeight * (list.length - firstVisible), colorRowHeight, config.forceAbove);
         }
 
         function reposition() {
@@ -215,6 +215,7 @@ var killStreakEditor = (function () {
             if (!placeMenu()) return;
 
             buildOptions();
+            $(config.optionsId).GetChild(0).visible = firstVisible === 0;
             overlay.RemoveClass(config.hoverClass);
             overlay.AddClass(config.openClass);
         }
@@ -262,15 +263,19 @@ var killStreakEditor = (function () {
         }
     });
 
-    function syncMenu(menu, settings) {
-        animations.forEach(function (name) {
-            var button = $("#KillStreakAnim_" + name);
-            if (button) button.SetHasClass("KillStreakAnimSelected", settings.anim === name);
-        });
-        var picker = $("#KillStreakColorPicker");
-        picker.enabled = settings.anim === "stylized";
+    function saveDisabled() {
+        cancelPendingReset();
+        var settings = load(settingsStore.windowRoot($.GetContextPanel()));
+        settings.anim = $("#DisableKillStreakAnimations").checked ? "none" : defaultAnimation;
+        commit(settings);
+    }
+
+    function syncMenu(settings) {
+        var disabled = settings.anim === "none";
+        $("#DisableKillStreakAnimations").checked = disabled;
+        $("#KillStreakColorPicker").enabled = !disabled;
+        if (disabled) dropdown.closeColorMenu();
         dropdown.syncLabel(settings.preset);
-        if (!picker.enabled) dropdown.closeColorMenu();
     }
 
     function commit(settings) {
@@ -279,22 +284,12 @@ var killStreakEditor = (function () {
             [animKey]: settings.anim,
             [presetKey]: settings.preset
         });
-        syncMenu(menu, settings);
+        syncMenu(settings);
     }
 
     function openMenu() {
         var menu = $.GetContextPanel();
-        syncMenu(menu, load(settingsStore.windowRoot(menu)));
-    }
-
-    function setAnim(name) {
-        if (animations.indexOf(name) === -1) return;
-        cancelPendingReset();
-        var button = $("#KillStreakAnim_" + name);
-        if (button) triggerButtonPress(button);
-        var settings = load(settingsStore.windowRoot($.GetContextPanel()));
-        settings.anim = name;
-        commit(settings);
+        syncMenu(load(settingsStore.windowRoot(menu)));
     }
 
     function reset() {
@@ -319,14 +314,15 @@ var killStreakEditor = (function () {
     }
 
     return {
+        heroSlug: function (id) { return heroCardSlugs[id]; },
         start: start,
         openMenu: openMenu,
+        saveDisabled: saveDisabled,
         createColorDropdown: createColorDropdown,
         closeColorMenu: dropdown.closeColorMenu,
         dismissColorMenu: dropdown.dismissColorMenu,
         toggleColorMenu: dropdown.toggleColorMenu,
         repositionColorMenus: repositionColorMenus,
-        setAnim: setAnim,
         reset: reset
     };
 })();

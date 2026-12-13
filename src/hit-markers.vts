@@ -8,7 +8,6 @@ var hitMarkerEditor = (function () {
         { id: "HitMarkerOpacity", key: "opacity", min: 0, max: 100, step: 5, initial: 100 }
     ];
     var enabledKey = "hitMarkers.enabled";
-    var previewKey = "hitMarkers.previewCritical";
     var bound = false;
     var sample = null;
 
@@ -120,28 +119,20 @@ var hitMarkerEditor = (function () {
             });
             bound = true;
         }
-        var critical = settingsStore.get(root, previewKey, false);
-        $("#PreviewCriticalHitToggle").checked = critical;
-        sample.SetHasClass("CriticalHitMarkerSample", critical);
         syncMenu(load(root));
     }
 
     function reset() {
         var root = settingsStore.windowRoot($.GetContextPanel());
-        var values = { [enabledKey]: true, [previewKey]: false };
+        var values = { [enabledKey]: true };
         controls.forEach(function (control) {
             values[settingKey(control)] = control.initial;
         });
         settingsStore.set(root, values);
         var settings = load(root);
         syncMenu(settings);
-        $("#PreviewCriticalHitToggle").checked = false;
-        sample.RemoveClass("CriticalHitMarkerSample");
+        setCriticalPreview(false);
         refresh(root, settings);
-    }
-
-    function confirmReset() {
-        confirmResetButton("ResetHitMarkers", reset);
     }
 
     function saveEnabled() {
@@ -153,15 +144,13 @@ var hitMarkerEditor = (function () {
         updateSample(settings);
     }
 
-    function previewCritical() {
-        cancelPendingReset();
-        var critical = $("#PreviewCriticalHitToggle").checked;
-        settingsStore.set($.GetContextPanel(), { [previewKey]: critical });
-        sample.SetHasClass("CriticalHitMarkerSample", critical);
+    function setCriticalPreview(held) {
+        if (held) cancelPendingReset();
+        if (sample && sample.IsValid()) sample.SetHasClass("CriticalHitMarkerSample", held);
     }
 
     return {
         attachGun: attachGun, refreshPanel: refreshPanel, openMenu: openMenu, anchorSample: anchorSample,
-        reset: reset, confirmReset: confirmReset, saveEnabled: saveEnabled, previewCritical: previewCritical
+        reset: reset, saveEnabled: saveEnabled, setCriticalPreview: setCriticalPreview
     };
 })();

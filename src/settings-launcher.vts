@@ -1,0 +1,27 @@
+function launchHemlock() {
+    $.DispatchEvent("CitadelResumePlaying", $.GetContextPanel());
+    $.DispatchEvent("ClientUI_FireOutput", "hemlock:open");
+}
+
+function escapeMenuVisible(menu) {
+    for (var panel = menu; panel && panel.IsValid(); panel = panel.GetParent()) {
+        if (panel.BHasClass("ShowEscapeMenu")) return true;
+    }
+    return false;
+}
+
+function startSettingsOverlay() {
+    var hud = $.GetContextPanel();
+    $.RegisterForUnhandledEvent("ClientUI_FireOutput", function (message) {
+        if (message !== "hemlock:open" || !hud.IsValid()) return;
+        function afterResume(attempt) {
+            if (!hud.IsValid()) return;
+            if (!escapeMenuVisible(hud)) {
+                $.DispatchEvent("UIShowCustomLayoutPopup", "HemlockSettings", "file://{resources}/layout/popups/hemlock.xml");
+            } else if (attempt < 60) {
+                $.Schedule(0.016, function () { afterResume(attempt + 1); });
+            }
+        }
+        $.Schedule(0, function () { afterResume(0); });
+    });
+}
