@@ -1,14 +1,14 @@
-![Hemlock cover showing the mod's HUD, minimap, and crosshair settings](docs/images/hemlock-cover.png)
+![Hemlock logo and the General, Minimap, and Crosshair settings panels](docs/images/hemlock-github.png)
 
 Hemlock adds an in-game settings menu for Deadlock’s HUD, camera controls, and other quality-of-life features. You can switch to classic ability bars, change health bar colors and killstreak effects, and show the soul difference between teams and the Unstable Rift timer in the top bar. You can also adjust the minimap’s position, size, and opacity and customize hit markers, reload indicators, and status icon colors. Hemlock is designed to have minimal impact on FPS.
 
 Hemlock adds support for 4:3 resolutions and automatically adjusts the HUD and in-game shop when you switch resolutions in-game.
 
-Install Hemlock, then open **Esc → HEMLOCK** in-game.
+Open **Esc → HEMLOCK** to adjust settings over the live HUD. Close the window with **×** or **Esc** to return directly to gameplay.
 
 ## Features
 
-- **General.** Classic ability bars, ultimate cooldown timers, team soul difference and the Unstable Rift timer in the top bar, killstreak effects, hideout testing tools, and camera controls (`aspect ratio` and `hero FOV`). In **Health Bar**, you can disable health bar shift and customize the frame and number-plate colors.
+- **General.** Classic ability bars, ultimate cooldown timers, team soul difference and the Unstable Rift timer in the top bar, killstreak effects, hideout testing tools, and camera controls (`aspect ratio` and `hero FOV`). In **Health Bar**, you can customize the frame and number-plate colors.
 
 - **Minimap.** Position, size, opacity, Tab zoom, rune and mid-boss timers, and map spawn alerts. You can also swap the positions of the minimap and the item panel.
 
@@ -24,7 +24,7 @@ Install Hemlock, then open **Esc → HEMLOCK** in-game.
 
 For manual installation, place the VPK in `Deadlock\game\citadel\addons` under an unused name such as `pak99_dir.vpk`. If addon loading is not configured, add `Game citadel/addons` above `Game citadel` in the `SearchPaths` section of `Deadlock\game\citadel\gameinfo.gi`.
 
-Hemlock stores preferences on this PC through its settings helper. If the helper is unavailable, edits apply for the current session. Hemlock retries while the HUD is running and saves pending edits when the helper responds. To restore HUD defaults, select **Reset** and confirm. [Settings helper](https://hevyars.github.io/hemlock-settings/)
+Hemlock stores preferences on this PC through its settings helper. If the helper is unavailable, edits apply for the current session. Hemlock retries while the HUD is running and saves pending edits when the helper responds. To restore defaults for the current tab, select **Reset** and confirm. [Settings helper](https://hevyars.github.io/hemlock-settings/)
 
 ## Build
 
@@ -35,8 +35,6 @@ python tools\build.py --viewer "C:\Tools\Source2Viewer\Source2Viewer-CLI.exe"
 ```
 
 Run from the repository root. For a custom Steam library, add `--game "D:\SteamLibrary\steamapps\common\Deadlock\game"`. The build produces `build\pak01_dir.vpk`.
-
-Install Node.js 20 or newer to compact the scripts during the build.
 
 ## Credits
 

@@ -1,3 +1,17 @@
+/* Keep the death report above the expanded top bar. */
+#CitadelHudDamageReport
+{
+    z-index: 10000;
+}
+
+/* Leave room below the Testing Tools header (stock report offset is 250px). */
+.connectedToHeroTesting #CitadelHudDamageReport,
+.connectedToHideout.HideoutTestingToolsEnabled #CitadelHudDamageReport,
+.connectedToHideout .HideoutTestingToolsEnabled #CitadelHudDamageReport
+{
+    margin-top: 266px;
+}
+
 /* Use a left anchor where the health panel overlaps the stats. */
 .HudCompactAspect #health_and_abilities_container,
 .HudResolution1728x1080 #health_and_abilities_container

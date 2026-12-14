@@ -45,8 +45,7 @@ var riftTimer = (function () {
             if (panel.BHasClass(name) !== active) panel.SetHasClass(name, active);
         }
 
-        function update(hud) {
-            var enabled = settingsStore.get(hud, setting, false);
+        function update(hud, enabled) {
             if (!topBar || !topBar.IsValid()) {
                 topBar = hud.FindChildTraverse("TopBar");
                 clock = timer = rightScore = label = null;
@@ -108,7 +107,7 @@ var riftTimer = (function () {
             return phase === "idle" ? 0.25 : 0.2;
         }
 
-        settingsStore.pollWhileEnabled($.GetContextPanel(), [setting], 0.2, update);
+        settingsStore.pollToggle($.GetContextPanel(), setting, false, 0.2, update);
     }
 
     return { setting: setting, start: start };

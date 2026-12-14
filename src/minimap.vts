@@ -2,14 +2,21 @@ var minimapLayout = (function () {
     var storageKey = "minimap.v1";
     var tabZoomEnabledKey = storageKey + ".tabZoomEnabled";
     var midBossTimerSetting = "hud.midBossTimer";
-    var disableHealthShiftSetting = storageKey + ".disableHealthShift";
+    var ringsSetting = "minimap.enemyHealthRings";
+
+    function ringsEnabled(panel) {
+        return settingsStore.get(panel, ringsSetting, 0) === 1;
+    }
     var panelCaches = new WeakMap();
+    var maxTabZoom = 200;
     var controls = [
         { key: "horizontal", id: "MinimapHorizontal", min: 0, max: 100, initial: 0 },
         { key: "vertical", id: "MinimapVertical", min: 0, max: 100, initial: 0 },
         { key: "opacity", id: "MinimapOpacity", min: 0, max: 100, initial: 100 },
         { key: "size", id: "MinimapSize", min: 50, max: 200, initial: 100 },
-        { key: "tabZoom", id: "MinimapTabZoom", min: 50, max: 200, initial: 125 }
+        { key: "localIconSize", id: "MinimapLocalIconSize", min: 50, max: 100, initial: 100 },
+        { key: "enemyIconSize", id: "MinimapEnemyIconSize", min: 100, max: 150, initial: 100 },
+        { key: "tabZoom", id: "MinimapTabZoom", min: 50, max: maxTabZoom, initial: 125 }
     ];
 
     function clamp(value, min, max) {
@@ -46,14 +53,21 @@ var minimapLayout = (function () {
         });
         settings.tabZoomEnabled = settingsStore.get(panel, tabZoomEnabledKey, settings.tabZoomEnabled);
         settings = normalize(settings);
-        settings.tabZoom = Math.max(settings.size, settings.tabZoom);
+        // Old profiles may have saved the same size for both states.
+        ensureTabZoom(settings);
         return settings;
+    }
+
+    function ensureTabZoom(settings) {
+        if (settings.tabZoomEnabled && settings.tabZoom <= settings.size)
+            settings.tabZoom = Math.min(200, settings.size + 25);
+        else settings.tabZoom = Math.max(settings.size, settings.tabZoom);
     }
 
     function save(panel, settings, changedKey) {
         var values = {};
         controls.forEach(function (control) {
-            if (!changedKey || changedKey === control.key || (changedKey === "size" && control.key === "tabZoom")) {
+            if (!changedKey || changedKey === control.key || ((changedKey === "size" || changedKey === "tabZoomEnabled") && control.key === "tabZoom")) {
                 values[storageKey + "." + control.key] = settings[control.key];
             }
         });
@@ -84,12 +98,21 @@ var minimapLayout = (function () {
         return entry.panel && entry.panel.IsValid() ? entry.panel : null;
     }
 
+    // The map listens to gScoreboardOpen directly. An ancestor can keep
+    // wants_scoreboard after release, including while another HUD is open.
     function scoreboardOpen(map) {
         if (map.BHasClass("gScoreboardOpen")) return true;
-        for (var panel = map; panel; panel = panel.GetParent()) {
-            if (panel.BHasClass("wants_scoreboard")) return true;
-        }
-        return false;
+        var inner = map.FindChildTraverse("hud_minimap");
+        return !!inner && inner.IsValid() && inner.BHasClass("gScoreboardOpen");
+    }
+
+    // Temporary diagnostics: only log when the observed state changes.
+    function zoomDebug(map, key, message) {
+        if (typeof $.Msg !== "function") return;
+        var attribute = "HemlockZoomDebug_" + key;
+        if (map.GetAttributeString(attribute, "") === message) return;
+        map.SetAttributeString(attribute, message);
+        $.Msg("[Hemlock TabZoom] " + message);
     }
 
     function positionHints(map, container, hints, space, placement) {
@@ -106,7 +129,7 @@ var minimapLayout = (function () {
         }
     }
 
-    function mapTransform(map, container, settings, tabZoom, appliedScale, hintsSpace, swapped) {
+    function mapTransform(map, container, settings, tabZoom, appliedScale, hintsSpace, swapped, relaxed) {
         var bounds = map.GetParent();
         var parentScaleX = bounds.actualuiscale_x || 1;
         var parentScaleY = bounds.actualuiscale_y || 1;
@@ -114,7 +137,7 @@ var minimapLayout = (function () {
         var scaleY = (map.actualuiscale_y || parentScaleY) / parentScaleY;
         // During a resize, Panorama may expose the new scale before assigning the new layout sizes.
         if (!map.IsSizeValid() || !container.IsSizeValid() ||
-            Math.abs(scaleX - appliedScale) > 0.0005 || Math.abs(scaleY - appliedScale) > 0.0005) {
+            (!relaxed && (Math.abs(scaleX - appliedScale) > 0.0005 || Math.abs(scaleY - appliedScale) > 0.0005))) {
             return null;
         }
 
@@ -165,6 +188,7 @@ var minimapLayout = (function () {
             targetLeft = scaledLeft + offsetX;
             targetTop = scaledTop + offsetY;
         }
+        if (!isFinite(scale) || !isFinite(offsetX) || !isFinite(offsetY)) return null;
         return {
             scale: scale,
             x: offsetX / parentScaleX,
@@ -265,17 +289,19 @@ var minimapLayout = (function () {
         return best;
     }
 
-    function applyHealthShift(hud, map, scale, mapRect, horizontal, targeting, disabled) {
+    function applyHealthShift(hud, map, scale, mapRect, settings, swapped, targeting) {
         var hpPanel = cachedChild(hud, hud, "health_and_abilities_container");
         if (!hpPanel || !hpPanel.IsValid()) return;
-        var active = !disabled && !targeting && (scale > 1 || horizontal > 0) && mapRect && hpPanel.IsSizeValid();
+        var active = swapped && !targeting && (scale > 1 || settings.horizontal > 0)
+            && mapRect && hpPanel.IsSizeValid();
+        var defaultSwapPosition = swapped && settings.horizontal === 0 && settings.vertical === 0;
         var bounds = active ? map.GetParent() : null;
         var hpW = active ? hpPanel.actuallayoutwidth : 0;
         var hpH = active ? hpPanel.actuallayoutheight : 0;
         var boundsOffset = active && hpW > 0 && hpH > 0 ? offsetWithin(bounds, hud) : null;
         var hpOffset = boundsOffset ? offsetWithin(hpPanel, hud) : null;
         var cacheKey = hpOffset ? [
-            Math.round(scale * 1000), horizontal,
+            Math.round(scale * 1000), settings.horizontal, swapped, defaultSwapPosition,
             Math.round(mapRect.left), Math.round(mapRect.top), Math.round(mapRect.right), Math.round(mapRect.bottom),
             Math.round(boundsOffset.x), Math.round(boundsOffset.y),
             Math.round(bounds.actuallayoutwidth), Math.round(bounds.actuallayoutheight),
@@ -291,7 +317,8 @@ var minimapLayout = (function () {
             var px = bounds.actualuiscale_x || 1;
             var py = bounds.actualuiscale_y || px;
             // Account for the overflowing circular frame at large map scales.
-            var gap = (12 + 64 * Math.max(0, scale - 1)) * px;
+            var baseGap = 12 * px;
+            var gap = baseGap + 64 * px * Math.max(0, scale - 1);
             var boundsBox = box(boundsOffset.x, boundsOffset.y,
                 boundsOffset.x + bounds.actuallayoutwidth, boundsOffset.y + bounds.actuallayoutheight);
             var screen = box(boundsBox.left + 16 * px, boundsBox.top + 16 * py,
@@ -300,8 +327,18 @@ var minimapLayout = (function () {
                 hpOffset.x + hpW * 0.94, hpOffset.y + hpH * 0.82);
             var mapBox = box(boundsOffset.x + mapRect.left - gap, boundsOffset.y + mapRect.top - gap,
                 boundsOffset.x + mapRect.right + gap, boundsOffset.y + mapRect.bottom + gap);
+            if (defaultSwapPosition && scale > 1) {
+                // Allow the same small overlap of the invisible bounds as at 100%.
+                var unscaledRight = boundsOffset.x + mapRect.left + (mapRect.right - mapRect.left) / scale;
+                mapBox.right -= clamp(unscaledRight + baseGap - hp.left, 0, 64 * px);
+            }
             var hit = overlap(hp, mapBox);
-            if (hit) {
+            if (hit && scale > 1 && settings.horizontal === 0) {
+                // Follow the left-anchored map's expanding edge without lifting the health bar.
+                var room = Math.max(0, screen.right - hp.right);
+                shiftX = Math.round(Math.min(mapBox.right - hp.left, room) / px);
+                dir = "right";
+            } else if (hit) {
                 var obstacles = hudObstacles(hud, boundsBox, px, py);
                 var prevDir = hpPanel.GetAttributeString("MinimapHealthDir", "");
                 var escape = solveEscape(hp, mapBox, obstacles, screen, gap, prevDir, px);
@@ -322,42 +359,258 @@ var minimapLayout = (function () {
         hpPanel.SetAttributeString("MinimapHealthShift", transform);
     }
 
+    var markerScales = new WeakMap();
+    var markerImages = ["MainImage", "BackgroundImage", "DeathImage", "FrogImage", "LocalSpecularImage", "EnemyHealthRing"];
+    function sizeHeroMarker(marker, scale) {
+        if (!marker.BHasClass("map_button")) return;
+        // Scale the HP artwork with the portrait, never the positioned marker.
+        if (scale === 1) scale = undefined;
+        var transform = scale ? "scale3d(" + scale + ", " + scale + ", 1)" : "";
+        markerImages.forEach(function (id) {
+            var image = marker.FindChildTraverse(id);
+            if (!image) return;
+            // A marker can retain its identity while Panorama replaces its children.
+            if ((markerScales.get(image) || "") === transform) return;
+            image.style.transform = transform;
+            markerScales.set(image, transform);
+        });
+    }
+
+    function syncHeroScale(hud, scale) {
+        var minimap = cachedChild(hud, hud, "hud_minimap");
+        if (!minimap) return;
+        minimap.FindChildrenWithClassTraverse("player").forEach(function (marker) {
+            sizeHeroMarker(marker, scale);
+        });
+    }
+
+    var heroScale = 1;
+    var hintHeights = new WeakMap();
+    var zoomOrigins = new WeakMap();
+    // Keep the map laid out at the maximum supported size, independent of the Tab Zoom slider.
+    // Tab only changes the final visual scale (never above 1), so the native
+    // canvas and entity positions do not need a new layout on either key edge.
+    var highResGeometry = new WeakMap();
+    function applyHighRes(hud, map, container, settings, swapped) {
+        var bounds = map.GetParent();
+        var px = bounds.actualuiscale_x || 1;
+        var py = bounds.actualuiscale_y || 1;
+        var open = scoreboardOpen(map);
+        var tab = open && settings.tabZoomEnabled && settings.tabZoom > settings.size;
+        var previous = map.GetAttributeString("MinimapLayoutScale", "100%");
+        // The slider must never resize the native canvas: even while Tab is
+        // closed this triggers a delayed native marker-coordinate update.
+        // Pre-render at the control maximum and only adjust the visual scale.
+        var renderScale = maxTabZoom / 100;
+        var layout = (renderScale * 100).toFixed(3) + "%";
+        var sx = (map.actualuiscale_x || px) / px;
+        var sy = (map.actualuiscale_y || py) / py;
+        var hints = open && cachedChild(hud, map, "minimap_hints");
+        var measured = hints && hints.IsSizeValid() && hints.actuallayoutheight > 0;
+        var hintsSpace = hintHeights.get(map) || 164;
+        if (measured) {
+            hintsSpace = hints.actuallayoutheight / (map.actualuiscale_y || 1) + 14;
+            hintHeights.set(map, hintsSpace);
+        }
+        var key = [settings.size, settings.tabZoom, settings.horizontal, settings.vertical, swapped,
+            bounds.actuallayoutwidth, bounds.actuallayoutheight, px, py].join("|");
+        var g = highResGeometry.get(map);
+        if (Math.abs(sx - parseFloat(previous) / 100) < 0.0005 &&
+            Math.abs(sy - parseFloat(previous) / 100) < 0.0005) {
+            var normal = mapTransform(map, container, settings, false, sx, 0, swapped);
+            var zoom = mapTransform(map, container, settings, true, sx, hintsSpace, swapped);
+            if (normal && zoom) {
+                // Predict the untransformed high-resolution geometry from the
+                // measured layout, retaining the native bottom/side alignment.
+                var w = map.actuallayoutwidth / sx * renderScale;
+                var h = map.actuallayoutheight / sy * renderScale;
+                g = {key: key, normal: normal, zoom: zoom, w: w, h: h,
+                    x: swapped ? map.actualxoffset : map.actualxoffset + map.actuallayoutwidth - w,
+                    y: map.actualyoffset + map.actuallayoutheight - h,
+                    cx: container.actualxoffset / sx * renderScale,
+                    cy: container.actualyoffset / sy * renderScale};
+                highResGeometry.set(map, g);
+            }
+        }
+        if (!g || g.key !== key) return;
+        var target = tab ? g.zoom : g.normal;
+        var visualScale = Math.min(1, target.scale / renderScale);
+        var visual = visualScale.toFixed(6);
+        var left = g.x + g.w / 2 + (g.cx - g.w / 2) * visualScale;
+        var top = g.y + g.h / 2 + (g.cy - g.h / 2) * visualScale;
+        var translation = "translate3d(" + ((Math.round(target.rect.left - left)) / px).toFixed(3) +
+            "px, " + ((Math.round(target.rect.top - top)) / py).toFixed(3) + "px, 0px)";
+        if (measured && map.IsSizeValid() && container.IsSizeValid()) positionHints(map, container, hints, hintsSpace, target);
+        applyHealthShift(hud, map, target.scale, target.rect, settings, swapped, false);
+        var nextScale = tab ? Math.min(1, settings.size / (target.scale * 100)) : 1;
+        if (heroScale !== nextScale) {
+            heroScale = nextScale;
+            if (hud.BHasClass("ShowEnemyHealthRings")) syncHeroScale(hud, heroScale);
+        }
+        var applied = translation + "|" + layout + "|" + visual;
+        if (map.GetAttributeString("MinimapPlacement", "") === applied) return;
+        // Explicit 1 prevents native preview scale from taking over while zoomed.
+        map.style.preTransformScale2d = visual;
+        map.style.transform = translation;
+        map.SetAttributeString("MinimapPlacement", applied);
+        if (parseFloat(previous) !== parseFloat(layout)) {
+            map.style.uiScale = layout;
+            map.SetAttributeString("MinimapLayoutScale", layout);
+            $.Schedule(0, function () {
+                if (hud.IsValid() && map.IsValid()) apply(hud, load(hud));
+            });
+        }
+    }
     function applyPlacement(hud, map, container, settings, swapped) {
+        // Keep high-resolution geometry even with the feature disabled. The toggle
+        // only selects the visual target; it must never change native uiScale.
+        if (!map.BHasClass("gMinimapTargeting")) {
+            zoomOrigins.delete(map);
+            applyHighRes(hud, map, container, settings, swapped);
+            return;
+        }
+        highResGeometry.delete(map);
         var previousScale = map.GetAttributeString("MinimapLayoutScale", "100%");
         var targeting = map.BHasClass("gMinimapTargeting");
         var stockPlacement = settings.horizontal === 0 && settings.vertical === 0 && settings.size === 100;
         var tabZoom = !targeting && settings.tabZoomEnabled && settings.tabZoom > settings.size && scoreboardOpen(map);
-        var hints = map.BHasClass("gScoreboardOpen") && cachedChild(hud, map, "minimap_hints");
-        if (tabZoom && hints && !hints.IsSizeValid()) return;
-        var hintsSpace = hints && hints.IsSizeValid() && hints.actuallayoutheight > 0
-            ? hints.actuallayoutheight / (map.actualuiscale_y || 1) + 14 : 0;
+        {
+            zoomDebug(map, "state", "enabled=" + settings.tabZoomEnabled + " scoreboard=" + scoreboardOpen(map) +
+                " targeting=" + targeting + " size=" + settings.size +
+                " tabZoom=" + settings.tabZoom + " swapped=" + swapped + " active=" + tabZoom);
+        }
+        var hints = scoreboardOpen(map) && cachedChild(hud, map, "minimap_hints");
+        // Hidden hints can have no layout for several frames, or be absent entirely.
+        // Reserve their last measured height without blocking the zoom.
+        var measured = hints && hints.IsSizeValid() && hints.actuallayoutheight > 0;
+        var hintsSpace = 0;
+        if (measured) {
+            hintsSpace = hints.actuallayoutheight / (map.actualuiscale_y || 1) + 14;
+            hintHeights.set(map, hintsSpace);
+        } else if (tabZoom) {
+            hintsSpace = hintHeights.get(map) || 164;
+        }
         var useStock = targeting || (stockPlacement && !tabZoom);
-        // Both the normal size slider and Tab zoom use layout scale so the HUD redraws the map.
-        var transform = useStock ? null : mapTransform(
-            map, container, settings, tabZoom, parseFloat(previousScale) / 100, hintsSpace, swapped
-        );
-        if (!useStock && !transform) return;
+        // Normal size uses layout scale; Tab uses a visual scale of the whole subtree.
+        // Save the normal geometry before zooming. On release the layout can
+        // still describe the enlarged map or be invalid for the current frame.
+        var origin = zoomOrigins.get(map);
+        var transform = null;
+        var fallbackTranslation;
+        if (!useStock) {
+            if (!tabZoom && origin && origin.size === settings.size && origin.swapped === swapped &&
+                origin.horizontal === settings.horizontal && origin.vertical === settings.vertical) {
+                transform = origin.placement;
+            } else {
+                transform = mapTransform(map, container, settings, tabZoom,
+                    parseFloat(previousScale) / 100, hintsSpace, swapped);
+            }
+            if (!transform && tabZoom) {
+                // The native layout may report an effective scale different from the requested scale.
+                // Use the actual measured geometry before falling back to the native anchor.
+                transform = mapTransform(map, container, settings, true,
+                    parseFloat(previousScale) / 100, hintsSpace, swapped, true);
+            }
+            if (!transform && tabZoom) {
+                if (!origin) {
+                    origin = {
+                        size: settings.size, swapped: swapped,
+                        horizontal: settings.horizontal, vertical: settings.vertical,
+                        placement: null, scale: previousScale,
+                        translation: map.GetAttributeString("MinimapPlacement", "translateX(0px)|100%").split("|")[0]
+                    };
+                    zoomOrigins.set(map, origin);
+                }
+                // Geometry is advisory, not a prerequisite for the zoom itself.
+                var bounds = map.GetParent();
+                var px = bounds.actualuiscale_x || 1;
+                var py = bounds.actualuiscale_y || 1;
+                var maxX = bounds.actuallayoutwidth > 0 ? bounds.actuallayoutwidth / (420 * px) : 2;
+                var maxY = bounds.actuallayoutheight > 0 ? bounds.actuallayoutheight / ((420 + hintsSpace) * py) : 2;
+                var zoom = Math.max(settings.size / 100, Math.min(settings.tabZoom / 100, maxX, maxY));
+                transform = { scale: zoom, rect: null };
+                fallbackTranslation = origin.translation || "translateX(0px)";
+                zoomDebug(map, "fallback", "native-anchor fallback scale=" + zoom);
+            }
+            if (!transform && !tabZoom && origin && origin.scale && origin.size === settings.size &&
+                origin.swapped === swapped && origin.horizontal === settings.horizontal && origin.vertical === settings.vertical) {
+                transform = { scale: parseFloat(origin.scale) / 100, rect: null };
+                fallbackTranslation = origin.translation;
+            }
+            if (!transform) return;
+            if (tabZoom && !origin && !stockPlacement) {
+                zoomOrigins.set(map, {
+                    size: settings.size, swapped: swapped,
+                    horizontal: settings.horizontal, vertical: settings.vertical,
+                    scale: previousScale,
+                    translation: map.GetAttributeString("MinimapPlacement", "translateX(0px)|100%").split("|")[0],
+                    placement: mapTransform(map, container, settings, false,
+                        parseFloat(previousScale) / 100, 0, swapped)
+                });
+            }
+        }
+        if (!tabZoom) zoomOrigins.delete(map);
         if (stockPlacement && transform && transform.scale <= 1) transform = null;
-        if (hintsSpace > 0 && map.IsSizeValid() && container.IsSizeValid()) {
+        if (measured && map.IsSizeValid() && container.IsSizeValid() && (!transform || transform.rect)) {
             positionHints(map, container, hints, hintsSpace, transform);
         }
         applyHealthShift(
             hud, map, transform ? transform.scale : 1, transform && transform.rect,
-            settings.horizontal, targeting, healthShiftDisabled(hud)
+            settings, swapped, targeting
         );
-        var translation = transform
+        var translation = fallbackTranslation !== undefined ? fallbackTranslation : transform
             ? "translate3d(" + transform.x.toFixed(3) + "px, " + transform.y.toFixed(3) + "px, 0px)"
             : "translateX(0px)";
         var scale = transform ? (transform.scale * 100).toFixed(3) + "%" : "100%";
-        var applied = translation + "|" + scale;
-        if (map.GetAttributeString("MinimapPlacement", "translateX(0px)|100%") === applied) return;
+        // Scale the rendered parent quad, not the layout. All map layers keep
+        // their normal coordinate space, including the native canvas and markers.
+        var visualScale = 1;
+        var layoutScale = scale;
+        if (tabZoom && transform) {
+            var bounds = map.GetParent();
+            var px = bounds.actualuiscale_x || 1;
+            var py = bounds.actualuiscale_y || 1;
+            var base = parseFloat(previousScale) / 100 || 1;
+            layoutScale = previousScale;
+            var measuredBase = (map.actualuiscale_x || px * base) / px;
+            visualScale = Math.max(1, transform.scale / (transform.rect ? measuredBase : base));
+            var w = map.actuallayoutwidth || 440 * px * base;
+            var h = map.actuallayoutheight || 520 * py * base;
+            var dx, dy;
+            if (transform.rect) {
+                // pre-transform-scale2d uses the panel center as its pivot.
+                var left = map.actualxoffset + w / 2 + (container.actualxoffset - w / 2) * visualScale;
+                var top = map.actualyoffset + h / 2 + (container.actualyoffset - h / 2) * visualScale;
+                dx = (transform.rect.left - left) / px;
+                dy = (transform.rect.top - top) / py;
+            } else {
+                // Keep the normal corner anchored even during an invalid layout frame.
+                var normal = (fallbackTranslation || "").match(/translate3d\(\s*([-\d.]+)px,\s*([-\d.]+)px/);
+                dx = (normal ? Number(normal[1]) : 0) + (swapped ? 1 : -1) * w * (visualScale - 1) / (2 * px);
+                dy = (normal ? Number(normal[2]) : 0) - h * (visualScale - 1) / (2 * py);
+            }
+            translation = "translate3d(" + (Math.round(dx * px) / px).toFixed(3) + "px, " + (Math.round(dy * py) / py).toFixed(3) + "px, 0px)";
+        }
+        var visual = visualScale.toFixed(6);
+        var applied = translation + "|" + layoutScale + "|" + visual;
+        if (settings.tabZoomEnabled) zoomDebug(map, "geometry", "layout=" + layoutScale + " visual=" + visual + " requested=" + scale);
+        // Counter only the extra Tab zoom, including screen-size limits.
+        var nextScale = tabZoom ? Math.min(1, settings.size / parseFloat(scale)) : 1;
+        if (heroScale !== nextScale) {
+            heroScale = nextScale;
+            if (hud.BHasClass("ShowEnemyHealthRings")) syncHeroScale(hud, heroScale);
+        }
+        if (map.GetAttributeString("MinimapPlacement", "") === applied) return;
+        // Clear our visual override on release, so native preview/targeting styles work.
+        map.style.preTransformScale2d = visualScale === 1 ? null : visual;
         map.style.transform = translation;
         map.SetAttributeString("MinimapPlacement", applied);
-        if (parseFloat(previousScale) !== parseFloat(scale)) {
-            map.style.uiScale = scale;
-            map.SetAttributeString("MinimapLayoutScale", scale);
-            $.Schedule(0.016, function () {
-                if (hud.IsValid()) apply(hud, load(hud));
+        if (parseFloat(previousScale) !== parseFloat(layoutScale)) {
+            map.style.uiScale = layoutScale;
+            map.SetAttributeString("MinimapLayoutScale", layoutScale);
+            $.Schedule(0, function () {
+                if (hud.IsValid() && map.IsValid() && map.GetAttributeString("MinimapPlacement", "") === applied)
+                    apply(hud, load(hud));
             });
         }
     }
@@ -390,10 +643,6 @@ var minimapLayout = (function () {
 
     function midBossTimerEnabled(panel) {
         return settingsStore.get(panel, midBossTimerSetting, 0) === 1;
-    }
-
-    function healthShiftDisabled(panel) {
-        return settingsStore.get(panel, disableHealthShiftSetting, 0) === 1;
     }
 
     function applyMidBossTimer(hud, minimap, topBar, timer, enabled) {
@@ -444,9 +693,23 @@ var minimapLayout = (function () {
         container.SetHasClass("MidBossClockLive", show);
     }
 
+    function applyIconSize(hud, key, value) {
+        var iconSize = Math.round(value / 5) * 5;
+        var previousSize = hud.GetAttributeInt(key, 100);
+        if (previousSize !== iconSize) {
+            if (previousSize !== 100) hud.SetHasClass(key + previousSize, false);
+            if (iconSize !== 100) hud.SetHasClass(key + iconSize, true);
+            hud.SetAttributeInt(key, iconSize);
+        }
+    }
+
     function apply(hud, settings) {
         if (!hud) return;
+        // Keep the no-interpolation CSS active regardless of the zoom checkbox.
+        if (!hud.BHasClass("HemlockTabZoom")) hud.SetHasClass("HemlockTabZoom", true);
         var midBossEnabled = midBossTimerEnabled(hud);
+        applyIconSize(hud, "LocalIconSize", settings.localIconSize);
+        applyIconSize(hud, "EnemyIconSize", settings.enemyIconSize);
         var midBossChanged = hud.BHasClass("ShowMinimapMidBossTimer") !== midBossEnabled;
         if (midBossChanged) hud.SetHasClass("ShowMinimapMidBossTimer", midBossEnabled);
         var swapped = typeof swapItemsAndMap !== "undefined" && swapItemsAndMap.isEnabled(hud);
@@ -496,42 +759,493 @@ var minimapLayout = (function () {
         apply(hud, layout.settings);
         var settings = layout.settings;
         var map = settings.tabZoomEnabled && settings.tabZoom > settings.size && cachedChild(hud, hud, "minimap_persp");
-        if (map && !map.BHasClass("gMinimapTargeting") && scoreboardOpen(map)) return 0.075;
+        if (map) return 0.075;
         var defaultLayout = settings.horizontal === 0 && settings.vertical === 0 && settings.size === 100
             && settings.opacity === 100 && !settings.tabZoomEnabled && !midBossTimerEnabled(hud);
         return defaultLayout ? 0.5 : 0.2;
     }
 
+    function heroFromPath(path) {
+        var match = typeof path === "string" && /(?:^|[\\/])(?:hero_)?([a-z0-9_]+)_(?:mm|sm|card|vertical)(?:_critical|_gloat)?(?:_psd)?(?:_[a-f0-9]{8})?(?:\.|$)/i.exec(path);
+        return match ? match[1].toLowerCase() : null;
+    }
+
+    var loadedHeroes = new WeakMap();
+    var watchedImages = new WeakSet();
+    function watchPortrait(image) {
+        if (!image || watchedImages.has(image)) return;
+        watchedImages.add(image);
+        try {
+            $.RegisterEventHandler("ImageLoaded", image, function () {
+                for (var i = 0; i < arguments.length; i++) {
+                    var hero = heroFromPath(arguments[i]);
+                    if (hero) {
+                        loadedHeroes.set(image, hero);
+                        return;
+                    }
+                }
+            });
+        } catch (error) {
+            $.Msg("[Hemlock] ImageLoaded unavailable: ", error);
+        }
+    }
+
+    function portraitHero(image) {
+        if (!image) return null;
+        return killStreakEditor.heroSlug(image.heroid || image.GetAttributeInt("heroid", -1))
+            || heroFromPath(image.imagesrc) || heroFromPath(image.src)
+            || heroFromPath(image.GetAttributeString("src", ""))
+            || heroFromPath(image.GetAttributeString("srcset_current", ""))
+            || (typeof image.GetImagePath === "function" && heroFromPath(image.GetImagePath()))
+            || (typeof image.GetImageSrc === "function" && heroFromPath(image.GetImageSrc()))
+            || loadedHeroes.get(image) || null;
+    }
+
+    function verticalClip(panel, height) {
+        var rect = /rect\s*\(([^)]+)\)/i.exec(panel.style.clip || "")
+            || /clip\s*:\s*rect\s*\(([^)]+)\)/i.exec(panel.GetAttributeString("style", ""));
+        if (!rect) return [0, height];
+        var edges = rect[1].trim().split(/[\s,]+/);
+        function position(value, fallback) {
+            var n = parseFloat(value);
+            if (!isFinite(n)) return fallback;
+            return /%$/.test(value) ? height * n / 100 : n * (panel.actualuiscale_y || 1);
+        }
+        return [position(edges[0], 0), position(edges[2], height)];
+    }
+
+    // Intersect the fill and its mask in the coordinate space of HealthBar.
+    // A translated or clipped fill can still have 100% layout height.
+    function healthFraction(fill) {
+        if (!fill) return null;
+        var contents = fill.GetParent();
+        var bar = contents && contents.GetParent();
+        var height = bar && bar.actuallayoutheight;
+        if (!(height > 0)) return null;
+        var top = 0, bottom = height, offset = 0;
+        var layers = [bar, contents, fill];
+        for (var i = 0; i < layers.length; i++) {
+            var layer = layers[i];
+            if (!(layer.actuallayoutheight > 0)) return null;
+            if (i) offset += layer.actualyoffset || 0;
+            var bounds = verticalClip(layer, layer.actuallayoutheight);
+            top = Math.max(top, offset + bounds[0]);
+            bottom = Math.min(bottom, offset + bounds[1]);
+        }
+        return clamp((bottom - top) / height, 0, 1);
+    }
+
+    function panelEntity(panel) {
+        if (!panel || typeof panel.GetAttributeInt !== "function") return null;
+        var handle = panel.GetAttributeInt("PingableEntity", -1);
+        if (handle === -1 || handle === 0 || handle === 0xffffffff) {
+            var raw = panel.GetAttributeString("PingableEntity", "");
+            if (!/^-?\d+$/.test(raw)) return null;
+            handle = Number(raw);
+        }
+        // The same 32-bit handle may be exposed as signed or unsigned.
+        if (typeof handle !== "number" || handle < -2147483648 || handle > 0xffffffff
+            || Math.floor(handle) !== handle) return null;
+        handle = handle >>> 0;
+        return handle && handle !== 0xffffffff ? handle : null;
+    }
+
+    // Cache stable child panels only. Handles, teams and health can change every tick.
+    var ringChildren = new WeakMap();
+    function ringChild(parent, id) {
+        var children = ringChildren.get(parent);
+        if (!children) {
+            children = Object.create(null);
+            ringChildren.set(parent, children);
+        }
+        var child = children[id];
+        if (!child || !child.IsValid()) child = children[id] = parent.FindChildTraverse(id);
+        return child;
+    }
+
+    function readEntities(panel, childIds) {
+        var ids = [];
+        for (var i = 0; i < childIds.length; i++) {
+            var handle = panelEntity(ringChild(panel, childIds[i]));
+            if (handle !== null && ids.indexOf(handle) < 0) ids.push(handle);
+        }
+        var direct = panelEntity(panel);
+        if (direct !== null && ids.indexOf(direct) < 0) ids.push(direct);
+        return ids;
+    }
+
+    // The XML IDs identify team 2 and team 3. Only the live classes are relative
+    // to the local player. Re-evaluate on every update, including side changes.
+    function enemyTeam(topBar, enemies) {
+        var amber = ringChild(topBar, "TeamFriendly");
+        var sapphire = ringChild(topBar, "TeamEnemy");
+        if (!amber || !sapphire) return sapphire || (amber && amber.BHasClass("enemy") ? amber : null);
+        if (amber.BHasClass("enemy") !== sapphire.BHasClass("enemy")) {
+            return amber.BHasClass("enemy") ? amber : sapphire;
+        }
+        if (amber.BHasClass("friend") !== sapphire.BHasClass("friend")) {
+            return amber.BHasClass("friend") ? sapphire : amber;
+        }
+        // Classes may still be unset during connection. Compare both rosters
+        // before passing a single team to the portrait and state fallbacks.
+        var targets = Object.create(null);
+        enemies.forEach(function (marker) {
+            readEntities(marker, ["HoverPanelAccurate", "HoverPanel", "MainImage"]).forEach(function (id) {
+                targets[id] = true;
+            });
+        });
+        function matches(team) {
+            return team.FindChildrenWithClassTraverse("HemlockKillStreakPlayer").filter(function (player) {
+                return readEntities(player, ["HeroContents", "HeroBadge", "HeroImageArea"]).some(function (id) {
+                    return targets[id];
+                });
+            }).length;
+        }
+        var a = matches(amber), b = matches(sapphire);
+        if (a === b) return topBar.BHasClass("TeamSpectator") ? sapphire : null;
+        return a > b ? amber : sapphire;
+    }
+
+    function enemyHealth(topBar, enemies) {
+        var team = enemyTeam(topBar, enemies);
+        var players = (team || topBar).FindChildrenWithClassTraverse("HemlockKillStreakPlayer");
+        var slots = [];
+        players.forEach(function (player) {
+            if (!team && !player.BHasClass("enemy")) return;
+            var badge = ringChild(player, "HeroBadge");
+            var portrait = badge && ringChild(badge, "HeroImage");
+            var hero = portraitHero(portrait) || portraitHero(badge) || portraitHero(player);
+            var ids = readEntities(player, ["HeroContents", "HeroBadge", "HeroImageArea"]);
+            // Count hidden and dead players too, so duplicate heroes stay ambiguous.
+            var slot = { player: player, hero: hero, ids: ids, entity: ids[0] || null, dead: player.BHasClass("Dead"), angle: null };
+            slots.push(slot);
+            if (slot.dead || !player.BHasClass("HealthVisible")) return;
+            var fill = ringChild(player, "HealthBar_Fill");
+            var fraction = healthFraction(fill);
+            if (fraction === null) return;
+            slot.angle = fraction > 0 ? clamp(Math.round(fraction * 360), 1, 360) : 0;
+        });
+        return slots;
+    }
+
+    var ringOwners = new WeakMap();
+    function pairEnemies(enemies, slots) {
+        var entries = enemies.map(function (marker) {
+            var image = ringChild(marker, "MainImage");
+            watchPortrait(image);
+            var hero = portraitHero(image) || portraitHero(marker);
+            if (!hero) {
+                for (var i = 0; i < slots.length; i++) {
+                    var name = slots[i].hero;
+                    if (name && (marker.BHasClass("hero_" + name) || (image && image.BHasClass("hero_" + name)))) {
+                        hero = name;
+                        break;
+                    }
+                }
+            }
+            var ids = readEntities(marker, ["HoverPanelAccurate", "HoverPanel", "MainImage"]);
+            return {
+                marker: marker,
+                hero: hero,
+                ids: ids,
+                entity: ids[0] || null,
+                dead: marker.BHasClass("PlayerDead")
+            };
+        });
+        var angles = new WeakMap();
+        var remaining = slots.slice();
+        function assign(entry, slot) {
+            remaining.splice(remaining.indexOf(slot), 1);
+            ringOwners.set(entry.marker, { player: slot.player, hero: slot.hero, entity: slot.entity, markerId: entry.entity });
+            angles.set(entry.marker, slot.angle);
+            return false;
+        }
+        // A shared/default attribute must not mask a unique handle on another child.
+        function uniqueIds(rows, indexOnly) {
+            var owners = Object.create(null);
+            rows.forEach(function (row) {
+                row.ids.forEach(function (id) {
+                    var key = indexOnly ? id & 0x7fff : id;
+                    if (key && owners[key] !== row) owners[key] = owners[key] === undefined ? row : null;
+                });
+            });
+            return owners;
+        }
+        function matchIds(indexOnly) {
+            var mapIds = uniqueIds(entries, indexOnly), barIds = uniqueIds(slots, indexOnly);
+            var pairs = [];
+            Object.keys(mapIds).forEach(function (id) {
+                var entry = mapIds[id], slot = barIds[id];
+                if (!entry || !slot) return;
+                if (indexOnly && entry.hero && slot.hero && entry.hero !== slot.hero) return;
+                pairs.push({ entry: entry, slot: slot });
+            });
+            var valid = pairs.filter(function (p) {
+                return !pairs.some(function (q) {
+                    return (p.entry === q.entry) !== (p.slot === q.slot);
+                });
+            });
+            // Only accept truncated handles when the entire roster agrees.
+            if (indexOnly && (entries.length < 2 || entries.length !== slots.length ||
+                !entries.every(function (e) { return valid.some(function (p) { return p.entry === e; }); }))) return;
+            valid.forEach(function (p) {
+                if (!angles.has(p.entry.marker)) assign(p.entry, p.slot);
+            });
+        }
+        matchIds(false);
+        if (remaining.length === slots.length) matchIds(true);
+        var pending = entries.filter(function (e) { return !angles.has(e.marker); });
+        var separateIds = pending.length > 1 && pending.length === remaining.length && remaining.length === slots.length;
+        // Resolve known portraits before considering anonymous map panels.
+        pending = pending.filter(function (entry) {
+            if (!entry.hero || pending.some(function (e) { return e !== entry && e.hero === entry.hero; })) return true;
+            var matches = remaining.filter(function (s) { return s.hero === entry.hero && compatible(entry, s); });
+            return matches.length !== 1 || assign(entry, matches[0]);
+        });
+        function compatible(entry, slot) {
+            return (separateIds || entry.entity === null || slot.entity === null || entry.entity === slot.entity)
+                && (!entry.hero || !slot.hero || entry.hero === slot.hero);
+        }
+        // Native panels can change state on different ticks. Only use a state
+        // to partition the roster when both trees agree on its population.
+        function sharedState(mapClass, barClass) {
+            var n = pending.filter(function (e) { return e.marker.BHasClass(mapClass); }).length;
+            return n > 0 && n < pending.length && n === remaining.filter(function (s) {
+                return s.player.BHasClass(barClass);
+            }).length;
+        }
+        var complete = pending.length === remaining.length;
+        var death = complete && sharedState("PlayerDead", "Dead");
+        var frog = complete && sharedState("Frog", "Frog");
+        var low = complete && sharedState("lowHealth", "healthLow");
+        var spectate = complete && sharedState("spectate", "SpectatorTarget");
+        function candidate(entry, slot) {
+            return compatible(entry, slot) && (!death || entry.dead === slot.dead)
+                && (!frog || entry.marker.BHasClass("Frog") === slot.player.BHasClass("Frog"))
+                && (!low || entry.marker.BHasClass("lowHealth") === slot.player.BHasClass("healthLow"))
+                && (!spectate || entry.marker.BHasClass("spectate") === slot.player.BHasClass("SpectatorTarget"));
+        }
+        // Keep the pairing through reordering, HP changes and temporary gaps.
+        pending = pending.filter(function (entry) {
+            var owner = ringOwners.get(entry.marker);
+            if (!owner) return true;
+            for (var i = 0; i < remaining.length; i++) {
+                var slot = remaining[i];
+                if (slot.player === owner.player && slot.hero === owner.hero
+                    && (entry.entity === null || owner.markerId === null || entry.entity === owner.markerId)
+                    && (owner.entity === null || slot.entity === null || owner.entity === slot.entity)
+                    && candidate(entry, slot)) {
+                    return assign(entry, slot);
+                }
+            }
+            return true;
+        });
+        // A roster of equal size does not imply matching traversal order.
+        // Resolve only one-to-one pairs, including the last unmatched player.
+        if (complete) {
+            var count;
+            do {
+                count = pending.length;
+                pending = pending.filter(function (entry) {
+                    var choices = remaining.filter(function (s) { return candidate(entry, s); });
+                    if (choices.length !== 1 || !choices[0].hero) return true;
+                    if (pending.some(function (other) {
+                        return other !== entry && candidate(other, choices[0]);
+                    })) return true;
+                    return assign(entry, choices[0]);
+                });
+            } while (pending.length < count);
+        }
+        pending.forEach(function (entry) { ringOwners.delete(entry.marker); });
+        return angles;
+    }
+
+    var ringStates = new WeakMap();
+    function renderHealth(marker, angle, origin) {
+        var arc = ringChild(marker, "EnemyHealthArc");
+        if (!arc) return;
+        var hasAngle = typeof angle === "number" && isFinite(angle);
+        var alive = marker.BHasClass("enemy") && !marker.BHasClass("PlayerDead");
+        var active = alive && hasAngle;
+        if (!alive && marker.BHasClass("HemlockMarkerReady")) marker.SetHasClass("HemlockMarkerReady", false);
+        var value = active ? clamp(angle, 0, 360) : 0;
+        var state = origin * 10000 + (active ? value + 1 : 0);
+        var opacity = active && value > 0 ? "1" : "0";
+        var clip = active && value > 0 ? "radial(50% 50%, " + origin + "deg, " + Math.min(value, 359.99) + "deg)" : null;
+        // Layout rebuilds may reset inline styles or classes on a reused panel.
+        // Restore the arc even when the underlying HP sample did not change.
+        if (ringStates.get(arc) === state && marker.BHasClass("HemlockHealthKnown") === active &&
+            String(arc.style.opacity) === opacity && (!clip || String(arc.style.clip).replace(/\s/g, "") === clip.replace(/\s/g, ""))) return;
+        marker.SetHasClass("HemlockHealthKnown", active);
+        arc.style.opacity = opacity;
+        if (clip) arc.style.clip = clip;
+        ringStates.set(arc, state);
+        if (active && !marker.BHasClass("HemlockMarkerReady")) marker.SetHasClass("HemlockMarkerReady", true);
+    }
+
+    var unresolvedTicks = 0;
+    var observerErrorLogged = false;
+    function updateRings(hud, observeSpawn) {
+        var map = cachedChild(hud, hud, "hud_minimap");
+        var topBar = cachedChild(hud, hud, "TopBar");
+        if (!map) return;
+        var markers = map.FindChildrenWithClassTraverse("player");
+        if (observeSpawn) markers.forEach(function (marker) {
+            try { observeSpawn(marker); }
+            catch (error) {
+                if (!observerErrorLogged && typeof $.Msg === "function") {
+                    observerErrorLogged = true;
+                    $.Msg("[Hemlock] Minimap HP: marker observer unavailable: " + error);
+                }
+            }
+        });
+        var enemies = markers.filter(function (m) { return m.BHasClass("map_button") && m.BHasClass("enemy"); });
+        var slots = topBar && enemies.length ? enemyHealth(topBar, enemies) : [];
+        var angles = pairEnemies(enemies, slots);
+        // Report persistent binding failures once, after the HUD has had time to load.
+        if (enemies.length && slots.length && !enemies.some(function (m) { return angles.has(m); })) {
+            if (++unresolvedTicks === 40) {
+                $.Msg("[Hemlock] Minimap HP: no matches. Map: ", enemies.map(function (m) {
+                    return readEntities(m, ["HoverPanelAccurate", "HoverPanel", "MainImage"]).join("/");
+                }).join(","), " top: ", slots.map(function (s) {
+                    return s.hero + "=" + s.ids.join("/") + "@" + s.angle;
+                }).join(","));
+            }
+        } else unresolvedTicks = 0;
+        // The native inverted map already rotates the player layer by 180 degrees.
+        var origin = 0;
+        for (var parent = enemies[0] || map; parent; parent = parent.GetParent()) {
+            if (parent.BHasClass("invert_map")) { origin = 180; break; }
+            if (parent === hud) break;
+        }
+        markers.forEach(function (marker) {
+            if (!marker.BHasClass("enemy")) ringOwners.delete(marker);
+            if (!marker.BHasClass("map_button")) return;
+            // The top bar can report death before the map switches to its skull.
+            // Suppress only the stale portrait, never reveal an inactive marker.
+            var owner = angles.has(marker) && ringOwners.get(marker);
+            var pendingDeath = !!owner && owner.player.BHasClass("Dead") && !marker.BHasClass("PlayerDead");
+            if (marker.BHasClass("HemlockPendingDeath") !== pendingDeath)
+                marker.SetHasClass("HemlockPendingDeath", pendingDeath);
+            renderHealth(marker, angles.get(marker), origin);
+        });
+    }
+
     function start() {
         var hud = $.GetContextPanel();
         var layout = {};
+        var observed = new WeakSet();
+        var queued = false;
+        function refreshSpawn() {
+            if (hud.IsValid() && hud.BHasClass("ShowEnemyHealthRings")) updateRings(hud, observeSpawn);
+        }
+        function queueSpawnRefresh() {
+            if (queued || !hud.IsValid() || !hud.BHasClass("ShowEnemyHealthRings")) return;
+            queued = true;
+            // Batch spawn notifications until the new health bars have been laid out.
+            $.Schedule(0, function () {
+                queued = false;
+                refreshSpawn();
+            });
+        }
+        function observeSpawn(marker) {
+            sizeHeroMarker(marker, heroScale);
+            if (!marker.BHasClass("map_button") || observed.has(marker)) return;
+            observed.add(marker);
+            function alive() { return marker.BHasClass("enemy") && !marker.BHasClass("PlayerDead"); }
+            var wasAlive = alive();
+            var wasActive = marker.BHasClass("active");
+            $.RegisterEventHandler("StyleClassesChanged", marker, function () {
+                if (!marker.IsValid()) return;
+                var nowAlive = alive();
+                var active = marker.BHasClass("active");
+                var spawned = nowAlive && (!wasAlive || (active && !wasActive));
+                wasActive = active;
+                wasAlive = nowAlive;
+                if (!nowAlive && marker.BHasClass("HemlockMarkerReady")) {
+                    ringStates.delete(marker.FindChildTraverse("EnemyHealthArc"));
+                    marker.SetHasClass("HemlockMarkerReady", false);
+                }
+                if (spawned) queueSpawnRefresh();
+            });
+        }
+        $.RegisterForUnhandledEvent("ClientUI_FireOutput", function (message) {
+            if (message === "hemlock:markerReady") queueSpawnRefresh();
+        });
+        settingsStore.pollToggle(hud, ringsSetting, 0, 0.075, function (panel, enabled) {
+            if (hud.BHasClass("ShowEnemyHealthRings") !== enabled)
+                hud.SetHasClass("ShowEnemyHealthRings", enabled);
+            if (enabled) updateRings(hud, observeSpawn);
+            else syncHeroScale(hud, undefined);
+            return enabled;
+        });
         var refreshTimer = null;
         var keys = controls.map(function (control) { return storageKey + "." + control.key; });
         keys.push(tabZoomEnabledKey);
-        settingsStore.watch(hud, keys, function () { layout.settings = load(hud); });
+        var watchedMap;
+        var lastOpen, lastTargeting;
+        settingsStore.watch(hud, keys, function () {
+            layout.settings = load(hud);
+            scheduleRefresh(0);
+        });
         hud.SetHasClass("ShowMinimapMidBossTimer", midBossTimerEnabled(hud));
+
+        function onMapClasses() {
+            if (!hud.IsValid() || !watchedMap || !watchedMap.IsValid()) return;
+            var open = scoreboardOpen(watchedMap);
+            var targeting = watchedMap.BHasClass("gMinimapTargeting");
+            if (open === lastOpen && targeting === lastTargeting) return;
+            lastOpen = open;
+            lastTargeting = targeting;
+            // Keep the normal refresh loop as a fallback during HUD reconstruction.
+            scheduleRefresh(0);
+            var container = cachedChild(hud, watchedMap, "minimap_container");
+            if (container) applyPlacement(hud, watchedMap, container, layout.settings, hud.BHasClass("SwapItemsAndMap"));
+        }
 
         function scheduleRefresh(delay) {
             if (refreshTimer !== null) $.CancelScheduled(refreshTimer);
             refreshTimer = $.Schedule(delay, function () {
                 refreshTimer = null;
-                if (hud.IsValid()) scheduleRefresh(refreshHud(hud, layout));
+                if (!hud.IsValid()) return;
+                var delay = 0.2;
+                try {
+                    delay = refreshHud(hud, layout);
+                } catch (error) {
+                    zoomDebug(hud, "refreshError", "refresh error: " + error);
+                }
+                scheduleRefresh(delay);
+                var map = cachedChild(hud, hud, "minimap_persp");
+                if (map && map !== watchedMap) {
+                    watchedMap = map;
+                    lastOpen = lastTargeting = undefined;
+                    try {
+                        $.RegisterEventHandler("StyleClassesChanged", map, onMapClasses);
+                    } catch (error) {
+                        if (typeof $.Msg === "function") $.Msg("[Hemlock TabZoom] StyleClassesChanged registration failed: " + error);
+                    }
+                }
             });
         }
 
-        $.RegisterForUnhandledEvent("GlobalClassChanged", function (name) {
-            if (hud.IsValid() && (name === "gScoreboardOpen" || name === "gMinimapTargeting")) {
-                scheduleRefresh(0);
-            }
-        });
         scheduleRefresh(0);
+        // An optional event must never prevent the scheduled fallback from starting.
+        try {
+            $.RegisterForUnhandledEvent("GlobalClassChanged", function (name) {
+                if (hud.IsValid() && (name === "gScoreboardOpen" || name === "gMinimapTargeting")) {
+                    scheduleRefresh(0);
+                }
+            });
+        } catch (error) {
+            if (typeof $.Msg === "function") $.Msg("[Hemlock TabZoom] GlobalClassChanged registration failed: " + error);
+        }
     }
 
     return {
-        controls: controls, normalize: normalize, load: load, save: save,
+        controls: controls, ensureTabZoom: ensureTabZoom, normalize: normalize, load: load, save: save,
         findHud: findHud, apply: apply, start: start,
-        midBossTimerSetting: midBossTimerSetting, midBossTimerEnabled: midBossTimerEnabled,
-        disableHealthShiftSetting: disableHealthShiftSetting, healthShiftDisabled: healthShiftDisabled
+        ringsSetting: ringsSetting, ringsEnabled: ringsEnabled,
+        midBossTimerSetting: midBossTimerSetting, midBossTimerEnabled: midBossTimerEnabled
     };
 })();
 

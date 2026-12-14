@@ -1,18 +1,16 @@
 var minimapSlidersBound = false;
 var aspectBound = false;
 var aspectWatchActive = false;
-var aspectLastSet = null;
 var fovBound = false;
 var fovWatchActive = false;
-var previewHud = null;
-var escapeMenuWatch = null;
 var windowDragBound = false;
 var windowDrag = null;
 var windowClampTimer = null;
 var windowClampToken = 0;
+var pendingPane = null;
+var paneLayouts = new WeakMap();
 var windowOffset = { x: 0, y: 0 };
 var settingsTabs = ["General", "Minimap", "Interface"];
-var settingsResetButtons = ["SettingsResetButton", "ResetHitMarkers"];
 var titleWaveDurationMs = 500;
 var titleWaveApproachShare = 0.16;
 var titlePixelSize = 3;
@@ -24,7 +22,7 @@ var minimapStep = 5;
 
 function isSettingsOverlayOpen() {
     var menu = $.GetContextPanel();
-    return !!menu && menu.IsValid() && menu.BHasClass("LiveHudPreview");
+    return !!menu && menu.IsValid() && menu.BHasClass("HemlockOpen");
 }
 
 function moveWindow(shell, x, y) {
@@ -40,42 +38,117 @@ function moveWindow(shell, x, y) {
     x = (Math.max(0, Math.min(maxLeft, left + x * scaleX)) - left) / scaleX;
     y = (Math.max(0, Math.min(maxTop, top + y * scaleY)) - top) / scaleY;
     if (x === windowOffset.x && y === windowOffset.y) return;
+    setWindowOffset(shell, x, y);
+    repositionOpenColorPopups();
+}
+
+function setWindowOffset(shell, x, y) {
     windowOffset = { x: x, y: y };
     shell.style.transform = "translate3d(" + x.toFixed(3) + "px, " + y.toFixed(3) + "px, 0px)";
-    repositionOpenColorPopups();
 }
 
 function stopWindowClamp() {
     windowClampToken += 1;
     if (windowClampTimer !== null) $.CancelScheduled(windowClampTimer);
     windowClampTimer = null;
+    if (pendingPane && pendingPane.IsValid()) pendingPane.style.opacity = null;
+    pendingPane = null;
+}
+
+// Measure in screen pixels without resizing the popup.
+function alignSettingsRows(shell) {
+    if (!shell.IsSizeValid()) return false;
+    var windowPanel = $("#SettingsWindow");
+    if (!windowPanel.IsSizeValid() || !windowPanel.actuallayoutwidth) return false;
+    var scale = windowPanel.actualuiscale_x || 1;
+    var right = windowPanel.actuallayoutwidth - 18;
+    var pane = $("#Settings" + activeSettingsTab(shell) + "Pane");
+    var ready = true;
+    // The top border draws the divider. Full-width pickers follow this same
+    // boundary, including the last column of a split group.
+    pane.FindChildrenWithClassTraverse("SettingsOptionGroup").forEach(function (group) {
+        if (!group.IsSizeValid() || !group.actuallayoutwidth) { ready = false; return; }
+        var origin = offsetWithin(group, windowPanel);
+        if (!origin) return;
+        var width = right - origin.x;
+        if (width > 0 && Math.abs(group.actuallayoutwidth - width) >= 1) {
+            group.style.width = (width / scale).toFixed(3) + "px";
+            ready = false;
+        }
+    });
+    pane.FindChildrenWithClassTraverse("SettingsRowControl").forEach(function (row) {
+        if (!row.IsSizeValid() || !row.actuallayoutwidth) { ready = false; return; }
+        var value = row.FindChildrenWithClassTraverse("SettingsSliderValue")[0];
+        var slider = row.FindChildrenWithClassTraverse("SettingsSlider")[0];
+        if (!value || !slider || !slider.IsSizeValid()) { ready = false; return; }
+        var origin = offsetWithin(row, windowPanel);
+        if (!origin) return;
+        // Respect the column boundary on split rows. The last bar ends
+        // nine pixels before the right-aligned text, as in the camera row.
+        var end = Math.min(row.actuallayoutwidth, right - origin.x);
+        var width = end - slider.actualxoffset - 9;
+        if (width > 0 && Math.abs(slider.actuallayoutwidth - width) >= 1) {
+            slider.style.width = (width / scale).toFixed(3) + "px";
+            ready = false;
+        }
+        if (!value.IsSizeValid() || !value.actuallayoutwidth) return;
+        var label = offsetWithin(value, row);
+        if (label) {
+            var dx = end - label.x - value.actuallayoutwidth;
+            value.style.transform = dx ? "translateX(" + (dx / scale).toFixed(3) + "px)" : null;
+        }
+    });
+    return ready;
+}
+
+function paneLayoutKey(shell) {
+    return shell.actuallayoutwidth + "|" + shell.actualuiscale_x;
 }
 
 function clampWindowAfterLayout() {
     stopWindowClamp();
     var token = windowClampToken;
-    var remaining = 8;
+    var shell = $("#SettingsShell");
+    var pane = $("#Settings" + activeSettingsTab(shell) + "Pane");
+    // Collapsed panes have no dimensions. Opacity keeps layout active until
+    // the group widths and their dependent controls have settled.
+    if (paneLayouts.get(pane) !== paneLayoutKey(shell)) {
+        pendingPane = pane;
+        pane.style.opacity = "0";
+    }
+    var remaining = 5;
     function step() {
+        if (token !== windowClampToken) return;
         windowClampTimer = null;
-        if (token !== windowClampToken || !isSettingsOverlayOpen() || windowDrag) return;
-        var shell = $("#SettingsShell");
-        if (shell && shell.IsValid()) {
-            moveWindow(shell, windowOffset.x, windowOffset.y);
+        if (!isSettingsOverlayOpen() || windowDrag || !shell.IsValid() || !pane.IsValid()) {
+            stopWindowClamp();
+            return;
         }
-        remaining -= 1;
-        if (remaining > 0) windowClampTimer = $.Schedule(0.016, step);
+        var ready;
+        try {
+            ready = !pendingPane || alignSettingsRows(shell);
+        } catch (error) {
+            stopWindowClamp();
+            throw error;
+        }
+        if (--remaining > 0 && (!ready || !shell.IsSizeValid() || !shell.GetParent().IsSizeValid())) {
+            windowClampTimer = $.Schedule(0, step);
+            return;
+        }
+        if (ready && pendingPane) paneLayouts.set(pane, paneLayoutKey(shell));
+        stopWindowClamp();
+        moveWindow(shell, windowOffset.x, windowOffset.y);
     }
     windowClampTimer = $.Schedule(0.0, step);
 }
 
 function restoreWindowPosition(menu) {
-    $.Schedule(0.0, function () {
-        if (!isSettingsOverlayOpen() || windowDrag) return;
-        var x = settingsStore.get(menu, "window.x", windowOffset.x);
-        var y = settingsStore.get(menu, "window.y", windowOffset.y);
-        moveWindow($("#SettingsShell"), x, y);
-        clampWindowAfterLayout();
-    });
+    if (windowDrag) return;
+    // The saved transform is relative to the shell, so it needs no layout.
+    // Apply it while the overlay is collapsed, then clamp once sizes are valid.
+    setWindowOffset($("#SettingsShell"),
+        settingsStore.get(menu, "window.x", windowOffset.x),
+        settingsStore.get(menu, "window.y", windowOffset.y));
 }
 
 function trackWindowDrag(shell, drag) {
@@ -125,6 +198,12 @@ function bindWindowDrag() {
         return true;
     }
     var handle = $("#SettingsDragHandle");
+    var logo = $("#SettingsTitleLogo");
+    var credit = $("#SettingsTitleCredit");
+    logo.SetPanelEvent("onmouseover", function () { credit.AddClass("LogoHovered"); });
+    logo.SetPanelEvent("onmouseout", function () { credit.RemoveClass("LogoHovered"); });
+    $.RegisterEventHandler("DragStart", logo, start);
+    $.RegisterEventHandler("DragEnd", logo, end);
     $.RegisterEventHandler("DragStart", handle, start);
     $.RegisterEventHandler("DragEnd", handle, end);
     windowDragBound = true;
@@ -170,9 +249,7 @@ function triggerButtonPress(panel) {
 }
 
 function cancelPendingReset() {
-    settingsResetButtons.forEach(function (id) {
-        $("#" + id).RemoveClass("SettingsResetPending");
-    });
+    $("#SettingsResetButton").RemoveClass("SettingsResetPending");
 }
 
 function activeSettingsTab(shell) {
@@ -376,6 +453,7 @@ function selectSettingsTab(name) {
     titleLogoWave.transitionTo(name);
     triggerButtonPress(tabButton);
     if (name === "Interface") hitMarkerEditor.anchorSample();
+    else hitMarkerEditor.setCriticalPreview(false);
     clampWindowAfterLayout();
 }
 
@@ -388,20 +466,25 @@ function sliderStepFromPosition(position, count) {
     return Math.max(0, Math.min(count, Math.round(position * count)));
 }
 
-function bindSettingsSlider(id, count, onChange) {
+function bindSettingsSlider(id, count, onChange, commitOnRelease) {
     var slider = $("#" + id);
     $.RegisterEventHandler("SliderValueChanged", slider, function () {
         cancelPendingReset();
         onChange(sliderStepFromPosition(slider.value, count));
     });
     $.RegisterEventHandler("SliderReleased", slider, function () {
-        slider.SetValueNoEvents(sliderStepFromPosition(slider.value, count) / count);
+        var step = sliderStepFromPosition(slider.value, count);
+        slider.SetValueNoEvents(step / count);
+        if (commitOnRelease) {
+            onChange(step);
+            $.DispatchEvent("ClientUI_FireOutput", "hemlock:abilitySizeReleased");
+        }
     });
 }
 
 function showSliderStep(id, step, count, fromInput, baseStep) {
     var track = $("#" + id + "Track");
-    var cellCount = 20;
+    var cellCount = (id === "MinimapLocalIconSize" || id === "MinimapEnemyIconSize") ? count : 20;
     var baseCells = sliderStepFromPosition((baseStep || 0) / count, cellCount);
     var previousStep = track.GetAttributeInt("SettingsSliderStep", -1);
     var previousBaseCells = track.GetAttributeInt("SettingsSliderBaseCells", 0);
@@ -442,7 +525,6 @@ function showAspectRatio(ratio, fromInput) {
 function setAspectRatio(ratio, fromInput) {
     var inner = $("#MenuAspectRatioMirror").FindChildTraverse("Slider");
     if (inner) {
-        aspectLastSet = ratio;
         inner.value = ratio / 2.60;
     }
     showAspectRatio(ratio, fromInput);
@@ -466,19 +548,19 @@ function watchAspectRatio() {
             aspectWatchActive = false;
             return;
         }
+        var saved = savedCameraAspect($.GetContextPanel());
+        if (saved !== null) {
+            showAspectRatio(saved / 100);
+            aspectWatchActive = false;
+            return;
+        }
         var value = mirror.FindChildTraverse("Value");
         var ratio = value ? parseFloat(value.text) : NaN;
         if (!isFinite(ratio)) {
             var inner = mirror.FindChildTraverse("Slider");
             if (inner && isFinite(inner.value)) ratio = Math.round(inner.value * 260) / 100;
         }
-        if (isFinite(ratio) && (aspectLastSet === null || Math.abs(ratio - aspectLastSet) < 0.026)) {
-            aspectLastSet = null;
-            showAspectRatio(ratio);
-        } else if ($("#AspectRatioTrack").GetAttributeInt("SettingsSliderStep", -1) === -1) {
-            var storedAspect = settingsStore.get($.GetContextPanel(), "camera.aspect", 0);
-            showAspectRatio(storedAspect > 0 ? storedAspect / 100 : 0);
-        }
+        if (isFinite(ratio)) showAspectRatio(ratio);
         $.Schedule(isFinite(ratio) ? 0.2 : 0.016, update);
     }
     update();
@@ -559,8 +641,30 @@ function saveMinimapTabZoomToggle() {
     cancelPendingReset();
     var settings = minimapLayout.load($.GetContextPanel());
     settings.tabZoomEnabled = $("#MinimapTabZoomToggle").checked;
+    minimapLayout.ensureTabZoom(settings);
     syncMinimapSliders(settings);
     saveMinimap(settings, "tabZoomEnabled");
+}
+
+function syncAbilityIcons(menu) {
+    syncAbilityIconColor(menu);
+    showAbilitySlider("AbilityIconSize", settingsStore.get(menu, abilityIconSizeKey, 100), 50, false);
+    showAbilitySlider("AbilityIconOpacity", settingsStore.get(menu, abilityIconOpacityKey, 100), 0, false);
+}
+
+var abilitySliderSteps = 20;
+
+function showAbilitySlider(id, value, min, fromInput) {
+    showSliderStep(id, sliderStepFromPosition((value - min) / (100 - min), abilitySliderSteps), abilitySliderSteps, fromInput);
+    showSettingValue(id, value + "%");
+}
+
+function bindAbilitySlider(menu, id, key, min) {
+    bindSettingsSlider(id, abilitySliderSteps, function (step) {
+        var value = min + step * (100 - min) / abilitySliderSteps;
+        showAbilitySlider(id, value, min, true);
+        settingsStore.set(menu, { [key]: value });
+    }, id === "AbilityIconSize");
 }
 
 function bindMinimapSliders() {
@@ -571,17 +675,18 @@ function bindMinimapSliders() {
             var settings = minimapLayout.load($.GetContextPanel());
             if (control.key === "tabZoom") {
                 if (!settings.tabZoomEnabled) return;
-                if (value < settings.size) {
-                    value = settings.size;
-                    var sizeStep = Math.round((value - control.min) / minimapStep);
-                    $("#" + control.id).SetValueNoEvents(sizeStep / count);
+                var slider = $("#" + control.id);
+                var track = $("#" + control.id + "Track");
+                // The 20 visible cells and the 30 slider steps round differently.
+                var lockedCells = track.GetAttributeInt("SettingsSliderBaseCells", 0);
+                if (value <= settings.size || slider.value * track.Children().length < lockedCells) {
+                    slider.SetValueNoEvents((settings.tabZoom - control.min) / (control.max - control.min));
+                    return;
                 }
             }
             var changed = settings[control.key] !== value;
-            if (control.key === "size") {
-                settings.tabZoom = settings.tabZoom === settings.size ? value : Math.max(value, settings.tabZoom);
-            }
             settings[control.key] = value;
+            if (control.key === "size") minimapLayout.ensureTabZoom(settings);
             showMinimapSlider(control, settings, true);
             if (!changed) return;
             if (control.key === "size") syncMinimapSliders(settings);
@@ -592,49 +697,43 @@ function bindMinimapSliders() {
 }
 
 function confirmSettingsReset() {
-    confirmResetButton("SettingsResetButton", resetSettings);
-}
-
-function confirmResetButton(id, reset) {
-    var button = $("#" + id);
+    var button = $("#SettingsResetButton");
     triggerButtonPress(button);
     var confirmed = button.BHasClass("SettingsResetPending");
     cancelPendingReset();
     if (confirmed) {
-        reset();
+        resetSettings();
     } else {
         button.AddClass("SettingsResetPending");
     }
 }
 
 function resetSettings() {
+    var tab = activeSettingsTab($("#SettingsShell"));
+    if (tab === "Minimap") return resetMinimapSettings();
+    if (tab === "Interface") return resetCrosshairSettings();
+    resetGeneralSettings();
+}
+
+function resetMinimapSettings() {
     var settings = minimapLayout.normalize(null);
     syncMinimapSliders(settings);
 
-    $("#ClassicAbilityBarsToggle").checked = false;
-    $("#ShowUltimateTimerToggle").checked = false;
-    $("#ShowTeamSoulsDiffToggle").checked = false;
-    $("#ShowRiftTimerToggle").checked = false;
-    $("#SwapItemsAndMapToggle").checked = false;
-    $("#HideoutTestingToolsToggle").checked = false;
     $("#ShowRuneTimersToggle").checked = false;
     $("#ShowMidBossTimerToggle").checked = false;
     $("#ShowFarmSpawnAlertsToggle").checked = farmSpawnAlerts.defaultEnabled;
-    $("#DisableHealthBarShiftToggle").checked = false;
-    $("#ShowCrosshairPassiveItems").checked = false;
-    $("#ShowCrosshairActiveItems").checked = false;
-
+    $("#ShowEnemyHealthRingsToggle").checked = false;
     saveMinimap(settings);
-    saveClassicAbilityBars();
-    saveUltimateTimerToggle();
-    saveTeamSoulsDiffToggle();
-    saveRiftTimerToggle();
-    saveSwapItemsAndMapToggle();
-    setHideoutTestingToolsVisible();
     saveRuneTimerToggle();
     saveMidBossTimerToggle();
     saveFarmSpawnAlertsToggle();
-    saveDisableHealthShiftToggle();
+    saveEnemyHealthRingsToggle();
+}
+
+function resetCrosshairSettings() {
+    $("#ShowCrosshairPassiveItems").checked = false;
+    $("#ShowCrosshairActiveItems").checked = false;
+
     saveItemSettings();
     settingsStore.set($.GetContextPanel(), {
         [reloadAppearance.timerKey]: false,
@@ -642,20 +741,53 @@ function resetSettings() {
         [reloadColorEnabledKey]: false,
         [reloadColorKey]: "stock",
         [statusIconColorEnabledKey]: false,
-        [statusIconColorKey]: "stock",
-        [healthBarColorEnabledKey]: false,
-        [healthBarColorKey]: "stock"
+        [statusIconColorKey]: "stock"
     });
     syncReloadAppearance($.GetContextPanel());
     syncStatusIconColor($.GetContextPanel());
-    syncHealthBarColor($.GetContextPanel());
     hitMarkerEditor.reset();
+}
+
+function resetGeneralSettings() {
+    $("#ClassicAbilityBarsToggle").checked = false;
+    $("#ShowUltimateTimerToggle").checked = false;
+    $("#ShowTeamSoulsDiffToggle").checked = false;
+    $("#ShowRiftTimerToggle").checked = false;
+    $("#SwapItemsAndMapToggle").checked = false;
+    $("#HideItemGridToggle").checked = false;
+    $("#HideInvestmentBarsToggle").checked = false;
+    $("#AlwaysShowPartyIconToggle").checked = false;
+    $("#HideoutTestingToolsToggle").checked = false;
+    saveClassicAbilityBars();
+    saveUltimateTimerToggle();
+    saveTeamSoulsDiffToggle();
+    saveRiftTimerToggle();
+    saveSwapItemsAndMapToggle();
+    saveHideItemGrid();
+    saveHideInvestmentBars();
+    savePartyIconVisibility();
+    setHideoutTestingToolsVisible();
+    settingsStore.set($.GetContextPanel(), {
+        [abilityIconSizeKey]: 100,
+        [abilityIconColorEnabledKey]: false,
+        [abilityIconColorKey]: "stock",
+        [abilityIconOpacityKey]: 100,
+        [healthBarColorEnabledKey]: false,
+        [healthBarFillKey]: false,
+        [healthBarColorKey]: "stock"
+    });
+    syncAbilityIcons($.GetContextPanel());
+    syncHealthBarColor($.GetContextPanel());
     killStreakEditor.reset();
-    // BEGIN HERO COLOR
-    heroColor.resetSaved($.GetContextPanel());
-    // END HERO COLOR
     setAspectRatio(0);
     setFov(defaultFov);
+}
+
+function saveEnemyHealthRingsToggle() {
+    cancelPendingReset();
+    settingsStore.set($.GetContextPanel(), {
+        [minimapLayout.ringsSetting]: $("#ShowEnemyHealthRingsToggle").checked ? 1 : 0
+    });
 }
 
 function syncMidBossTimerToggle() {
@@ -671,58 +803,28 @@ function saveMidBossTimerToggle() {
     minimapLayout.apply(minimapLayout.findHud(menu), minimapLayout.load(menu));
 }
 
-function syncDisableHealthShiftToggle() {
-    $("#DisableHealthBarShiftToggle").checked = minimapLayout.healthShiftDisabled($.GetContextPanel());
-}
-
-function saveDisableHealthShiftToggle() {
-    cancelPendingReset();
-    var menu = $.GetContextPanel();
-    settingsStore.set(menu, {
-        [minimapLayout.disableHealthShiftSetting]: $("#DisableHealthBarShiftToggle").checked ? 1 : 0
-    });
-    minimapLayout.apply(minimapLayout.findHud(menu), minimapLayout.load(menu));
-}
-
-function escapeMenuVisible(menu) {
-    for (var panel = menu; panel && panel.IsValid(); panel = panel.GetParent()) {
-        if (panel.BHasClass("ShowEscapeMenu")) return true;
-    }
-    return false;
-}
-
-function watchEscapeMenu(menu) {
-    escapeMenuWatch = null;
-    if (escapeMenuVisible(menu)) {
-        escapeMenuWatch = $.Schedule(0.1, function () { watchEscapeMenu(menu); });
-        return;
-    }
-    // The game can dismiss Escape through a route other than the menu's cancel handler.
-    closeSettingsOverlay();
-}
-
 function syncSettingsOverlay(menu) {
     syncMinimapSliders(minimapLayout.load(menu));
+    $("#ShowEnemyHealthRingsToggle").checked = minimapLayout.ringsEnabled(menu);
     syncClassicAbilityBars();
     syncRuneTimerToggle();
     syncMidBossTimerToggle();
     syncFarmSpawnAlertsToggle();
-    syncDisableHealthShiftToggle();
     syncHealthBarColor(menu);
     syncUltimateTimerToggle();
     syncTeamSoulsDiffToggle();
     syncRiftTimerToggle();
     syncSwapItemsAndMapToggle();
+    $("#HideItemGridToggle").checked = settingsStore.get($.GetContextPanel(), hideItemGridKey, false);
+    $("#HideInvestmentBarsToggle").checked = settingsStore.get($.GetContextPanel(), hideInvestmentBarsKey, false);
+    $("#AlwaysShowPartyIconToggle").checked = settingsStore.get(menu, alwaysShowPartyIconKey, false);
     $("#HideoutTestingToolsToggle").checked = settingsStore.get(menu, hideoutTestingToolsKey, false);
     syncItemToggles();
     syncReloadAppearance(menu);
+    syncAbilityIcons(menu);
     syncStatusIconColor(menu);
-    // BEGIN HERO COLOR
-    syncHemlockHeroColor(menu);
-    // END HERO COLOR
     hitMarkerEditor.openMenu();
     killStreakEditor.openMenu();
-    restoreWindowPosition(menu);
 }
 
 function syncReloadAppearance(menu) {
@@ -745,7 +847,7 @@ function saveReloadAppearance(hideRingChanged) {
     syncReloadAppearance(menu);
 }
 
-function placeSettingsPopup(popup, picker, height, minimumHeight) {
+function placeSettingsPopup(popup, picker, height, minimumHeight, forceAbove) {
     var overlay = $("#SettingsOverlay");
     var shell = $("#SettingsShell");
     if (!picker.enabled || !picker.IsSizeValid() || !overlay.IsSizeValid()) return false;
@@ -756,7 +858,7 @@ function placeSettingsPopup(popup, picker, height, minimumHeight) {
     var scaleY = overlay.actualuiscale_y || 1;
     var top = shell.actualyoffset + windowOffset.y * scaleY + offset.y;
     var below = overlay.actuallayoutheight - top - picker.actuallayoutheight;
-    var openAbove = below < height * scaleY && top > below;
+    var openAbove = forceAbove || (below < height * scaleY && top > below);
     var popupHeight = Math.min(height, Math.max(0, openAbove ? top : below) / scaleY);
     if (popupHeight < minimumHeight) return false;
     var popupY = openAbove ? offset.y / scaleY - popupHeight : (offset.y + picker.actuallayoutheight) / scaleY;
@@ -784,6 +886,7 @@ var customReticleColorEditor = (function () {
         var marker = $.CreatePanel("Image", parent, "", { hittest: false, hittestchildren: false, scaling: "stretch" });
         marker.style.ignoreParentFlow = "true";
         marker.style.zIndex = "2";
+        marker.visible = false;
         marker.SetImage("s2r://panorama/images/" + imageName + "_png.vtex");
         return marker;
     }
@@ -905,6 +1008,12 @@ var customReticleColorEditor = (function () {
             shadeInput.style.opacity = "1";
         });
         mask.SetImage("s2r://panorama/images/hemlock_sv_mask_png.vtex");
+        function revealMarkers() {
+            if (!active || active.view !== view) return;
+            hueMarker.visible = shadeMarker.visible = true;
+        }
+        hueInput.SetPanelEvent("onmousedown", revealMarkers);
+        shadeInput.SetPanelEvent("onmousedown", revealMarkers);
         hueInput.SetPanelEvent("onmouseover", function () { view.hueHovered = true; });
         hueInput.SetPanelEvent("onmouseout", function () { view.hueHovered = false; });
         shadeInput.SetPanelEvent("onmouseover", function () { view.shadeHovered = true; });
@@ -934,10 +1043,6 @@ var customReticleColorEditor = (function () {
 
     function isOpenFor(picker) {
         return !!active && active.picker === picker;
-    }
-
-    function previewColorFor(picker) {
-        return isOpenFor(picker) ? active.previewColor : null;
     }
 
     function reposition() {
@@ -1013,10 +1118,6 @@ var customReticleColorEditor = (function () {
     function applyColor(edit, color, source, save) {
         drawSelection(color, source);
         if (edit.preview) edit.preview.style.backgroundColor = color;
-        if (edit.previewColor !== color) {
-            edit.previewColor = color;
-            edit.refreshLabel();
-        }
         if (save && color !== edit.lastColor) {
             edit.lastColor = color;
             edit.onSave(color);
@@ -1075,7 +1176,10 @@ var customReticleColorEditor = (function () {
             lastColor: color || "#FFFFFF", refreshLabel: refreshLabel,
             view: pickerViews.get(palette), hue: 0, hasHue: false };
         active = edit;
+        // Default has no color. Explicit white still needs both markers.
+        if (edit.view) edit.view.hueMarker.visible = edit.view.shadeMarker.visible = !!color;
         $("#SettingsOverlay").AddClass("CustomReticleColorOpen");
+        edit.refreshLabel();
         showHex(edit, edit.lastColor);
         syncNativeHex(edit, edit.lastColor);
         applyColor(edit, edit.lastColor, null, false);
@@ -1091,7 +1195,7 @@ var customReticleColorEditor = (function () {
         $.Schedule(0.016, function () { settleLayout(8); });
     }
 
-    return { open: open, close: close, previewColorFor: previewColorFor, editHex: editHex, reposition: reposition };
+    return { open: open, close: close, isOpenFor: isOpenFor, editHex: editHex, reposition: reposition };
 })();
 
 function createReticleColorEditor(prefix, enabledKey, colorKey) {
@@ -1110,6 +1214,7 @@ function createReticleColorEditor(prefix, enabledKey, colorKey) {
 
     var editor = killStreakEditor.createColorDropdown({
         pickerId: pickerId,
+        forceAbove: prefix === "AbilityIconColor",
         valueId: "#" + prefix + "Value",
         menuId: "#" + prefix + "PickerMenu",
         optionsId: "#" + prefix + "Options",
@@ -1118,8 +1223,8 @@ function createReticleColorEditor(prefix, enabledKey, colorKey) {
         highlightId: "#" + prefix + "Highlight",
         presets: reticleColorPresets.concat("custom"),
         labelForValue: function (value) {
-            return customReticleColorEditor.previewColorFor($(pickerId))
-                || (value === "white" ? reticleFixedColor(value) : parseCustomReticleColor(value));
+            if (customReticleColorEditor.isOpenFor($(pickerId))) return "custom";
+            return value === "white" ? reticleFixedColor(value) : parseCustomReticleColor(value);
         },
         onSelect: function (preset) {
             if (preset === "custom") {
@@ -1135,28 +1240,11 @@ function createReticleColorEditor(prefix, enabledKey, colorKey) {
     return editor;
 }
 
+var abilityIconColorEditor = createReticleColorEditor("AbilityIconColor", abilityIconColorEnabledKey, abilityIconColorKey);
 var statusIconColorEditor = createReticleColorEditor("StatusIconColor", statusIconColorEnabledKey, statusIconColorKey);
 var reloadColorEditor = createReticleColorEditor("ReloadColor", reloadColorEnabledKey, reloadColorKey);
 var healthBarColorEditor = createReticleColorEditor("HealthBarColor", healthBarColorEnabledKey, healthBarColorKey);
 
-// BEGIN HERO COLOR
-function openHemlockHeroColorPicker() {
-    var picker = $("#HemlockHeroColorPicker");
-    if (!picker.enabled || customReticleColorEditor.close(true, picker)) return;
-    var menu = $.GetContextPanel();
-    customReticleColorEditor.open(picker, $("#HemlockHeroColorValue").text, function (color) {
-        cancelPendingReset();
-        heroColor.showColor(menu, color);
-    }, function () {});
-}
-
-function saveHemlockHeroColorToggle() {
-    cancelPendingReset();
-    customReticleColorEditor.close(false, $("#HemlockHeroColorPicker"));
-    heroColor.setEnabled($.GetContextPanel(), $("#HemlockHeroColorToggle").checked);
-}
-
-// END HERO COLOR
 function repositionOpenColorPopups() {
     killStreakEditor.repositionColorMenus();
     customReticleColorEditor.reposition();
@@ -1165,6 +1253,7 @@ function repositionOpenColorPopups() {
 function closeAllColorMenus() {
     var closed = customReticleColorEditor.close();
     closed = killStreakEditor.closeColorMenu() || closed;
+    closed = abilityIconColorEditor.closeColorMenu() || closed;
     closed = statusIconColorEditor.closeColorMenu() || closed;
     closed = healthBarColorEditor.closeColorMenu() || closed;
     return reloadColorEditor.closeColorMenu() || closed;
@@ -1173,6 +1262,7 @@ function closeAllColorMenus() {
 function dismissActiveColorMenu() {
     customReticleColorEditor.close(true);
     killStreakEditor.dismissColorMenu();
+    abilityIconColorEditor.dismissColorMenu();
     statusIconColorEditor.dismissColorMenu();
     reloadColorEditor.dismissColorMenu();
     healthBarColorEditor.dismissColorMenu();
@@ -1190,12 +1280,19 @@ function syncReticleColorPicker(menu, prefix, editor, enabledKey, colorKey) {
     editor.syncLabel(settingsStore.get(menu, colorKey, "stock"));
 }
 
+function syncAbilityIconColor(menu) {
+    syncReticleColorPicker(menu, "AbilityIconColor", abilityIconColorEditor, abilityIconColorEnabledKey, abilityIconColorKey);
+}
+
 function syncStatusIconColor(menu) {
     syncReticleColorPicker(menu, "StatusIconColor", statusIconColorEditor, statusIconColorEnabledKey, statusIconColorKey);
 }
 
 function syncHealthBarColor(menu) {
     syncReticleColorPicker(menu, "HealthBarColor", healthBarColorEditor, healthBarColorEnabledKey, healthBarColorKey);
+    var fill = $("#HealthBarFillToggle");
+    fill.checked = settingsStore.get(menu, healthBarFillKey, false);
+    fill.enabled = $("#HealthBarColorToggle").checked;
 }
 
 function saveReloadColor() {
@@ -1203,6 +1300,13 @@ function saveReloadColor() {
     var menu = $.GetContextPanel();
     settingsStore.set(menu, { [reloadColorEnabledKey]: $("#ReloadColorToggle").checked });
     syncReloadAppearance(menu);
+}
+
+function saveAbilityIconColor() {
+    cancelPendingReset();
+    var menu = $.GetContextPanel();
+    settingsStore.set(menu, { [abilityIconColorEnabledKey]: $("#AbilityIconColorToggle").checked });
+    syncAbilityIconColor(menu);
 }
 
 function saveStatusIconColor() {
@@ -1215,26 +1319,43 @@ function saveStatusIconColor() {
 function saveHealthBarColor() {
     cancelPendingReset();
     var menu = $.GetContextPanel();
-    settingsStore.set(menu, { [healthBarColorEnabledKey]: $("#HealthBarColorToggle").checked });
+    settingsStore.set(menu, {
+        [healthBarColorEnabledKey]: $("#HealthBarColorToggle").checked,
+        [healthBarFillKey]: $("#HealthBarFillToggle").checked
+    });
     syncHealthBarColor(menu);
+}
+
+function setMinimapPreview(menu, enabled) {
+    var hud = minimapLayout.findHud(menu);
+    if (!hud || !hud.IsValid()) return;
+    hud.SetHasClass("HemlockMapPreview", enabled);
+    if (enabled) minimapLayout.apply(hud, minimapLayout.load(hud));
 }
 
 function openSettingsOverlay() {
     if (isSettingsOverlayOpen()) return;
     var menu = $.GetContextPanel();
-    previewHud = minimapLayout.findHud(menu);
-    menu.AddClass("LiveHudPreview");
+    restoreWindowPosition(menu);
+    menu.AddClass("HemlockOpen");
+    setMinimapPreview(menu, true);
     if (!windowDragBound) {
         bindWindowDrag();
         settingsStore.onRestore(menu, function () {
-            if (isSettingsOverlayOpen()) syncSettingsOverlay(menu);
+            if (!isSettingsOverlayOpen()) return;
+            restoreWindowPosition(menu);
+            syncSettingsOverlay(menu);
+            clampWindowAfterLayout();
         });
     }
-    if (previewHud) {
-        previewHud.AddClass("LiveHudPreview");
-        watchEscapeMenu(menu);
+    $.Schedule(0.016, function () {
+        if (menu.IsValid() && isSettingsOverlayOpen()) $("#SettingsOverlay").SetFocus();
+    });
+    if (!minimapSlidersBound) {
+        bindMinimapSliders();
+        bindAbilitySlider(menu, "AbilityIconSize", abilityIconSizeKey, 50);
+        bindAbilitySlider(menu, "AbilityIconOpacity", abilityIconOpacityKey, 0);
     }
-    if (!minimapSlidersBound) bindMinimapSliders();
     syncSettingsOverlay(menu);
     titleLogoWave.sync(activeSettingsTab($("#SettingsShell")));
     watchAspectRatio();
@@ -1242,22 +1363,23 @@ function openSettingsOverlay() {
     clampWindowAfterLayout();
 }
 function closeSettingsOverlay() {
+    if (!isSettingsOverlayOpen()) return;
     stopWindowClamp();
     windowDrag = null;
     var menu = $.GetContextPanel();
     if (menu && menu.IsValid()) {
+        hitMarkerEditor.setCriticalPreview(false);
         closeAllColorMenus();
         cancelPendingReset();
         titleLogoWave.sync(activeSettingsTab($("#SettingsShell")));
         menu.FindChildrenWithClassTraverse("SettingsButtonPressed").forEach(function (panel) {
             panel.RemoveClass("SettingsButtonPressed");
         });
-        menu.RemoveClass("LiveHudPreview");
+        setMinimapPreview(menu, false);
+        menu.RemoveClass("HemlockOpen");
+        $.DispatchEvent("ClientUI_FireOutput", "hemlock:closed");
+        $.DispatchEvent("UIPopupButtonClicked", menu);
     }
-    if (previewHud && previewHud.IsValid()) previewHud.RemoveClass("LiveHudPreview");
-    previewHud = null;
-    if (escapeMenuWatch !== null) $.CancelScheduled(escapeMenuWatch);
-    escapeMenuWatch = null;
 }
 function handleEscapeMenuCancel() {
     if (isSettingsOverlayOpen()) {
@@ -1266,6 +1388,11 @@ function handleEscapeMenuCancel() {
             $("#KillStreakColorPicker").SetFocus();
             return;
         }
+        if (abilityIconColorEditor.closeColorMenu()) {
+            $("#AbilityIconColorPicker").SetFocus();
+            return;
+        }
+
         if (statusIconColorEditor.closeColorMenu()) {
             $("#StatusIconColorPicker").SetFocus();
             return;
@@ -1278,16 +1405,19 @@ function handleEscapeMenuCancel() {
             $("#HealthBarColorPicker").SetFocus();
             return;
         }
-        if (settingsResetButtons.some(function (id) {
-            return $("#" + id).BHasClass("SettingsResetPending");
-        })) {
+        if ($("#SettingsResetButton").BHasClass("SettingsResetPending")) {
             cancelPendingReset();
             return;
         }
         closeSettingsOverlay();
-    } else {
-        $.DispatchEvent("CitadelResumePlaying", $.GetContextPanel());
     }
+}
+
+function savePartyIconVisibility() {
+    cancelPendingReset();
+    settingsStore.set($.GetContextPanel(), {
+        [alwaysShowPartyIconKey]: $("#AlwaysShowPartyIconToggle").checked
+    });
 }
 
 function setHideoutTestingToolsVisible() {

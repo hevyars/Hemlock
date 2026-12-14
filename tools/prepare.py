@@ -20,12 +20,13 @@ FARM_SPAWN_SCRIPT = 'farm-spawn-alerts'
 COMPACT_ASPECT_BUTTON = 'HemlockFourByThreeButton'
 HIT_MARKERS_SCRIPT = 'hit-markers'
 RELOAD_TIMER_SCRIPT = 'reload-timer'
-HERO_COLOR_SCRIPT = 'hero-color'
 VIDEO_SCRIPTS = (SETTINGS_SCRIPT, VIDEO_SETTINGS_SCRIPT)
 GUN_SCRIPTS = (SETTINGS_SCRIPT, HIT_MARKERS_SCRIPT, RELOAD_TIMER_SCRIPT)
-HUD_SCRIPTS = (SETTINGS_SCRIPT, 'swap-hud', 'minimap', 'item-bindings', 'rune-timers', FARM_SPAWN_SCRIPT, 'ultimate-timer',
-               'team-souls-diff', 'rift-timer', 'classic-ability-bars', 'killstreak', 'reticle-icons', HERO_COLOR_SCRIPT,
+SHARED_SCRIPTS = (SETTINGS_SCRIPT, 'swap-hud', 'minimap', 'item-bindings', 'rune-timers', FARM_SPAWN_SCRIPT, 'ultimate-timer',
+               'team-souls-diff', 'rift-timer', 'classic-ability-bars', 'killstreak', 'reticle-icons',
                HIT_MARKERS_SCRIPT)
+HUD_SCRIPTS = (*SHARED_SCRIPTS, 'settings-launcher')
+POPUP_SCRIPTS = (*SHARED_SCRIPTS, RELOAD_TIMER_SCRIPT, 'settings-overlay')
 GUN_LAYOUT = 'ability_hud_elements/element_gun'
 BUTTON_HINT_LAYOUT = 'ability_hud_elements/element_button_hint'
 AIR_MOVE_LAYOUT = 'ability_hud_elements/element_charges'
@@ -44,6 +45,7 @@ SHOP_RECOMMENDED_LAYOUT = 'citadel_shop_mods_recommended'
 SHOP_MOD_VIEW_LAYOUT = 'citadel_shop_mod_view'
 SHOP_TOOLTIP_LAYOUT = 'tooltips/citadel_tooltip_mod_details'
 SWAP_STYLE_LAYOUTS = (
+    'hud_health',
     'hud_quickbuy',
     'citadel_hud_active_player_stats',
     'citadel_hud_player_level',
@@ -52,10 +54,10 @@ SWAP_STYLE_LAYOUTS = (
 )
 HIT_MARKER_LINES = ('TopLeftHitMarker', 'TopRightHitMarker', 'BottomLeftHitMarker', 'BottomRightHitMarker')
 GUN_ONLOAD = 'hitMarkerEditor.attachGun(); startReloadTimer()'
-MENU_SCRIPTS = (*HUD_SCRIPTS, RELOAD_TIMER_SCRIPT, 'settings-overlay')
-SCRIPTS = (*MENU_SCRIPTS, VIDEO_SETTINGS_SCRIPT)
+MENU_SCRIPTS = ('settings-launcher',)
+SCRIPTS = (*POPUP_SCRIPTS, *MENU_SCRIPTS, VIDEO_SETTINGS_SCRIPT, 'party-lane')
 MOD_STYLES = ('settings-overlay', 'classic-ability-bars', 'reload-effect', 'reticle-icons', 'killstreak', 'farm-spawn-alerts',
-              'reticle-color-picker', 'aspect-hud', 'aspect-quickbuy', 'aspect-shop')
+              'reticle-color-picker', 'aspect-hud', 'aspect-quickbuy', 'aspect-shop', 'party-lane')
 MOD_IMAGES = ('settings_close_icon.svg',)
 RELOAD_EFFECT_STYLE = 's2r://panorama/styles/reload-effect.vcss'
 RETICLE_ICON_STYLE = 's2r://panorama/styles/reticle-icons.vcss'
@@ -76,22 +78,8 @@ CLASSIC_BAR_LAYOUTS = (*CLASSIC_PROGRESS_LAYOUTS, *NATIVE_PROGRESS_LAYOUTS, CENT
 HUD_ONLOAD = (
     'swapItemsAndMap.start(); startMinimapLayout(); startItemBindings(); runeTimers.start(); farmSpawnAlerts.start(); '
     'ultimateTimer.start(); teamSoulsDiff.start(); riftTimer.start(); startClassicAbilityBars(); killStreakEditor.start(); '
-    'startReticleColors(); heroColor.start(); startSettingsStorage()'
+    'startReticleColors(); startSettingsOverlay(); startSettingsStorage()'
 )
-HERO_COLOR_BLOCK = re.compile(
-    r'^[ \t]*(?:<!-- |/\* |// )BEGIN HERO COLOR[^\n]*\n(.*?)'
-    r'^[ \t]*(?:<!-- |/\* |// )END HERO COLOR[^\n]*\n?',
-    re.M | re.S,
-)
-
-def hero_color_source(source, include_hero_color):
-    return HERO_COLOR_BLOCK.sub(r'\1' if include_hero_color else '', source)
-
-def select_scripts(scripts, include_hero_color):
-    return scripts if include_hero_color else tuple(name for name in scripts if name != HERO_COLOR_SCRIPT)
-
-def hud_onload(include_hero_color):
-    return HUD_ONLOAD if include_hero_color else HUD_ONLOAD.replace('heroColor.start(); ', '')
 
 def fragment(name):
     return (ROOT / 'src' / name).read_text(encoding='utf-8-sig').strip()
@@ -139,6 +127,24 @@ def include_scripts(layout, scripts, description='styles closing tag'):
         layout, '</styles>', '</styles>\n\t<scripts>\n\t\t' + '\n\t\t'.join(scripts) + '\n\t</scripts>',
         description,
     )
+
+def party_layouts(stock):
+    scripts = script_includes((SETTINGS_SCRIPT, 'party-lane'))
+    party = (stock / 'citadel_party.xml').read_text(encoding='utf-8-sig')
+    popup = (stock / 'popups/popup_join_or_create_party.xml').read_text(encoding='utf-8-sig')
+    for value in ('0', '1'):
+        if ET.fromstring(popup).find(f'.//DropDown[@id="LanePreferenceSelector"]/Label[@id="lanepreference_{value}"][@value="{value}"]') is None:
+            raise ValueError('Unexpected party lane preference selector')
+    party = replace_once(party, '</styles>',
+                         '<include src="s2r://panorama/styles/party-lane.vcss" /></styles>', 'party styles')
+    anchor = '<Button id="JoinCreateParty" onactivate="CitadelShowJoinOrCreatePartyPopup()" oncontextmenu="CitadelCopyPartyCode()" />'
+    party = replace_once(party, anchor, anchor[:-2] + 'hittestchildren="false">' +
+                         fragment('party-lane.xml') + '</Button>', 'native party settings button')
+    party = replace_once(party, '<CitadelParty>', '<CitadelParty onload="partyLane.display()">', 'party root')
+    popup = replace_once(popup, '<PopupJoinOrCreateParty ',
+                         '<PopupJoinOrCreateParty onload="partyLane.observe()" ', 'party settings')
+    return {'citadel_party.xml': include_scripts(party, scripts),
+            'popups/popup_join_or_create_party.xml': include_scripts(popup, scripts)}
 
 def include_overlay_resources(layout, scripts):
     return include_scripts(include_overlay_style(layout), scripts)
@@ -191,16 +197,14 @@ def patch_hud(layout, scripts, onload):
     column = '<Panel id="ClassicBarColumn" hittest="false" hittestchildren="false" />'
     layout = replace_once(layout, crosshair, crosshair + '\n\t\t\t\t\t' + column, 'HUD crosshair')
     status = '<CitadelStatusEffect id="StatusEffects" class="under_reticle" display_location="healthbar" max_modifiers="6" />'
-    layout = replace_once(layout, status, status + '\n' + fragment('item-row.xml'), 'under-reticle status effects')
+    layout = replace_once(layout, status, fragment('item-row.xml'), 'under-reticle status effects')
+    bottom_left_status = '<CitadelStatusEffect id="StatusEffects" display_location="bottom_left" />'
+    layout = replace_once(layout, bottom_left_status, '', 'bottom-left status effects')
     escape_menu = '<CitadelHudEscapeMenu id="EscapeMenu" />'
     menu_mirror = ET.fromstring(fragment('window.xml')).find('.//CitadelSettingsSlider[@id="MenuAspectRatioMirror"]')
     menu_mirror.set('id', 'HudAspectRatioMirror')
-    mirrors = [
-        ET.tostring(menu_mirror, encoding='unicode').strip(),
-        '<CitadelSettingsColorSlider id="HudCrosshairColor" class="SettingsMirror" '
-        'convar="citadel_crosshair_color" hittest="false" hittestchildren="false" />',
-    ]
-    layout = replace_once(layout, escape_menu, '\n\t\t'.join([*mirrors, escape_menu]), 'HUD escape menu')
+    aspect_mirror = ET.tostring(menu_mirror, encoding='unicode').strip()
+    layout = replace_once(layout, escape_menu, f'{aspect_mirror}\n\t\t{escape_menu}', 'HUD escape menu')
     return replace_once(
         layout, '<CitadelHud class="WindowRoot"',
         f'<CitadelHud class="WindowRoot HudSettingsRoot" onload="{onload}"',
@@ -239,6 +243,8 @@ def patch_classic_bar(layout, name):
 
 def patch_minimap(layout):
     layout = include_overlay_style(layout)
+    player = '<Panel id="LocalSpecularImage" />'
+    layout = replace_once(layout, player, player + '\n' + fragment('enemy-health.xml'), 'minimap player ring')
     anchor = '<Panel class="HudMinimap" hittest="true">'
     return replace_once(layout, anchor, anchor + '\n' + fragment('rune-timers.xml'), 'minimap root')
 
@@ -384,20 +390,16 @@ def main():
     parser.add_argument('--item-layouts', nargs='+', type=Path, default=[], help='locally decompiled item layouts')
     parser.add_argument('--classic-bars-stock', required=True, type=Path, help='directory containing the stock ability HUD, button hint and center modifier layouts')
     parser.add_argument('--output', type=Path, default=ROOT / 'build' / 'source')
-    parser.add_argument('--without-hero-color', action='store_true', help='omit the Hero Model feature')
     args = parser.parse_args()
-    include_hero_color = not args.without_hero_color
     layout = args.layout.read_text(encoding='utf-8-sig')
     root = ET.fromstring(layout)
     if 'HudSettingsButton' in layout or 'SettingsOverlay' in layout:
         raise ValueError('Input already contains the settings overlay; use an unmodified game layout')
     if root.find('scripts') is not None:
         raise ValueError('Stock escape menu already has scripts; review the new game layout')
-    hud_scripts = script_includes(select_scripts(HUD_SCRIPTS, include_hero_color))
-    layout = include_overlay_resources(layout, script_includes(select_scripts(MENU_SCRIPTS, include_hero_color)))
+    hud_scripts = script_includes(HUD_SCRIPTS)
+    layout = include_overlay_resources(layout, script_includes(MENU_SCRIPTS))
     layout = replace_once(layout, '</styles>', f'\t{KILLSTREAK_STYLE}\n\t</styles>', 'escape menu styles closing tag')
-    layout = replace_once(layout, 'oncancel="CitadelResumePlaying()"', 'oncancel="handleEscapeMenuCancel()"', 'escape cancellation handler')
-    layout = replace_once(layout, 'action="MenuBack" onactivate="CitadelResumePlaying()"', 'action="MenuBack" onactivate="handleEscapeMenuCancel()"', 'MenuBack handler')
     marker = '<Button id="changehero" class="nav_menu_item primary"'
     layout = replace_once(
         layout, marker,
@@ -412,12 +414,17 @@ def main():
     layout = replace_once(layout, marker, '\n\t\t\t\t</Panel>' + marker, 'end of left menu')
     marker = '<Panel class="SettingsRow">'
     layout = replace_once(layout, marker, fragment('menu-button.xml') + '\n\t\t\t\t\t' + marker, 'settings row')
-    window = hero_color_source(fragment('window.xml'), include_hero_color)
-    layout = replace_once(layout, '</CitadelHudEscapeMenu>', window + '\n\t</CitadelHudEscapeMenu>',
-                          'escape menu root closing tag')
     layouts = {
+        **party_layouts(args.classic_bars_stock),
         'hud_escape_menu.xml': layout,
-        'hud.xml': patch_hud(args.hud.read_text(encoding='utf-8-sig'), hud_scripts, hud_onload(include_hero_color)),
+        'popups/hemlock.xml': include_overlay_resources(
+            '<root><styles><include src="s2r://panorama/styles/citadel_base_styles.vcss" />'
+            + KILLSTREAK_STYLE + '</styles>'
+            '<Panel class="PopupPanel HemlockPopup" popupbackground="none" acceptsfocus="true" '
+            'onload="openSettingsOverlay()" oncancel="handleEscapeMenuCancel()">'
+            + fragment('window.xml') + '</Panel></root>', script_includes(POPUP_SCRIPTS),
+        ),
+        'hud.xml': patch_hud(args.hud.read_text(encoding='utf-8-sig'), hud_scripts, HUD_ONLOAD),
         'hud_minimap.xml': patch_minimap(args.minimap.read_text(encoding='utf-8-sig')),
         f'{TOP_BAR_LAYOUT}.xml': patch_top_bar(args.top_bar.read_text(encoding='utf-8-sig')),
         f'{TOP_BAR_PLAYER_LAYOUT}.xml': patch_top_bar_player(args.top_bar_player.read_text(encoding='utf-8-sig')),
@@ -485,20 +492,14 @@ def main():
         path.write_text(patched, encoding='utf-8')
     for directory, resources in (
         ('styles', (ROOT / 'src' / f'{name}.vcss' for name in MOD_STYLES)),
-        ('scripts', (ROOT / 'src' / f'{name}.vts' for name in select_scripts(SCRIPTS, include_hero_color))),
+        ('scripts', (ROOT / 'src' / f'{name}.vts' for name in SCRIPTS)),
         ('images', (ROOT / 'src' / 'images' / name for name in MOD_IMAGES)),
     ):
         destination = target / directory
         destination.mkdir(parents=True, exist_ok=True)
         for path in resources:
             output_path = destination / path.name
-            if path.stem == 'settings-overlay':
-                source = path.read_text(encoding='utf-8-sig')
-                output_path.write_text(hero_color_source(source, include_hero_color), encoding='utf-8')
-            else:
-                shutil.copyfile(path, output_path)
-    if not include_hero_color:
-        (target / 'scripts' / f'{HERO_COLOR_SCRIPT}.vts').unlink(missing_ok=True)
+            shutil.copyfile(path, output_path)
     print(f'Prepared source in {output}; no compiled addon was produced.')
 
 if __name__ == '__main__':

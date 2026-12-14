@@ -1,0 +1,4 @@
+<Panel id="EnemyHealthRing" hittest="false" hittestchildren="false" onload="$.DispatchEvent('ClientUI_FireOutput', 'hemlock:markerReady')">
+    <Panel id="EnemyHealthTrack" />
+    <Panel id="EnemyHealthArc" />
+</Panel>

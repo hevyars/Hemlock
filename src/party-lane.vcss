@@ -1,0 +1,64 @@
+.PartyList #JoinCreateParty {
+    background-image: none;
+    wash-color: none;
+}
+.PartyList #JoinCreateParty.AlwaysShowPartyIcon,
+.ShowEscapeMenu .PartyList #JoinCreateParty:enabled {
+    opacity: 1;
+}
+.ShowEscapeMenu .PartyList #JoinCreateParty:hover:enabled {
+    brightness: 1;
+}
+#JoinCreateParty:hover:enabled #HemlockLaneIcon {
+    brightness: 2;
+    opacity: 1;
+}
+#HemlockLaneIcon {
+    align: center center;
+    width: 36px;
+    height: 36px;
+    background-image: url("s2r://panorama/images/icons/icon_party_settings.vsvg");
+    background-size: 100% 100%;
+    wash-color: #77736B;
+    opacity: 0.3;
+    transition-property: opacity, brightness;
+    transition-duration: 0.15s;
+    transition-timing-function: ease-in-out;
+}
+#HemlockLaneMark {
+    /* Center the mark on the native 36px icon's gear. */
+    align: right bottom;
+    margin-bottom: 4px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    overflow: clip;
+    background-color: #191714;
+}
+#HemlockLaneGlyph {
+    align: center center;
+    width: 10px;
+    height: 10px;
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: contain;
+}
+#HemlockLaneMark .HemlockLaneStroke {
+    visibility: collapse;
+    align: center center;
+    width: 12px;
+    height: 2px;
+    background-color: #ff5959;
+    transform: rotateZ(45deg);
+}
+#HemlockLaneMark #HemlockLaneBackStroke {
+    transform: rotateZ(-45deg);
+}
+#JoinCreateParty.Balanced .HemlockLaneStroke {
+    visibility: visible;
+}
+#JoinCreateParty.WithParty #HemlockLaneGlyph {
+    width: 12px;
+    background-image: url("s2r://panorama/images/icons/icon_checkmark.vsvg");
+    wash-color: #62ed89;
+}

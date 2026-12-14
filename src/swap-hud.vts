@@ -1,3 +1,21 @@
+var hideItemGridKey = "hud.hideItemGrid";
+
+function saveHideItemGrid() {
+    cancelPendingReset();
+    var menu = $.GetContextPanel();
+    settingsStore.set(menu, { [hideItemGridKey]: $("#HideItemGridToggle").checked });
+    swapItemsAndMap.apply(minimapLayout.findHud(menu));
+}
+
+var hideInvestmentBarsKey = "hud.hideInvestmentBars";
+
+function saveHideInvestmentBars() {
+    cancelPendingReset();
+    var menu = $.GetContextPanel();
+    settingsStore.set(menu, { [hideInvestmentBarsKey]: $("#HideInvestmentBarsToggle").checked });
+    swapItemsAndMap.apply(minimapLayout.findHud(menu));
+}
+
 var swapItemsAndMap = (function () {
     var setting = "hud.swapItemsAndMap";
 
@@ -5,8 +23,20 @@ var swapItemsAndMap = (function () {
         return settingsStore.get(panel, setting, 0) === 1;
     }
 
+    function coverJarSeam(hud) {
+        var level = hud.FindChildTraverse("gold_and_ap_container");
+        var fill = level && level.FindChildTraverse("SoulsFill");
+        if (!fill || fill.FindChildTraverse("HemlockJarNeck")) return;
+        // Keep the correction inside the native fill so it follows progress and opacity.
+        var neck = $.CreatePanel("Panel", fill, "HemlockJarNeck");
+        neck.hittest = false;
+    }
+
     function apply(hud) {
         if (!hud || !hud.IsValid()) return;
+        coverJarSeam(hud);
+        hud.SetHasClass("HideItemGrid", settingsStore.get(hud, hideItemGridKey, false));
+        hud.SetHasClass("HideInvestmentBars", settingsStore.get(hud, hideInvestmentBarsKey, false));
         var enabled = isEnabled(hud);
         if (hud.BHasClass("SwapItemsAndMap") === enabled) return;
         hud.SetHasClass("SwapItemsAndMap", enabled);

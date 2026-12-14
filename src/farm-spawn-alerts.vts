@@ -20,7 +20,7 @@ var farmSpawnAlerts = (function () {
     }
 
     function showBlocked(alerts) {
-        return (findClass(alerts, "ShowEscapeMenu") && !findClass(alerts, "LiveHudPreview"))
+        return findClass(alerts, "ShowEscapeMenu")
             || findClass(alerts, "wants_scoreboard")
             || findClass(alerts, "deathReplayActive")
             || findClass(alerts, "gScoreboardOpen")
@@ -54,8 +54,8 @@ var farmSpawnAlerts = (function () {
             }
         }
 
-        function update() {
-            if (!settingsStore.get(hud, setting, defaultEnabled)) {
+        function update(panel, enabled) {
+            if (!enabled) {
                 pending = null;
                 hide();
                 return false;
@@ -115,7 +115,7 @@ var farmSpawnAlerts = (function () {
             return next < spawns.length && spawns[next].time - time <= 3 ? 0.05 : 1;
         }
 
-        settingsStore.pollWhileEnabled(hud, [setting], 0.2, update);
+        settingsStore.pollToggle(hud, setting, defaultEnabled, 0.2, update);
     }
 
     function normalizeAnnouncement(text) {
@@ -131,8 +131,7 @@ var farmSpawnAlerts = (function () {
                 normalizeAnnouncement($.Localize(token, announcements)));
         });
 
-        function update() {
-            var enabled = settingsStore.get(announcements, setting, defaultEnabled);
+        function update(panel, enabled) {
             if (!toastManager || !toastManager.IsValid()) toastManager = announcements.FindChildTraverse("ToastManager");
             if (toastManager && toastManager.GetChildCount() === 0) return enabled ? 0.1 : false;
 
@@ -151,7 +150,7 @@ var farmSpawnAlerts = (function () {
             return enabled ? (toasts.length ? 0.05 : 0.1) : false;
         }
 
-        settingsStore.pollWhileEnabled(announcements, [setting], 0.1, update);
+        settingsStore.pollToggle(announcements, setting, defaultEnabled, 0.1, update);
     }
 
     return { setting: setting, defaultEnabled: defaultEnabled, start: start, startRiftAnnouncements: startRiftAnnouncements };

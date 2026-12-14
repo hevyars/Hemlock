@@ -4,31 +4,146 @@
     visibility: collapse;
     z-index: 101;
 }
-#EscapeMenu.LiveHudPreview > #SettingsOverlay { visibility: visible; }
+.HemlockPopup {
+    width: 100%;
+    height: 100%;
+    background-color: #0000;
+}
+.HemlockPopup.HemlockOpen > #SettingsOverlay { visibility: visible; }
 
-/* Keep Escape active for input while showing the gameplay HUD behind the editor. */
-CitadelHudEscapeMenu#EscapeMenu.LiveHudPreview { background-color: #0000; }
-#EscapeMenu.LiveHudPreview > #EscapeBackground,
-#EscapeMenu.LiveHudPreview > #LeftStripeBlur,
-#EscapeMenu.LiveHudPreview > #LeftStripe,
-#EscapeMenu.LiveHudPreview > #RightSideBlur,
-#EscapeMenu.LiveHudPreview > #RightSide,
-#EscapeMenu.LiveHudPreview > #PrivilegedFeatures,
-#EscapeMenu.LiveHudPreview > #EscapeButton { visibility: collapse; }
+/* Keep the stroke inside the native marker even when its bounds are clipped. */
+#EnemyHealthRing {
+    opacity: 0;
+    width: 100%;
+    height: 100%;
+    align: center center;
+    z-index: 3;
+}
+.ShowEnemyHealthRings .player.enemy:not(.PlayerDead) #EnemyHealthRing { opacity: 1; }
+/* Cancel both native Tab scales (including enlarge_entry) on hero markers only. */
+.ShowEnemyHealthRings #hud_minimap .map_button.player {
+    transform: scaleY(1) scaleX(1);
+    transition-property: opacity;
+}
+/* Hide the whole marker before the engine resizes an inactive entry.
+   Leave layout intact so the next sighting can reuse the same panel. */
+.ShowEnemyHealthRings #hud_minimap .map_button.player.enemy:not(.active) {
+    transition-property: opacity;
+    transition-duration: 0s;
+    opacity: 0;
+}
+#hud_minimap .map_button.player.enemy.PlayerDead > #MainImage,
+.ShowEnemyHealthRings .map_button.player.enemy.HemlockPendingDeath:not(.PlayerDead) > #MainImage,
+.ShowEnemyHealthRings .map_button.player.enemy.HemlockPendingDeath:not(.PlayerDead) > #EnemyHealthRing,
+.ShowEnemyHealthRings #hud_minimap .map_button.player.enemy:not(.active) > #MainImage,
+.ShowEnemyHealthRings #hud_minimap .map_button.player.enemy:not(.active) > #BackgroundImage,
+.ShowEnemyHealthRings #hud_minimap .map_button.player.enemy:not(.active) > #EnemyHealthRing {
+    visibility: collapse;
+}
+/* Preserve the pre-Tab icon scale in the game's zoomed minimap mode. */
+.useZoomedMinimap .ShowEnemyHealthRings #minimap_persp.gScoreboardOpen .map_button.player,
+.ShowEnemyHealthRings.useZoomedMinimap #minimap_persp.gScoreboardOpen .map_button.player,
+.ShowEnemyHealthRings .useZoomedMinimap #minimap_persp.gScoreboardOpen .map_button.player {
+    pre-transform-scale2d: 0.3;
+}
+.useZoomedMinimap .ShowEnemyHealthRings #minimap_persp.gScoreboardOpen #hud_minimap.zoomLevel9 .map_button.player,
+.useZoomedMinimap .ShowEnemyHealthRings #minimap_persp.gScoreboardOpen #hud_minimap.zoomLevel10 .map_button.player,
+.useZoomedMinimap .ShowEnemyHealthRings #minimap_persp.gScoreboardOpen #hud_minimap.zoomLevel11 .map_button.player,
+.ShowEnemyHealthRings.useZoomedMinimap #minimap_persp.gScoreboardOpen #hud_minimap.zoomLevel9 .map_button.player,
+.ShowEnemyHealthRings.useZoomedMinimap #minimap_persp.gScoreboardOpen #hud_minimap.zoomLevel10 .map_button.player,
+.ShowEnemyHealthRings.useZoomedMinimap #minimap_persp.gScoreboardOpen #hud_minimap.zoomLevel11 .map_button.player,
+.ShowEnemyHealthRings .useZoomedMinimap #minimap_persp.gScoreboardOpen #hud_minimap.zoomLevel9 .map_button.player,
+.ShowEnemyHealthRings .useZoomedMinimap #minimap_persp.gScoreboardOpen #hud_minimap.zoomLevel10 .map_button.player,
+.ShowEnemyHealthRings .useZoomedMinimap #minimap_persp.gScoreboardOpen #hud_minimap.zoomLevel11 .map_button.player {
+    pre-transform-scale2d: 0.2;
+}
+/* Keep the ring laid out while the scoreboard is open. */
+.wants_scoreboard #hud_minimap #EnemyHealthRing,
+.gScoreboardOpen #hud_minimap #EnemyHealthRing,
+#minimap_persp.gScoreboardOpen #EnemyHealthRing { opacity: 0; }
 
-.ShowEscapeMenu.HudSettingsRoot.LiveHudPreview .HudCore,
-.ShowEscapeMenu .HudSettingsRoot.LiveHudPreview .HudCore { opacity: 1; }
-.HudSettingsRoot.LiveHudPreview #CitadelHudHideout .BottomLeft,
-.HudSettingsRoot.LiveHudPreview #CitadelPartyContainer { visibility: collapse; }
+/* The portrait can clear before the marker loses .active. Never leave a
+   solid team-colored disk behind it. Tab retains a hollow team outline. */
+.ShowEnemyHealthRings #hud_minimap .map_button.player.enemy:not(.PlayerDead) #BackgroundImage {
+    background-color: #0000;
+}
+.ShowEnemyHealthRings #minimap_persp.gScoreboardOpen #hud_minimap .map_button.player.enemy:not(.PlayerDead) #BackgroundImage {
+    border: 2px solid colorEnemy;
+}
 
-.connectedToHeroTesting.HudSettingsRoot.LiveHudPreview #minimap_persp,
-.connectedToHeroTesting .HudSettingsRoot.LiveHudPreview #minimap_persp { visibility: visible; }
+/* Fit the native 24 x 26 skull inside the circular marker without cropping. */
+#hud_minimap .map_button.player.PlayerDead #DeathImage {
+    align: center center;
+    background-size: 92.31% 100%;
+    background-position: 50% 50%;
+    background-repeat: no-repeat;
+}
+
+/* Release the entire marker on the first HP sample. The animation expires
+   independently if the top bar cannot supply health or scripts stop. */
+.ShowEnemyHealthRings .map_button.player.enemy:not(.HemlockMarkerReady) {
+    animation-name: HemlockWaitForHealth;
+    animation-duration: 0.10s;
+    animation-iteration-count: 1;
+}
+.ShowEnemyHealthRings .map_button.player.enemy.PlayerDead,
+.ShowEnemyHealthRings.gScoreboardOpen .map_button.player.enemy,
+.ShowEnemyHealthRings .gScoreboardOpen .map_button.player.enemy {
+    animation-name: none;
+}
+@keyframes 'HemlockWaitForHealth' {
+    0% { opacity: 0; }
+    100% { opacity: 0; }
+}
+#EnemyHealthTrack, #EnemyHealthArc {
+    width: 100%;
+    height: 100%;
+    align: center center;
+    border-radius: 50px;
+}
+#EnemyHealthTrack { border: 3px solid #aeb8be; }
+.player.HemlockHealthKnown #EnemyHealthTrack { border: 3px solid #250e11; }
+#EnemyHealthArc {
+    opacity: 0;
+    border: 3px solid #49f879;
+    clip: radial(50% 50%, 0deg, 359.99deg);
+}
+
+/* Vertical offsets are set directly on the native ability panels. */
+.HudSettingsRoot.HemlockCompactAbilities #hud_signature .ability_container #button_container {
+    horizontal-align: center;
+    margin-left: -6px;
+    margin-right: -6px;
+}
+
+/* Preview the native map without overriding its saved size or backdrop opacity. */
+.connectedToHeroTesting.HudSettingsRoot.HemlockMapPreview #minimap_persp,
+.connectedToHeroTesting .HudSettingsRoot.HemlockMapPreview #minimap_persp { visibility: visible; }
+.HudSettingsRoot.HemlockMapPreview.InHideout #minimap_persp,
+.HudSettingsRoot.HemlockMapPreview.HideoutViewing #minimap_persp,
+.InHideout .HudSettingsRoot.HemlockMapPreview #minimap_persp,
+.HideoutViewing .HudSettingsRoot.HemlockMapPreview #minimap_persp {
+    visibility: visible;
+    opacity: 1;
+    pre-transform-scale2d: 1;
+    wash-color: #FFFFFF;
+}
+
 #minimap_frame.MinimapBackdropHidden { world-blur: none; }
 
 /* The view glow is clipped at the minimap bounds. The player marker shows facing on its own. */
 #hud_minimap .client_cone_fov > #MainImage { opacity: 0; }
 
 .HudSettingsRoot #minimap_persp { overflow: render; }
+/* The outer map uses pre-transform-scale2d for instant Tab zoom.
+   Keep the native fades, but do not animate the scale. */
+.HudSettingsRoot.HemlockTabZoom #minimap_persp {
+    transition-property: opacity, wash-color;
+}
+/* Native cropped map switches to 380px on Tab. Match the outer scale immediately. */
+.HudSettingsRoot.HemlockTabZoom #minimap_persp:not(.gMinimapTargeting) #hud_minimap {
+    transition-duration: 0s;
+}
 .HudSettingsRoot #minimap_hints {
     width: fit-children;
     max-width: 90%;
@@ -81,6 +196,28 @@ CitadelHudEscapeMenu#EscapeMenu.LiveHudPreview { background-color: #0000; }
 .invert_map #RuneTimers Label { transform: rotateZ(180deg); }
 .RuneSoon Label { color: #ffd27a; }
 .RuneImminent Label { color: #ff9b8a; }
+
+.LocalIconSize50 .map_button.player.localplayer { pre-transform-scale2d: 0.5; }
+.LocalIconSize55 .map_button.player.localplayer { pre-transform-scale2d: 0.55; }
+.LocalIconSize60 .map_button.player.localplayer { pre-transform-scale2d: 0.6; }
+.LocalIconSize65 .map_button.player.localplayer { pre-transform-scale2d: 0.65; }
+.LocalIconSize70 .map_button.player.localplayer { pre-transform-scale2d: 0.7; }
+.LocalIconSize75 .map_button.player.localplayer { pre-transform-scale2d: 0.75; }
+.LocalIconSize80 .map_button.player.localplayer { pre-transform-scale2d: 0.8; }
+.LocalIconSize85 .map_button.player.localplayer { pre-transform-scale2d: 0.85; }
+.LocalIconSize90 .map_button.player.localplayer { pre-transform-scale2d: 0.9; }
+.LocalIconSize95 .map_button.player.localplayer { pre-transform-scale2d: 0.95; }
+
+.EnemyIconSize105 .map_button.player.enemy:not(.localplayer) { pre-transform-scale2d: 1.05; }
+.EnemyIconSize110 .map_button.player.enemy:not(.localplayer) { pre-transform-scale2d: 1.1; }
+.EnemyIconSize115 .map_button.player.enemy:not(.localplayer) { pre-transform-scale2d: 1.15; }
+.EnemyIconSize120 .map_button.player.enemy:not(.localplayer) { pre-transform-scale2d: 1.2; }
+.EnemyIconSize125 .map_button.player.enemy:not(.localplayer) { pre-transform-scale2d: 1.25; }
+.EnemyIconSize130 .map_button.player.enemy:not(.localplayer) { pre-transform-scale2d: 1.3; }
+.EnemyIconSize135 .map_button.player.enemy:not(.localplayer) { pre-transform-scale2d: 1.35; }
+.EnemyIconSize140 .map_button.player.enemy:not(.localplayer) { pre-transform-scale2d: 1.4; }
+.EnemyIconSize145 .map_button.player.enemy:not(.localplayer) { pre-transform-scale2d: 1.45; }
+.EnemyIconSize150 .map_button.player.enemy:not(.localplayer) { pre-transform-scale2d: 1.5; }
 
 .ShowMinimapMidBossTimer .map_button.mid_boss #NextSpawnTimer .midboss_timer { opacity: 0; }
 .HudSettingsRoot #RejuvenatorCharges > #RejuvenatorTimer:not(.has_rejuv) { opacity: 0; }
@@ -189,10 +326,14 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
 }
 
 @define settingsWindowWidth: 640px;
-/* The transparent 1px window edge completes the 18px outer inset. */
+/* Keep the 100%-wide window unpadded. Its 1px edge plus 17px
+   inside each row gives an 18px inset without widening the window. */
 @define settingsWindowInset: 17px;
-@define settingsWindowRightInset: 19px;
-@define settingsWindowBottomInset: 14px;
+/* Centered checkboxes and tracks leave 3px and 5px inside their rows. */
+@define settingsCheckboxBottomInset: 14px;
+@define settingsTrackBottomInset: 12px;
+@define settingsColumnGap: 16px;
+@define settingsControlGap: 8px;
 @define settingsTitleHeight: 44px;
 @define settingsCheckboxSize: 18px;
 @define settingsSliderHeight: 22px;
@@ -222,7 +363,7 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
     font-family: sans; font-weight: bold; text-shadow: none; text-transform: uppercase;
 }
 #SettingsTitleBar {
-    width: 100%; height: settingsTitleHeight; padding-right: settingsWindowRightInset;
+    width: 100%; height: settingsTitleHeight; padding-right: settingsWindowInset;
     margin-top: 7px;
     flow-children: right;
 }
@@ -232,6 +373,7 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
 }
 .SettingsIcon { width: 16px; height: 16px; vertical-align: center; }
 #SettingsTitleLogo {
+    width: fit-children; height: fit-children;
     flow-children: right;
     vertical-align: center;
     /* Align the first painted edge of the H with the tabs. */
@@ -243,7 +385,7 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
     vertical-align: center;
 }
 #SettingsTitleHem {
-    color: #858585;
+    color: settingsTextColor;
 }
 #SettingsTitleLock {
     width: fit-children;
@@ -261,17 +403,18 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
 #SettingsTitleLock.TitleLockWaveActive > .SettingsTitleLockSlice.TitleLockSliceVisible { opacity: 1; }
 #SettingsWindow { overflow: clip; }
 #SettingsTitleBar, #SettingsDragHandle { overflow: noclip; }
+#SettingsCloseButton, #SettingsResetRow { margin-right: 2px; }
 #SettingsCloseButton {
     width: 24px; height: 24px; vertical-align: center;
     border: 0px; border-radius: 0px; box-shadow: none;
 }
-#SettingsCloseButton .SettingsIcon { horizontal-align: center; }
+#SettingsCloseButton .SettingsIcon { horizontal-align: center; wash-color: settingsInactiveTab; }
 #SettingsCloseButton:hover .SettingsIcon { brightness: 1.3; }
 
 #SettingsWindowBody { width: 100%; height: fit-children; flow-children: down; }
 #SettingsTabs {
     width: 100%; height: fit-children; flow-children: right;
-    padding: 0px settingsWindowRightInset 4px settingsWindowInset;
+    padding: 0px settingsWindowInset 4px settingsWindowInset;
 }
 .SettingsTabGroup { width: fit-children; height: fit-children; flow-children: right; }
 .SettingsTabRow { width: fit-children; height: fit-children; }
@@ -288,14 +431,17 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
 #SettingsTabs #SettingsGeneralTab { padding-right: 5px; }
 #SettingsTabs .SettingsTabButton,
 #SettingsCloseButton,
-.SettingsResetButton { background-color: #222222; }
+.SettingsResetButton,
+#PreviewCriticalHitButton { background-color: #222222; }
 #SettingsTabs .SettingsTabButton:hover,
 #SettingsTabs .SettingsTabButton:focus,
 #SettingsCloseButton:hover,
 .SettingsResetButton:hover,
-.SettingsResetButton:focus { background-color: #2B2B2B; }
+.SettingsResetButton:focus,
+#PreviewCriticalHitButton:hover,
+#PreviewCriticalHitButton:focus { background-color: #2B2B2B; }
 .SettingsGeneralSelected #SettingsTabs #SettingsGeneralTab { background-color: settingsAccent; }
-.SettingsMinimapSelected #SettingsTabs #SettingsMinimapTab { background-color: #8C5F39; }
+.SettingsMinimapSelected #SettingsTabs #SettingsMinimapTab { background-color: minimapAccent; }
 .SettingsInterfaceSelected #SettingsTabs #SettingsInterfaceTab { background-color: #7E5999; }
 #SettingsTabs .SettingsTabLabel {
     width: fit-children; vertical-align: center;
@@ -311,7 +457,9 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
 .SettingsTabButton:hover .SettingsTabLabel,
 .SettingsTabButton:focus .SettingsTabLabel,
 .SettingsResetButton:hover .SettingsResetLabel,
-.SettingsResetButton:focus .SettingsResetLabel { brightness: 1.35; }
+.SettingsResetButton:focus .SettingsResetLabel,
+#PreviewCriticalHitButton:hover Label,
+#PreviewCriticalHitButton:focus Label { brightness: 1.35; }
 
 .SettingsButtonPressed {
     animation-name: SettingsButtonPress;
@@ -336,9 +484,11 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
 }
 .SettingsResetButton.SettingsResetPending:hover,
 .SettingsResetButton.SettingsResetPending:focus { background-color: #70433F; }
+.SettingsResetButton Label { color: settingsInactiveTab; }
+#PreviewCriticalHitButton Label { color: #A89F8F; }
 .SettingsResetButton Label {
     width: fit-children; vertical-align: center; text-align: left; white-space: nowrap;
-    color: #A89F8F; font-size: 17px;
+    font-size: 17px;
 }
 .SettingsResetPrompt { visibility: collapse; }
 .SettingsResetPending .SettingsResetPrompt { visibility: visible; color: #E4AEAA; }
@@ -347,7 +497,7 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
 #SettingsContent { width: 100%; height: fit-children; }
 .SettingsPane {
     width: 100%; height: fit-children; visibility: collapse;
-    padding: 4px settingsWindowRightInset settingsWindowBottomInset settingsWindowInset;
+    padding: 4px settingsWindowInset settingsCheckboxBottomInset;
     flow-children: down;
 }
 .SettingsGeneralSelected #SettingsGeneralPane,
@@ -370,59 +520,54 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
 }
 .SettingsOptionGroup:last-child .SettingsOptionGroupContent { padding-bottom: 0px; }
 #GeneralHudRow,
-#HealthBarColorRow,
-#CrosshairCooldownSettings { flow-children: right; }
+#HealthKillStreakRow,
+#BottomBarRow,
+#CrosshairItemsRow,
+#MapIndicatorsRow,
+#CrosshairCooldownRow { flow-children: right; }
+#HealthKillStreakRow > .SettingsOptionColumn { vertical-align: top; }
+/* General ends with a full-height color picker. */
+#SettingsGeneralPane { padding-bottom: settingsWindowInset; }
+#SettingsInterfacePane { padding-bottom: settingsTrackBottomInset; }
+#BottomBarRow { width: 100%; height: fit-children; }
+/* Center the first 16px caption against the 24px Hide Item Grid row. */
+#BottomBarSliders,
+#SettingsMinimapPane .SettingsOptionGroupContent > .SettingsRowControl:first-child { margin-top: 4px; }
+#CrosshairItemsRow > .ToggleSetting { width: fill-parent-flow(1); margin-bottom: 0px; }
+#CrosshairItemsRow > .ToggleSetting:first-child { margin-right: settingsColumnGap; }
+#HealthKillStreakRow > .SettingsOptionColumn,
+#BottomBarRow > .SettingsOptionColumn,
+#MapIndicatorsRow > .SettingsOptionColumn,
 #GeneralHudRow > .SettingsOptionColumn,
-#CrosshairCooldownSettings > .SettingsCooldownColumn {
+#CrosshairCooldownRow > .SettingsCooldownColumn {
     width: fill-parent-flow(1); height: fit-children; flow-children: down;
 }
+#BottomBarVisibility,
+#MapIndicatorsRow > .SettingsOptionColumn:first-child,
 #GeneralHudColumn,
-#HealthBarColorToggle,
-#ReloadSettingsColumn { margin-right: 16px; }
-#GeneralHudRow, #HealthBarColorRow { width: 100%; height: fit-children; }
-#HealthBarSettings { width: 100%; height: fit-children; flow-children: down; margin-top: 6px; }
-#HealthBarColorRow > #HealthBarColorToggle,
-#HealthBarColorRow > #HealthBarColorPicker { width: fill-parent-flow(1); vertical-align: center; }
+#HealthBarSettings,
+#ReloadSettingsColumn { margin-right: settingsColumnGap; }
+#GeneralHudRow, #AbilityIconColorRow, #HealthKillStreakRow { width: 100%; height: fit-children; }
+#HealthKillStreakRow { margin-top: 6px; }
+#HealthBarColorToggle, #HealthBarFillToggle, #DisableKillStreakAnimations { margin-bottom: settingsControlGap; }
+#AbilityIconColorRow { flow-children: down; }
+#AbilityIconColorToggle { margin-bottom: settingsControlGap; }
 .SettingsRowControl { width: 100%; flow-children: down; margin-bottom: 12px; }
 .SettingsRowControl:last-child { margin-bottom: 0px; }
-/* BEGIN HERO COLOR */
-#HemlockHeroColor { visibility: collapse; }
-.connectedToHeroTesting #HemlockHeroColor { visibility: visible; }
-#HemlockHeroColorRow { width: 100%; flow-children: right; }
-#HemlockHeroColorRow .SettingName {
-    font-size: 13px; color: settingsTextColor; vertical-align: center; margin-right: 5px;
-}
-#HemlockHeroColorRow TextEntry {
-    height: 24px; padding: 2px 4px; background-color: settingsTrackBackground;
-    color: settingsTextColor; font-size: 13px; margin-right: 8px;
-    border: 1px solid settingsDivider;
-}
-#HemlockHeroOpacity { width: 36px; }
-#HemlockHeroColorPicker { width: 180px; flow-children: right; margin-right: 8px; }
-#HemlockHeroColorSwatch { width: 12px; height: 12px; vertical-align: center; margin: 0px 5px 0px 8px; }
-#HemlockHeroColorPicker Label { horizontal-align: left; }
-.HemlockHeroColorButton {
-    width: fill-parent-flow(1); height: 24px; margin-right: 4px;
-    background-color: settingsTrackBackground;
-}
-.HemlockHeroColorButton:enabled:hover, .HemlockHeroColorButton:enabled:focus { brightness: 1.4; }
-.HemlockHeroColorButton:disabled, #HemlockHeroOpacity:disabled { opacity: 0.45; }
-.HemlockHeroColorButton Label {
-    font-size: 13px; color: settingsTextColor; align: center center;
-}
-/* END HERO COLOR */
 .SettingInfo { width: 100%; min-height: 16px; flow-children: right; }
 .SettingInfo Label { color: settingsTextColor; font-size: 11px; vertical-align: center; }
 .SettingInfo .SettingName { width: fill-parent-flow(1); font-size: 13px; text-overflow: shrink; }
 .SettingInfo .SettingsSliderValue { min-width: 48px; margin-left: 8px; text-align: right; color: #6DAE83; }
 .SettingsMirror { ignore-parent-flow: true; width: 300px; height: 40px; opacity: 0; }
-.SettingsSlider { width: 100%; height: settingsSliderHeight; }
+/* Clip accumulated cell rounding at the row edge. The taller row leaves
+   room for the vertical pulse on the track. */
+.SettingsSlider { width: 100%; height: settingsSliderHeight; overflow: clip; }
 /* The centered checkbox leaves 3px below it and the centered track leaves 5px above it. */
 #MinimapTabZoomToggle { height: 24px; }
 #MinimapTabZoomToggleRow { margin-bottom: 1px; }
 #MinimapTabZoomInfo {
     height: 16px; flow-children: none; ignore-parent-flow: true;
-    vertical-align: bottom; margin-bottom: settingsSliderHeight;
+    vertical-align: top; margin-top: 4px;
 }
 #MinimapTabZoomValue { horizontal-align: right; }
 #MinimapTabZoomSetting.MinimapTabZoomDisabled #MinimapTabZoomValue { visibility: collapse; }
@@ -456,8 +601,7 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
     border-radius: 0px; background-color: transparent; box-shadow: none;
 }
 
-.ToggleSetting { width: 100%; flow-children: down; }
-.ToggleSetting, #HitMarkersEnabled { margin-bottom: 8px; }
+.ToggleSetting { width: 100%; flow-children: down; margin-bottom: settingsControlGap; }
 .ToggleSetting:last-child { margin-bottom: 0px; }
 .SettingsToggle { width: 100%; min-height: 24px; flow-children: right; }
 .SettingsToggle Label {
@@ -488,24 +632,16 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
 .SettingsToggle:disabled Label { color: settingsDescriptionColor; }
 .SettingsToggle:disabled .TickBox { opacity: 0.3; }
 .SettingsHint { color: settingsDescriptionColor; font-size: 10px; }
-#SettingsFooterCredit {
-    width: fit-children;
-    height: fit-children;
-    ignore-parent-flow: true;
-    horizontal-align: right;
-    vertical-align: bottom;
-    margin-right: 14px;
-    margin-bottom: settingsWindowBottomInset;
-    visibility: collapse;
-}
-.SettingsGeneralSelected #SettingsFooterCredit { visibility: visible; }
-#SettingsFooterMeta {
+#SettingsTitleCredit {
+    vertical-align: center;
+    margin-left: 8px;
+    margin-top: 10px;
     opacity: 0;
     transition-property: opacity;
-    transition-duration: 0.18s;
+    transition-duration: 0.2s;
     transition-timing-function: ease-in-out;
 }
-#SettingsFooterCredit:hover #SettingsFooterMeta { opacity: 1; }
+#SettingsTitleCredit.LogoHovered { opacity: 1; }
 
 #CustomReticleColorEditor {
     ignore-parent-flow: true;
@@ -568,24 +704,32 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
 #SettingsWindow #SettingsInterfacePane .SettingsSliderCellFilled,
 #SettingsWindow #SettingsInterfacePane .SettingsToggle:selected .TickBox { background-color: crosshairAccent; }
 
-#HitMarkerSectionHeading { height: 26px; }
-#ResetHitMarkers { horizontal-align: right; vertical-align: center; }
 #HitMarkerEditor { width: 100%; flow-children: right; }
-#HitMarkerControls { width: fill-parent-flow(1); margin-right: 16px; flow-children: down; }
-#HitMarkerControls .SettingsRowControl { margin-bottom: 6px; }
+#HitMarkerControls { width: fill-parent-flow(1); margin-right: settingsColumnGap; flow-children: down; }
+#BottomBarSliders .SettingsRowControl,
+#HitMarkerControls .SettingsRowControl { margin-bottom: settingsControlGap; }
+#BottomBarSliders .SettingsRowControl:last-child,
 #HitMarkerControls .SettingsRowControl:last-child { margin-bottom: 0px; }
 #HitMarkerPreviewColumn {
     width: 224px;
-    vertical-align: center;
+    vertical-align: top;
     flow-children: down;
 }
 #HitMarkerPreview {
     width: 100%;
-    height: 224px;
-    margin-bottom: 6px;
+    /* Match the bottom of the opacity track at 269px from the preview top. */
+    height: 203px;
+    margin-bottom: 12px;
     background-color: #121212;
     overflow: clip;
 }
+#PreviewCriticalHitButton {
+    width: 100%; height: 24px;
+    /* The 18px tick is centered in a 24px row, adding 3px to this gap. */
+    margin-bottom: 9px;
+    border: 0px; border-radius: 0px; box-shadow: none;
+}
+#PreviewCriticalHitButton Label { align: center center; font-size: 13px; }
 #HitPreviewStage {
     width: 500px;
     height: 500px;
@@ -627,22 +771,66 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
     height: 416px;
 }
 
+/* Extend the tapered fill under the frame, including its narrow lower tip. */
+.health_bar_border > #health_bar,
+.health_bar_border > #pending_incoming_damage,
+.health_bar_border > #pending_incoming_heal,
+.health_bar_border > #shield_bar_2,
+.health_bar_border > #ratking_armor_bar,
+.health_bar_border > #healthLines {
+    width: 62px;
+    height: 214px;
+    margin: 3px 0px 1px 3px;
+}
+
 /* A second, non-interactive copy of the native item panels. */
 @define crosshairItemDiameter: 26px;
 @define crosshairItemHalfGap: 4px;
 
+#CrosshairStatusRow,
 #CrosshairItemRow {
     horizontal-align: center;
     vertical-align: center;
     flow-children: right;
     width: fit-children;
-    /* Match the native under-reticle status panel's anchor and scale. */
     height: 32px;
     margin-top: 230px;
     ui-scale: 130%;
-    transform: translateY(43px);
     overflow: noclip;
 }
+#CrosshairStatusRow > CitadelStatusEffect {
+    margin: 0px;
+    ui-scale: 100%;
+    vertical-align: center;
+}
+
+/* The boost modifier supplies a dark center but no small status image. */
+#CrosshairStatusRow .zipline_speed_pickup:not(.usingAbilityImage) .statusEffectImage {
+    background-image: url("s2r://panorama/images/upgrades/mods_utility/zipline_mastery_psd.vtex");
+    /* Match the white tint and round clipping of the native #StatusEffectImage. */
+    wash-color: #ffffff;
+    border-radius: 60px;
+}
+
+/* Use the same silhouette as Rejuv so the stock background forms the rim. */
+#CrosshairBuffs #status_upgrade_non_player_bonus_sacrifice #StatusEffectImage {
+    visibility: collapse;
+}
+#CrosshairBuffs #status_upgrade_non_player_bonus_sacrifice .statusEffectImage {
+    visibility: visible;
+    width: 100%;
+    height: 100%;
+    horizontal-align: center;
+    vertical-align: center;
+    opacity-mask: url("s2r://panorama/images/hud/world_space/status_inner_psd.vtex");
+    background-image: url("s2r://panorama/images/items/weapon/cultist_sacrifice_psd.vtex");
+    background-size: 70% 70%;
+    background-position: 50% 50%;
+    background-repeat: no-repeat;
+    wash-color: none;
+}
+
+#CrosshairItemRow { transform: translateY(43px); }
 
 #CrosshairPassiveItems, #CrosshairActiveItems {
     horizontal-align: left;
@@ -775,6 +963,7 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
 .HideCrosshairItemRow #CrosshairItemRow,
 .HideCrosshairPassiveItems #CrosshairPassiveItems,
 .HideCrosshairActiveItems #CrosshairActiveItems { visibility: collapse; }
+.gShopOpen #CrosshairStatusRow,
 .gShopOpen #CrosshairItemRow { visibility: collapse; }
 /* Give each action its own row so the lower menu cannot intercept hover or clicks. */
 #EscapeMenuActions {
@@ -827,10 +1016,15 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
 /* Show the native panel below the Hideout party row and friends counter. */
 .connectedToHideout.HideoutTestingToolsEnabled #hud_hero_testing,
 .connectedToHideout .HideoutTestingToolsEnabled #hud_hero_testing {
-    y: 136px;
+    y: 168px;
     opacity: 1;
     pre-transform-scale2d: 1;
     wash-color: #ffffff;
+}
+
+.connectedToHideout.HideoutTestingToolsEnabled #party_ctn,
+.connectedToHideout .HideoutTestingToolsEnabled #party_ctn {
+    margin-top: 296px;
 }
 
 .connectedToHideout.HideoutTestingToolsEnabled .hud_hero_testing_root:not(.gShopOpen),
@@ -838,6 +1032,48 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
     visibility: visible;
 }
 
+.HudSettingsRoot #StatsAndModsContainer:not(.gShopOpen) #gold_and_ap_container #PlayerLevel #SoulsFill {
+    /* Fit the full fill texture inside the jar without clipping its sides. */
+    margin-left: 0px;
+    margin-right: 0px;
+}
+
+/* The 52 x 51 fill has a dark diagonal join at the neck. */
+#SoulsFill #HemlockJarNeck {
+    width: 9px;
+    height: 2.5px;
+    vertical-align: bottom;
+    margin-left: 11.75px;
+    margin-bottom: 38px;
+    transform: rotateZ(-45deg);
+    border-radius: 2px;
+    background-color: #78ffc9;
+}
+
+/* Follow the native scoreboard class without waiting for a minimap refresh. */
+.HudSettingsRoot.HideInvestmentBars:not(.wants_scoreboard) #hudActivePlayerStats {
+    visibility: collapse;
+}
+
+.HudSettingsRoot.HideItemGrid:not(.wants_scoreboard) #StatsAndModsContainer:not(.gShopOpen) #LowerLeft > #ModsContainer {
+    visibility: collapse;
+}
+/* gScoreboardOpen may arrive before the grid moves. Keep the native
+   label's layout, but suppress its paint while the jar is lowered. */
+.HudSettingsRoot.HideItemGrid:not(.wants_scoreboard) #StatsAndModsContainer:not(.gShopOpen) #gold_and_ap_container #ToNextPanel {
+    opacity: 0;
+}
+/* Reclaim the two inventory rows while preserving the native gaps. */
+.HudSettingsRoot.HideItemGrid:not(.wants_scoreboard) #StatsAndModsContainer:not(.gShopOpen) #gold_and_ap_container {
+    margin-bottom: 20px;
+}
+.HudSettingsRoot.HideItemGrid:not(.wants_scoreboard) #hudActivePlayerStats:not(.gShopOpen) #HudStatBlock {
+    margin-bottom: 100px;
+}
+.HudSettingsRoot.HideItemGrid:not(.wants_scoreboard) #hudActivePlayerStats:not(.gShopOpen) #StatList,
+.HudSettingsRoot.HideItemGrid:not(.wants_scoreboard) #hudActivePlayerStats:not(.gShopOpen) #CoreStatFXLayer {
+    margin-bottom: 160px;
+}
 .HudSettingsRoot.SwapItemsAndMap:not(.gMinimapTargeting) #minimap_persp:not(.gMinimapTargeting) {
     horizontal-align: left;
 }
@@ -863,20 +1099,12 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
 }
 .HudSettingsRoot.SwapItemsAndMap #StatsAndModsContainer:not(.gShopOpen) #gold_and_ap_container #PlayerLevelContainer {
     horizontal-align: right;
-    /* Center the round body over the last slot, allowing room for the mirrored neck. */
-    margin-right: 16px;
+    /* Position the jar with its container so the neck stays inside its bounds. */
+    margin-right: 21px;
 }
 .HudSettingsRoot.SwapItemsAndMap #StatsAndModsContainer:not(.gShopOpen) #gold_and_ap_container #PlayerLevel {
     horizontal-align: right;
     margin-left: 0px;
-}
-.HudSettingsRoot.SwapItemsAndMap #StatsAndModsContainer:not(.gShopOpen) #gold_and_ap_container #PlayerLevel #SoulsFrame,
-.HudSettingsRoot.SwapItemsAndMap #StatsAndModsContainer:not(.gShopOpen) #gold_and_ap_container #PlayerLevel #Souls {
-    transform: scaleX(-1);
-}
-.HudSettingsRoot.SwapItemsAndMap #StatsAndModsContainer:not(.gShopOpen) #gold_and_ap_container #PlayerLevelNumber {
-    margin-left: 0px;
-    margin-right: 5px;
 }
 .HudSettingsRoot.SwapItemsAndMap #StatsAndModsContainer:not(.gShopOpen) #gold_and_ap_container #hudGoldContainer {
     /* Reserve space for the jar, including while the native soul counter pulses. */
@@ -905,11 +1133,6 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
 }
 .HudSettingsRoot.SwapItemsAndMap #death_penalty_gold_flash {
     horizontal-align: right;
-}
-.HudSettingsRoot.SwapItemsAndMap #StatsAndModsContainer:not(.gShopOpen) #LowerLeft CitadelStatusEffect {
-    horizontal-align: right;
-    margin-left: 0px;
-    margin-right: 20px;
 }
 .HudSettingsRoot.SwapItemsAndMap #StatsAndModsContainer:not(.gShopOpen) .HudQuickbuy {
     horizontal-align: right;

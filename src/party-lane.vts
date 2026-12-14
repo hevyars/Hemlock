@@ -1,0 +1,96 @@
+var partyLane = (function () {
+    var key = "party.lastLanePreference";
+
+    // LocalPlayer is outside this list. Pending invitations don't count.
+    function hasTeammate(members) {
+        for (var i = 0; i < members.GetChildCount(); i++) {
+            var slot = members.GetChild(i);
+            if (slot.BHasClass("PartyMember") && !slot.BHasClass("Empty") && !slot.BHasClass("Invited")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    function display() {
+        var badge = $("#JoinCreateParty");
+        var members = $("#PartyMembersList");
+        var shown;
+        function refresh() {
+            if (!members || !members.IsValid()) members = $("#PartyMembersList");
+            if (!members) return;
+            var value = hasTeammate(members) ? settingsStore.get(badge, key, -1) : 0;
+            if (value === shown) return;
+            shown = value;
+            badge.SetHasClass("Balanced", value === 0);
+            badge.SetHasClass("WithParty", value === 1);
+        }
+        function checkRoster() {
+            if (!badge.IsValid()) return;
+            refresh();
+            $.Schedule(0.25, checkRoster);
+        }
+        settingsStore.watch(badge, [key], refresh);
+        settingsStore.watch(badge, [alwaysShowPartyIconKey], function () {
+            badge.SetHasClass("AlwaysShowPartyIcon", settingsStore.get(badge, alwaysShowPartyIconKey, false));
+        });
+        $.Schedule(0.25, checkRoster);
+    }
+
+    function observe() {
+        var selector = $("#LanePreferenceSelector");
+        if (!selector) return;
+        var popup = $.GetContextPanel();
+        var pending = false;
+        var previous = -1;
+        var members;
+        var locked = false;
+
+        function updateAccess() {
+            if (!members || !members.IsValid()) {
+                members = settingsStore.windowRoot(popup).FindChildTraverse("PartyMembersList");
+            }
+            if (!members) return;
+            var solo = !hasTeammate(members);
+            if (solo && selector.enabled) {
+                selector.enabled = false;
+                locked = true;
+            } else if (!solo && locked) {
+                selector.enabled = true;
+                locked = false;
+            }
+        }
+
+        // Leave the native dropdown's selection event and save path untouched.
+        function sample() {
+            pending = false;
+            if (!popup.IsValid() || !selector.IsValid()) return;
+            if (popup.BHasClass("Hidden") || !popup.visible) {
+                previous = -1;
+                return;
+            }
+            updateAccess();
+            var option = selector.GetSelected();
+            if (option && option.IsValid()) {
+                var value = option.id === "lanepreference_1" ? 1 : option.id === "lanepreference_0" ? 0 : -1;
+                if (value !== -1 && value !== previous) {
+                    previous = value;
+                    settingsStore.set(selector, { [key]: value });
+                }
+            }
+            wake();
+        }
+
+        function wake() {
+            if (pending) return;
+            pending = true;
+            $.Schedule(0.05, sample);
+        }
+
+        $.RegisterEventHandler("StyleClassesChanged", popup, wake);
+        updateAccess();
+        wake();
+    }
+
+    return { display: display, observe: observe };
+})();

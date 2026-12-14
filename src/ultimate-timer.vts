@@ -15,8 +15,8 @@ var ultimateTimer = (function () {
         });
     }
 
-    function update(hud) {
-        var hidden = settingsStore.get(hud, setting, 0) !== 1;
+    function update(hud, enabled) {
+        var hidden = !enabled;
         if (hud.BHasClass("HideUltimateTimers") !== hidden) hud.SetHasClass("HideUltimateTimers", hidden);
         if (hidden) return false;
 
@@ -60,7 +60,7 @@ var ultimateTimer = (function () {
     }
 
     function start() {
-        settingsStore.pollWhileEnabled($.GetContextPanel(), [setting], 0.1, update);
+        settingsStore.pollToggle($.GetContextPanel(), setting, 0, 0.1, update);
     }
 
     return { setting: setting, start: start };

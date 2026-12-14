@@ -1,0 +1,6 @@
+    <Panel id="HemlockLaneIcon" />
+    <Panel id="HemlockLaneMark">
+        <Panel id="HemlockLaneGlyph" />
+        <Panel class="HemlockLaneStroke" />
+        <Panel class="HemlockLaneStroke" id="HemlockLaneBackStroke" />
+    </Panel>
