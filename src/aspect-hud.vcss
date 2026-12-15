@@ -4,6 +4,37 @@
     z-index: 10000;
 }
 
+/* On 4:3 the first slot lacks room for the 560px tooltip on its left.
+   Hover and detail view also expose the upgrade targets without Tab. */
+.HudCompactAspect:not(.HudAspect5x4) #hud_signature #abilities > .ability_container:nth-child(1),
+.HudCompactAspect:not(.HudAspect5x4) #hud_signature #abilities > .ability_container:nth-child(1) #button_container,
+.HudCompactAspect:not(.HudAspect5x4) #hud_signature #abilities > .ability_container:nth-child(1) #ability_image,
+.HudCompactAspect:not(.HudAspect5x4) #hud_signature #abilities > .ability_container:nth-child(1) CitadelHudAbilityUpgradePips,
+.HudCompactAspect:not(.HudAspect5x4) #hud_signature #abilities > .ability_container:nth-child(1) #AbilityUpgradePips,
+.HudCompactAspect:not(.HudAspect5x4) #hud_signature #abilities > .ability_container:nth-child(1) .abilityUpgradeContainer
+{
+    tooltip-position: right top;
+}
+
+/* Match the top bar's alignment order. Team numbers place spectators'
+   rows, while friend/enemy take precedence when playing on either side. */
+.HudCompactAspect:not(.HudAspect5x4) CitadelHudTopBar.gScoreboardOpen CitadelHudTopBarTeam.team1 #PlayerAbilitiesContainer > CitadelAbilityIcon
+{
+    tooltip-position: right bottom;
+}
+.HudCompactAspect:not(.HudAspect5x4) CitadelHudTopBar.gScoreboardOpen CitadelHudTopBarTeam.team2 #PlayerAbilitiesContainer > CitadelAbilityIcon
+{
+    tooltip-position: left bottom;
+}
+.HudCompactAspect:not(.HudAspect5x4) CitadelHudTopBar.gScoreboardOpen CitadelHudTopBarTeam.friend #PlayerAbilitiesContainer > CitadelAbilityIcon
+{
+    tooltip-position: right bottom;
+}
+.HudCompactAspect:not(.HudAspect5x4) CitadelHudTopBar.gScoreboardOpen CitadelHudTopBarTeam.enemy #PlayerAbilitiesContainer > CitadelAbilityIcon
+{
+    tooltip-position: left bottom;
+}
+
 /* Leave room below the Testing Tools header (stock report offset is 250px). */
 .connectedToHeroTesting #CitadelHudDamageReport,
 .connectedToHideout.HideoutTestingToolsEnabled #CitadelHudDamageReport,

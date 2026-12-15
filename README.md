@@ -4,7 +4,7 @@ Hemlock adds an in-game settings menu for Deadlock’s HUD, camera controls, and
 
 Hemlock adds support for 4:3 resolutions and automatically adjusts the HUD and in-game shop when you switch resolutions in-game.
 
-Open **Esc → HEMLOCK** to adjust settings over the live HUD. Close the window with **×** or **Esc** to return directly to gameplay.
+Open **Esc → HEMLOCK** to adjust settings over the live HUD. Choose **General**, **Minimap**, or **Crosshair**, then select a section on the left. Each tab remembers its last section while the menu is open. Close the window with **×** or **Esc** to return directly to gameplay.
 
 ## Features
 
@@ -24,7 +24,7 @@ Open **Esc → HEMLOCK** to adjust settings over the live HUD. Close the window 
 
 For manual installation, place the VPK in `Deadlock\game\citadel\addons` under an unused name such as `pak99_dir.vpk`. If addon loading is not configured, add `Game citadel/addons` above `Game citadel` in the `SearchPaths` section of `Deadlock\game\citadel\gameinfo.gi`.
 
-Hemlock stores preferences on this PC through its settings helper. If the helper is unavailable, edits apply for the current session. Hemlock retries while the HUD is running and saves pending edits when the helper responds. To restore defaults for the current tab, select **Reset** and confirm. [Settings helper](https://hevyars.github.io/hemlock-settings/)
+Hemlock stores preferences on this PC through its settings helper. If the helper is unavailable, edits apply for the current session. Hemlock retries while the HUD is running and saves pending edits when the helper responds. To restore defaults for the visible section only, select **Reset** at the bottom of the sidebar and confirm. Switching sections cancels a pending reset. [Settings helper](https://hevyars.github.io/hemlock-settings/)
 
 ## Build
 

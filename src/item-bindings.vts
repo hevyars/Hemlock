@@ -56,10 +56,28 @@ function cachedPassiveParts(icon) {
     return cached;
 }
 
-function updatePassiveItems(hud) {
+// Native slots are reused. Recompute duplicates from the enabled rows each
+// time, preferring the active slot and its cooldown over a passive copy.
+function markCrosshairDuplicates(icons, seen) {
+    icons.forEach(function (icon) {
+        var duplicate = false;
+        if (!icon.BHasClass("empty") && !icon.BHasClass("Hidden") && !icon.BHasClass("NoAbility")) {
+            var label = icon.FindChildrenWithClassTraverse("ability_name")[0];
+            var name = label && label.text && label.text.trim();
+            if (name && name !== "{s:ability_name}") {
+                duplicate = !!seen[name];
+                seen[name] = true;
+            }
+        }
+        icon.SetHasClass("HemlockDuplicateItem", duplicate);
+    });
+}
+
+function updatePassiveItems(hud, seen) {
     var root = findCrosshairItemPanel(hud, "passives", "CrosshairPassiveItems");
     if (root) {
         var icons = root.FindChildrenWithClassTraverse("ability_container");
+        markCrosshairDuplicates(icons, seen);
         for (var i = 0; i < icons.length; i++) {
             var icon = icons[i];
             if (icon.BHasClass("empty") || icon.BHasClass("Hidden")) continue;
@@ -101,16 +119,17 @@ function startItemBindings() {
         hud.SetHasClass("HideCrosshairActiveItems", !actives);
     });
 
-    settingsStore.pollWhileEnabled(hud, ["items.actives"], 1.0, function () {
-        if (!settingsStore.get(hud, "items.actives", false)) return false;
-        var row = findCrosshairItemPanel(hud, "actives", "CrosshairActiveItems");
-        if (row) collapseItemBindings(row);
-        return true;
-    });
-
-    settingsStore.pollWhileEnabled(hud, ["items.passives"], 0.25, function () {
-        if (!settingsStore.get(hud, "items.passives", false)) return false;
-        updatePassiveItems(hud);
+    settingsStore.pollWhileEnabled(hud, ["items.actives", "items.passives"], 0.25, function () {
+        var active = settingsStore.get(hud, "items.actives", false);
+        var passive = settingsStore.get(hud, "items.passives", false);
+        if (!active && !passive) return false;
+        var seen = Object.create(null);
+        var row = active && findCrosshairItemPanel(hud, "actives", "CrosshairActiveItems");
+        if (row) {
+            markCrosshairDuplicates(row.FindChildrenWithClassTraverse("ability_container"), seen);
+            collapseItemBindings(row);
+        }
+        if (passive) updatePassiveItems(hud, seen);
         return true;
     });
 }

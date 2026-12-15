@@ -95,17 +95,21 @@
     0% { opacity: 0; }
     100% { opacity: 0; }
 }
+/* The 80% inner diameter overlaps the native 85% portrait slightly at every scale. */
 #EnemyHealthTrack, #EnemyHealthArc {
     width: 100%;
     height: 100%;
     align: center center;
-    border-radius: 50px;
+    background-image: url("s2r://panorama/images/hemlock_health_ring.vsvg");
+    background-size: 100% 100%;
+    background-position: center center;
+    background-repeat: no-repeat;
 }
-#EnemyHealthTrack { border: 3px solid #aeb8be; }
-.player.HemlockHealthKnown #EnemyHealthTrack { border: 3px solid #250e11; }
+#EnemyHealthTrack { wash-color: #aeb8be; }
+.player.HemlockHealthKnown #EnemyHealthTrack { wash-color: #250e11; }
 #EnemyHealthArc {
     opacity: 0;
-    border: 3px solid #49f879;
+    wash-color: #49f879;
     clip: radial(50% 50%, 0deg, 359.99deg);
 }
 
@@ -114,6 +118,26 @@
     horizontal-align: center;
     margin-left: -6px;
     margin-right: -6px;
+}
+
+/* Keep upgrade feedback on the glyph and leave ActiveRotate on the ring. */
+.HudSettingsRoot.HemlockTintedAbilities #hud_signature #button_container #cooldown_mask {
+    animation-name: none;
+}
+.HudSettingsRoot.HemlockTintedAbilities #hud_signature .learning_ability .image_container,
+.HudSettingsRoot.HemlockTintedAbilities #hud_signature .ability_upgradable .image_container {
+    wash-color: none;
+    animation-name: none;
+}
+.HudSettingsRoot.HemlockTintedAbilities #hud_signature .ability_upgradable .ability_image {
+    animation-name: HemlockUpgradePulse;
+    animation-duration: 2s;
+    animation-iteration-count: infinite;
+}
+@keyframes 'HemlockUpgradePulse' {
+    0% { pre-transform-scale2d: 1; }
+    50% { pre-transform-scale2d: 1.1; }
+    100% { pre-transform-scale2d: 1; }
 }
 
 /* Preview the native map without overriding its saved size or backdrop opacity. */
@@ -134,16 +158,42 @@
 /* The view glow is clipped at the minimap bounds. The player marker shows facing on its own. */
 #hud_minimap .client_cone_fov > #MainImage { opacity: 0; }
 
+/* Disable native size interpolation when entering or leaving map targeting. */
 .HudSettingsRoot #minimap_persp { overflow: render; }
-/* The outer map uses pre-transform-scale2d for instant Tab zoom.
-   Keep the native fades, but do not animate the scale. */
 .HudSettingsRoot.HemlockTabZoom #minimap_persp {
+    align: right bottom;
+    width: 440px; height: 520px;
     transition-property: opacity, wash-color;
 }
-/* Native cropped map switches to 380px on Tab. Match the outer scale immediately. */
-.HudSettingsRoot.HemlockTabZoom #minimap_persp:not(.gMinimapTargeting) #hud_minimap {
+.HudSettingsRoot.HemlockTabZoom #minimap_container,
+.HudSettingsRoot.HemlockTabZoom #minimap_frame {
+    width: 400px; height: 400px;
     transition-duration: 0s;
 }
+.HudSettingsRoot.HemlockTabZoom #minimap_persp #hud_minimap {
+    transition-duration: 0s;
+}
+/* Only the centered targeting view needs to draw beyond the corner map mask. */
+#minimap_persp.HemlockTargetLayoutPending .map_button {
+    transition-duration: 0s;
+}
+#minimap_persp.HemlockTargetLayoutPending #canvas,
+#minimap_persp.HemlockTargetLayoutPending .map_button.neutral_spawn {
+    transition-duration: 0s;
+    opacity: 0;
+}
+#minimap_persp.HemlockMapTargeting #minimap_location { visibility: collapse; }
+.HudSettingsRoot.HemlockTabZoom #minimap_persp.HemlockMapTargeting {
+    align: center center;
+    padding-bottom: 0px;
+}
+#minimap_persp.HemlockMapTargeting #minimap_container { margin-top: 0px; }
+.HudSettingsRoot #minimap_persp.HemlockMapTargeting,
+#minimap_persp.HemlockMapTargeting #minimap_container,
+#minimap_persp.HemlockMapTargeting #HudMinimapContainer,
+#minimap_persp.HemlockMapTargeting #hud_minimap,
+#minimap_persp.HemlockMapTargeting #MinimapBackgroundTest,
+#minimap_persp.HemlockMapTargeting #canvas { overflow: noclip; }
 .HudSettingsRoot #minimap_hints {
     width: fit-children;
     max-width: 90%;
@@ -326,27 +376,31 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
 }
 
 @define settingsWindowWidth: 640px;
-/* Keep the 100%-wide window unpadded. Its 1px edge plus 17px
-   inside each row gives an 18px inset without widening the window. */
-@define settingsWindowInset: 17px;
-/* Centered checkboxes and tracks leave 3px and 5px inside their rows. */
-@define settingsCheckboxBottomInset: 14px;
-@define settingsTrackBottomInset: 12px;
+/* Measure row padding directly from the window edge. */
+@define settingsWindowInset: 18px;
+/* 111px buttons + divider gap + 1px rule. */
+@define settingsSidebarWidth: 123px;
+@define settingsDividerGap: 11px;
+/* Two equal columns share 640 - 36 outer inset - 123 sidebar - 11 divider gap - 16 column gap. */
+@define settingsHalfColumn: 227px;
+@define settingsLabelSize: 13px;
+@define settingsRowHeight: 24px;
 @define settingsColumnGap: 16px;
 @define settingsControlGap: 8px;
-@define settingsTitleHeight: 44px;
-@define settingsCheckboxSize: 18px;
+@define settingsTitleHeight: 36px;
+@define settingsCheckboxSize: 15px;
 @define settingsSliderHeight: 22px;
-@define settingsSliderTrackHeight: 12px;
-@define settingsWindowBackground: #171717;
-@define settingsDivider: #333333;
-@define settingsTrackBackground: #303030;
-@define settingsTextColor: #C3B9A3;
-@define settingsDescriptionColor: #938c82;
-@define settingsInactiveTab: #81796C;
-@define settingsAccent: #2E834E;
-@define minimapAccent: #AD784A;
-@define crosshairAccent: #916CB0;
+@define settingsSliderTrackHeight: 10px;
+@define settingsWindowBackground: #181818;
+@define settingsDivider: #2C2C2C;
+@define settingsSurface: #202020;
+@define settingsInactiveButton: #252525;
+@define settingsUnselectedBackground: #212121;
+@define settingsTextColor: #D4CFBF;
+@define settingsDescriptionColor: #858178;
+@define settingsAccent: #329927;
+@define minimapAccent: #CE8E2B;
+@define crosshairAccent: #9447BA;
 
 #SettingsShell {
     width: settingsWindowWidth; max-width: 92%;
@@ -356,7 +410,7 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
 }
 #SettingsWindow {
     width: 100%; height: fit-children; flow-children: down;
-    background-color: settingsWindowBackground; border: 1px solid transparent;
+    background-color: settingsWindowBackground; border: 0px;
     border-radius: 0px; box-shadow: none;
 }
 #SettingsWindow Label {
@@ -364,14 +418,14 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
 }
 #SettingsTitleBar {
     width: 100%; height: settingsTitleHeight; padding-right: settingsWindowInset;
-    margin-top: 7px;
+    /* Keep the logo center at 26px and leave 11px below its visible letters. */
+    margin-top: 8px;
     flow-children: right;
 }
 #SettingsDragHandle {
     width: fill-parent-flow(1); height: 100%; padding-left: settingsWindowInset;
     flow-children: right;
 }
-.SettingsIcon { width: 16px; height: 16px; vertical-align: center; }
 #SettingsTitleLogo {
     width: fit-children; height: fit-children;
     flow-children: right;
@@ -381,7 +435,7 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
 }
 #SettingsWindow .SettingsTitleText {
     font-family: block;
-    font-size: 32px;
+    font-size: 26px;
     vertical-align: center;
 }
 #SettingsTitleHem {
@@ -403,57 +457,41 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
 #SettingsTitleLock.TitleLockWaveActive > .SettingsTitleLockSlice.TitleLockSliceVisible { opacity: 1; }
 #SettingsWindow { overflow: clip; }
 #SettingsTitleBar, #SettingsDragHandle { overflow: noclip; }
-#SettingsCloseButton, #SettingsResetRow { margin-right: 2px; }
-#SettingsCloseButton {
-    width: 24px; height: 24px; vertical-align: center;
-    border: 0px; border-radius: 0px; box-shadow: none;
-}
-#SettingsCloseButton .SettingsIcon { horizontal-align: center; wash-color: settingsInactiveTab; }
-#SettingsCloseButton:hover .SettingsIcon { brightness: 1.3; }
 
 #SettingsWindowBody { width: 100%; height: fit-children; flow-children: down; }
 #SettingsTabs {
     width: 100%; height: fit-children; flow-children: right;
-    padding: 0px settingsWindowInset 4px settingsWindowInset;
+    padding: 0px settingsWindowInset;
 }
 .SettingsTabGroup { width: fit-children; height: fit-children; flow-children: right; }
 .SettingsTabRow { width: fit-children; height: fit-children; }
-.SettingsTabSpacer { width: fill-parent-flow(1); height: 1px; }
-#SettingsTabs .SettingsTabButton {
-    width: fit-children; height: 26px; flow-children: right;
-    padding: 0px 4px 0px 8px; margin-right: 6px;
+#SettingsTabs .SettingsTabButton { margin-right: settingsControlGap; }
+#SettingsTabs .SettingsTabButton, .SettingsResetButton {
+    width: 111px; height: 26px; flow-children: none;
+    padding: 0px 3px; background-color: settingsUnselectedBackground;
     border: 0px; border-radius: 0px; box-shadow: none;
     transition-property: background-color;
     transition-duration: 0.18s;
     transition-timing-function: ease-out;
 }
-/* Compensate for the blank space after the last glyph so the visible inset is 8px. */
-#SettingsTabs #SettingsGeneralTab { padding-right: 5px; }
-#SettingsTabs .SettingsTabButton,
-#SettingsCloseButton,
-.SettingsResetButton,
-#PreviewCriticalHitButton { background-color: #222222; }
-#SettingsTabs .SettingsTabButton:hover,
-#SettingsTabs .SettingsTabButton:focus,
-#SettingsCloseButton:hover,
-.SettingsResetButton:hover,
-.SettingsResetButton:focus,
+#PreviewCriticalHitButton { background-color: settingsUnselectedBackground; }
+.SettingsResetButton:hover, .SettingsResetButton:focus,
 #PreviewCriticalHitButton:hover,
-#PreviewCriticalHitButton:focus { background-color: #2B2B2B; }
+#PreviewCriticalHitButton:focus { background-color: #2C2C2C; }
 .SettingsGeneralSelected #SettingsTabs #SettingsGeneralTab { background-color: settingsAccent; }
 .SettingsMinimapSelected #SettingsTabs #SettingsMinimapTab { background-color: minimapAccent; }
-.SettingsInterfaceSelected #SettingsTabs #SettingsInterfaceTab { background-color: #7E5999; }
-#SettingsTabs .SettingsTabLabel {
-    width: fit-children; vertical-align: center;
+.SettingsInterfaceSelected #SettingsTabs #SettingsInterfaceTab { background-color: crosshairAccent; }
+#SettingsTabs .SettingsTabLabel, .SettingsResetButton Label {
+    width: 100%; align: center center; text-align: center;
     font-size: 17px;
-    color: settingsInactiveTab; white-space: nowrap;
+    color: settingsDescriptionColor; white-space: nowrap;
     transition-property: color, brightness;
     transition-duration: 0.18s;
     transition-timing-function: ease-out;
 }
 .SettingsGeneralSelected #SettingsGeneralTab .SettingsTabLabel,
 .SettingsMinimapSelected #SettingsMinimapTab .SettingsTabLabel,
-.SettingsInterfaceSelected #SettingsInterfaceTab .SettingsTabLabel { color: settingsTextColor; }
+.SettingsInterfaceSelected #SettingsInterfaceTab .SettingsTabLabel { color: settingsWindowBackground; }
 .SettingsTabButton:hover .SettingsTabLabel,
 .SettingsTabButton:focus .SettingsTabLabel,
 .SettingsResetButton:hover .SettingsResetLabel,
@@ -474,93 +512,95 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
     100% { transform: translateX(0px) translateY(0px); pre-transform-scale2d: 1; brightness: 1; }
 }
 
-.SettingsResetButton {
-    width: fit-children; height: 26px; padding: 0px 5px 0px 8px;
-    border: 0px; border-radius: 0px; box-shadow: none;
-}
+.SettingsTabSpacer { width: fill-parent-flow(1); height: 1px; }
+.SettingsResetButton { width: fit-children; padding: 0px 10px; }
+.SettingsResetButton Label { width: fit-children; }
 .SettingsResetButton.SettingsResetPending {
-    padding: 0px 6px 0px 10px;
     background-color: #633936;
 }
 .SettingsResetButton.SettingsResetPending:hover,
 .SettingsResetButton.SettingsResetPending:focus { background-color: #70433F; }
-.SettingsResetButton Label { color: settingsInactiveTab; }
-#PreviewCriticalHitButton Label { color: #A89F8F; }
-.SettingsResetButton Label {
-    width: fit-children; vertical-align: center; text-align: left; white-space: nowrap;
-    font-size: 17px;
-}
+#PreviewCriticalHitButton Label { color: settingsTextColor; }
 .SettingsResetPrompt { visibility: collapse; }
 .SettingsResetPending .SettingsResetPrompt { visibility: visible; color: #E4AEAA; }
 .SettingsResetPending .SettingsResetLabel { visibility: collapse; }
 
-#SettingsContent { width: 100%; height: fit-children; }
+#SettingsContent {
+    width: 100%; height: fit-children;
+    margin-top: settingsDividerGap; padding: 0px settingsWindowInset settingsWindowInset;
+}
 .SettingsPane {
     width: 100%; height: fit-children; visibility: collapse;
-    padding: 4px settingsWindowInset settingsCheckboxBottomInset;
-    flow-children: down;
+    border-top: 1px solid settingsDivider;
+    padding-top: settingsDividerGap; flow-children: right;
 }
+.SectionNav {
+    width: settingsSidebarWidth; height: fit-children; min-height: 300px; flow-children: down;
+    padding-right: settingsDividerGap; border-right: 1px solid settingsDivider;
+}
+.SectionButton { margin-bottom: 4px; }
+.SectionButton {
+    width: 100%; height: 32px; padding: 0px 3px;
+    flow-children: none; background-color: transparent; border: 0px;
+    border-radius: 0px; box-shadow: none;
+}
+.SectionButton Label {
+    width: 100%; align: center center; text-align: center;
+    font-size: settingsLabelSize; white-space: nowrap; color: settingsTextColor;
+}
+.SectionButton:hover { background-color: #2B2B2B; }
+.SectionButton.SectionActive { background-color: #1A2419; }
+.SectionButton.SectionActive Label { color: settingsAccent; }
+#SettingsMinimapPane .SectionButton.SectionActive { background-color: #292319; }
+#SettingsMinimapPane .SectionButton.SectionActive Label { color: minimapAccent; }
+#SettingsInterfacePane .SectionButton.SectionActive { background-color: #211C25; }
+#SettingsInterfacePane .SectionButton.SectionActive Label { color: #AC87BD; }
+.SectionPage {
+    width: fill-parent-flow(1); height: fit-children; margin-left: settingsDividerGap;
+    flow-children: down; visibility: collapse;
+}
+.SectionPage.SectionActive { visibility: visible; }
+.SectionPage > .SettingsOptionGroup:first-child { border-top: 0px; padding-top: 0px; }
+.SectionPair { width: 100%; height: fit-children; flow-children: right; }
+.SectionPair > .SettingsRowControl { margin-bottom: 0px; }
+.SectionPair > .SettingsRowControl:first-child,
+#HitMarkerControls { width: settingsHalfColumn; margin-right: settingsColumnGap; }
+#SettingsWindow #KillStreakColorPicker,
+#SettingsWindow #SharedColorPicker,
+#SettingsWindow #HealthBarColorPicker,
+#SettingsWindow #AbilityIconColorPicker,
+#SettingsWindow #ReloadColorPicker,
+#SettingsWindow #StatusIconColorPicker { width: settingsHalfColumn; }
 .SettingsGeneralSelected #SettingsGeneralPane,
 .SettingsMinimapSelected #SettingsMinimapPane,
 .SettingsInterfaceSelected #SettingsInterfacePane { visibility: visible; }
 .SettingsOptionGroup {
     width: 100%; height: fit-children; flow-children: down;
-    margin-bottom: 12px; padding-top: 10px; border-top: 1px solid settingsDivider;
+    margin-bottom: settingsDividerGap; padding-top: settingsDividerGap; border-top: 1px solid settingsDivider;
 }
 .SettingsOptionGroup:last-child { margin-bottom: 0px; }
 .SettingsOptionGroupHeading {
     width: 100%; height: 24px;
 }
 #SettingsWindow .SettingsOptionGroupTitle {
-    vertical-align: center; font-size: 14px; color: #6DAE83;
+    vertical-align: center; font-size: 14px; color: settingsAccent;
 }
 .SettingsOptionGroupContent {
     width: 100%; height: fit-children; flow-children: down;
-    padding: 6px 0px 4px;
+    padding-top: settingsControlGap;
 }
-.SettingsOptionGroup:last-child .SettingsOptionGroupContent { padding-bottom: 0px; }
-#GeneralHudRow,
-#HealthKillStreakRow,
-#BottomBarRow,
-#CrosshairItemsRow,
-#MapIndicatorsRow,
-#CrosshairCooldownRow { flow-children: right; }
-#HealthKillStreakRow > .SettingsOptionColumn { vertical-align: top; }
-/* General ends with a full-height color picker. */
-#SettingsGeneralPane { padding-bottom: settingsWindowInset; }
-#SettingsInterfacePane { padding-bottom: settingsTrackBottomInset; }
-#BottomBarRow { width: 100%; height: fit-children; }
-/* Center the first 16px caption against the 24px Hide Item Grid row. */
-#BottomBarSliders,
-#SettingsMinimapPane .SettingsOptionGroupContent > .SettingsRowControl:first-child { margin-top: 4px; }
-#CrosshairItemsRow > .ToggleSetting { width: fill-parent-flow(1); margin-bottom: 0px; }
-#CrosshairItemsRow > .ToggleSetting:first-child { margin-right: settingsColumnGap; }
-#HealthKillStreakRow > .SettingsOptionColumn,
-#BottomBarRow > .SettingsOptionColumn,
-#MapIndicatorsRow > .SettingsOptionColumn,
-#GeneralHudRow > .SettingsOptionColumn,
-#CrosshairCooldownRow > .SettingsCooldownColumn {
-    width: fill-parent-flow(1); height: fit-children; flow-children: down;
-}
-#BottomBarVisibility,
-#MapIndicatorsRow > .SettingsOptionColumn:first-child,
-#GeneralHudColumn,
-#HealthBarSettings,
-#ReloadSettingsColumn { margin-right: settingsColumnGap; }
-#GeneralHudRow, #AbilityIconColorRow, #HealthKillStreakRow { width: 100%; height: fit-children; }
-#HealthKillStreakRow { margin-top: 6px; }
 #HealthBarColorToggle, #HealthBarFillToggle, #DisableKillStreakAnimations { margin-bottom: settingsControlGap; }
-#AbilityIconColorRow { flow-children: down; }
-#AbilityIconColorToggle { margin-bottom: settingsControlGap; }
-.SettingsRowControl { width: 100%; flow-children: down; margin-bottom: 12px; }
+#AbilityIconColorRow { width: 100%; flow-children: down; }
+#SharedColorToggle, #AbilityIconColorToggle { margin-bottom: settingsControlGap; }
+.SettingsRowControl { width: settingsHalfColumn; flow-children: down; margin-bottom: settingsControlGap; }
 .SettingsRowControl:last-child { margin-bottom: 0px; }
-.SettingInfo { width: 100%; min-height: 16px; flow-children: right; }
-.SettingInfo Label { color: settingsTextColor; font-size: 11px; vertical-align: center; }
-.SettingInfo .SettingName { width: fill-parent-flow(1); font-size: 13px; text-overflow: shrink; }
-.SettingInfo .SettingsSliderValue { min-width: 48px; margin-left: 8px; text-align: right; color: #6DAE83; }
+.SettingInfo { width: 100%; height: 18px; flow-children: right; }
+.SettingInfo Label { color: settingsTextColor; font-size: settingsLabelSize; white-space: nowrap; vertical-align: center; }
+.SettingInfo .SettingName { width: fill-parent-flow(1); }
+.SettingInfo .SettingsSliderValue { min-width: 48px; margin-left: 8px; text-align: right; color: settingsAccent; }
+#MinimapOpacityValue { min-width: 0px; margin-left: 4px; }
 .SettingsMirror { ignore-parent-flow: true; width: 300px; height: 40px; opacity: 0; }
-/* Clip accumulated cell rounding at the row edge. The taller row leaves
-   room for the vertical pulse on the track. */
+/* The taller row leaves room for the vertical pulse on the track. */
 .SettingsSlider { width: 100%; height: settingsSliderHeight; overflow: clip; }
 /* The centered checkbox leaves 3px below it and the centered track leaves 5px above it. */
 #MinimapTabZoomToggle { height: 24px; }
@@ -572,7 +612,7 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
 #MinimapTabZoomValue { horizontal-align: right; }
 #MinimapTabZoomSetting.MinimapTabZoomDisabled #MinimapTabZoomValue { visibility: collapse; }
 #SettingsWindow #MinimapTabZoomSetting.MinimapTabZoomDisabled #MinimapTabZoomTrack .SettingsSliderCell {
-    background-color: #222222;
+    background-color: settingsSurface;
 }
 #MinimapTabZoomTrack .SettingsSliderCellBaseSize { opacity: 0.35; }
 .SettingsSliderTrack {
@@ -582,8 +622,10 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
     overflow: noclip;
 }
 .SettingsSliderTrack.SettingsSliderTrackReady { visibility: visible; }
-.SettingsSliderCell { width: fill-parent-flow(1); height: 100%; margin-right: 3px; background-color: settingsTrackBackground; }
+.SettingsSliderCell { width: fill-parent-flow(1); height: 100%; margin-right: 3px; background-color: settingsInactiveButton; }
 .SettingsSliderCell.SettingsSliderCellLast { margin-right: 0px; }
+.SettingsSliderTrack.SegmentPositionsReady { flow-children: none; }
+.SegmentPositionsReady > .SettingsSliderCell { margin-right: 0px; }
 .SettingsSliderCell.SettingsSliderPulse { brightness: 1.3; pre-transform-scale2d: 1, 1.3; }
 .SettingsSliderCell.SettingsSliderPulseTail { brightness: 1.1; }
 /* Keep the native track laid out for pointer input beneath the segmented overlay. */
@@ -603,15 +645,15 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
 
 .ToggleSetting { width: 100%; flow-children: down; margin-bottom: settingsControlGap; }
 .ToggleSetting:last-child { margin-bottom: 0px; }
-.SettingsToggle { width: 100%; min-height: 24px; flow-children: right; }
+.SettingsToggle { width: 100%; min-height: settingsRowHeight; flow-children: right; }
 .SettingsToggle Label {
     width: fill-parent-flow(1); margin-left: 8px; color: settingsTextColor;
-    font-size: 13px; vertical-align: center; text-overflow: shrink;
+    font-size: settingsLabelSize; vertical-align: center; white-space: nowrap;
 }
 .SettingsToggle:hover Label, .SettingsToggle:focus Label { brightness: 1.2; }
 .SettingsToggle .TickBox {
     width: settingsCheckboxSize; height: settingsCheckboxSize; border: 0px;
-    border-radius: 0px; background-color: settingsTrackBackground; vertical-align: center;
+    border-radius: 0px; background-color: settingsUnselectedBackground; vertical-align: center;
     pre-transform-scale2d: 1;
     transition-property: pre-transform-scale2d;
     transition-duration: 0.12s;
@@ -619,7 +661,7 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
 }
 .SettingsToggle:selected .TickBox {
     background-image: url("s2r://panorama/images/icons/checkbox_check.vsvg");
-    background-size: 18px; background-texture-size: 18px;
+    background-size: settingsCheckboxSize; background-texture-size: settingsCheckboxSize;
     background-position: center; background-repeat: no-repeat; box-shadow: none;
 }
 .SettingsToggle:hover .TickBox, .SettingsToggle:focus .TickBox {
@@ -629,13 +671,23 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
     pre-transform-scale2d: 0.86;
     transition-duration: 0.04s;
 }
+#HideoutTestingToolsToggle:disabled,
+#HideoutTestingToolsToggle:disabled Label,
+#HideReloadRingToggle:disabled,
+#HideReloadRingToggle:disabled Label {
+    opacity: 1;
+    brightness: 1;
+    wash-color: none;
+}
+#HideoutTestingToolsToggle:disabled Label,
+#HideReloadRingToggle:disabled Label { color: #969289; }
 .SettingsToggle:disabled Label { color: settingsDescriptionColor; }
-.SettingsToggle:disabled .TickBox { opacity: 0.3; }
-.SettingsHint { color: settingsDescriptionColor; font-size: 10px; }
+.SettingsToggle:disabled .TickBox { opacity: 0.55; }
+.SettingsHint { color: settingsDescriptionColor; font-size: 11px; }
 #SettingsTitleCredit {
     vertical-align: center;
-    margin-left: 8px;
-    margin-top: 10px;
+    transform: translateY(3px);
+    margin-left: settingsControlGap;
     opacity: 0;
     transition-property: opacity;
     transition-duration: 0.2s;
@@ -646,7 +698,7 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
 #CustomReticleColorEditor {
     ignore-parent-flow: true;
     padding: 8px;
-    background-color: #232323;
+    background-color: #212121;
     border-radius: 0px;
     visibility: collapse;
     z-index: 1;
@@ -660,14 +712,14 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
     margin-left: 32px;
     vertical-align: bottom;
     flow-children: right;
-    background-color: #222222;
+    background-color: #212121;
     z-index: 1;
 }
 #HemlockHexRow Label {
     width: 12px;
     margin-left: 7px;
     vertical-align: center;
-    color: #81796C;
+    color: settingsDescriptionColor;
     font-family: sans;
     font-size: 13px;
     font-weight: bold;
@@ -676,7 +728,7 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
     width: 66px;
     height: 26px;
     padding: 4px 7px 4px 2px;
-    color: #C3B9A3;
+    color: settingsTextColor;
     font-family: sans;
     font-size: 13px;
     font-weight: bold;
@@ -700,36 +752,31 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
 #SettingsWindow #SettingsMinimapPane .SettingsToggle:selected .TickBox { background-color: minimapAccent; }
 
 #SettingsWindow #SettingsInterfacePane .SettingsOptionGroupTitle,
-#SettingsWindow #SettingsInterfacePane .SettingsSliderValue { color: #AB8AC7; }
+#SettingsWindow #SettingsInterfacePane .SettingsSliderValue { color: #AC87BD; }
 #SettingsWindow #SettingsInterfacePane .SettingsSliderCellFilled,
 #SettingsWindow #SettingsInterfacePane .SettingsToggle:selected .TickBox { background-color: crosshairAccent; }
 
 #HitMarkerEditor { width: 100%; flow-children: right; }
-#HitMarkerControls { width: fill-parent-flow(1); margin-right: settingsColumnGap; flow-children: down; }
-#BottomBarSliders .SettingsRowControl,
-#HitMarkerControls .SettingsRowControl { margin-bottom: settingsControlGap; }
-#BottomBarSliders .SettingsRowControl:last-child,
-#HitMarkerControls .SettingsRowControl:last-child { margin-bottom: 0px; }
+#HitMarkerControls { flow-children: down; }
 #HitMarkerPreviewColumn {
-    width: 224px;
-    vertical-align: top;
-    flow-children: down;
+    width: fill-parent-flow(1); height: fit-children; vertical-align: top; flow-children: down;
 }
+@define hitPreviewGap: 6px;
 #HitMarkerPreview {
-    width: 100%;
-    /* Match the bottom of the opacity track at 269px from the preview top. */
-    height: 203px;
-    margin-bottom: 12px;
-    background-color: #121212;
-    overflow: clip;
+    width: 100%; height: width-percentage(100%); margin-bottom: hitPreviewGap;
+    background-color: settingsSurface; overflow: clip;
 }
 #PreviewCriticalHitButton {
-    width: 100%; height: 24px;
-    /* The 18px tick is centered in a 24px row, adding 3px to this gap. */
-    margin-bottom: 9px;
+    width: 100%; height: settingsRowHeight; margin-bottom: hitPreviewGap;
     border: 0px; border-radius: 0px; box-shadow: none;
 }
-#PreviewCriticalHitButton Label { align: center center; font-size: 13px; }
+#PreviewCriticalHitButton Label { align: center center; font-size: settingsLabelSize; }
+/* Keep the full click area below the tick instead of adding space above it. */
+#HitMarkersEnabled {
+    vertical-align: top; height: settingsRowHeight;
+    margin: 0px; padding: 0px 0px 8px 0px;
+}
+#HitMarkersEnabled .TickBox { vertical-align: top; margin: 0px; }
 #HitPreviewStage {
     width: 500px;
     height: 500px;
@@ -956,6 +1003,9 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
     visibility: collapse;
     opacity: 0;
 }
+#CrosshairPassiveItems .ability_container.item_passive.HemlockDuplicateItem,
+#CrosshairPassiveItems .ability_container.HemlockDuplicateItem,
+#CrosshairActiveItems DraggableAbilityIcon.HemlockDuplicateItem,
 #CrosshairActiveItems DraggableAbilityIcon.NoAbility { visibility: collapse; }
 .HudSettingsRoot:not(.HideCrosshairPassiveItems) #AbilitiesContainer > #hud_passive_items {
     visibility: collapse;
@@ -1009,9 +1059,6 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
 }
 
 #EscapeMenuActions .FeedbackRow { margin-top: 6px; }
-
-#HideoutTestingToolsSetting { visibility: collapse; }
-.connectedToHideout #HideoutTestingToolsSetting { visibility: visible; }
 
 /* Show the native panel below the Hideout party row and friends counter. */
 .connectedToHideout.HideoutTestingToolsEnabled #hud_hero_testing,
@@ -1074,7 +1121,7 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
 .HudSettingsRoot.HideItemGrid:not(.wants_scoreboard) #hudActivePlayerStats:not(.gShopOpen) #CoreStatFXLayer {
     margin-bottom: 160px;
 }
-.HudSettingsRoot.SwapItemsAndMap:not(.gMinimapTargeting) #minimap_persp:not(.gMinimapTargeting) {
+.HudSettingsRoot.SwapItemsAndMap #minimap_persp:not(.HemlockMapTargeting) {
     horizontal-align: left;
 }
 .HudSettingsRoot.SwapItemsAndMap #ZiplineBoostIcon {

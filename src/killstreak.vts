@@ -3,6 +3,17 @@ var killStreakEditor = (function () {
     var defaultAnimation = "stylized";
     var presetKey = "killstreak.preset";
     var presets = ["stock", "0", "30", "45", "135", "195", "225", "270", "315", "white"];
+    var syncKey = "colors.sync";
+    var sharedKey = "colors.preset";
+
+    function sharedPreset(panel) {
+        if (!settingsStore.get(panel, syncKey, false)) return null;
+        var preset = settingsStore.get(panel, sharedKey, "135");
+        var custom = parseCustomReticleColor(preset);
+        if (custom) return custom;
+        return presets.indexOf(preset) > 0 && preset !== "white" ? preset : "135";
+    }
+
     var colorNames = {
         stock: "default",
         custom: "custom",
@@ -36,6 +47,44 @@ var killStreakEditor = (function () {
         83: "nano", 84: "ratking", 85: "chessmaster", 86: "artist", 87: "nurse", 88: "baba"
     };
 
+    function parseHexRgb(hex) {
+        var parsed = parseCustomReticleColor(hex);
+        if (!parsed) return null;
+        return [
+            parseInt(parsed.slice(1, 3), 16),
+            parseInt(parsed.slice(3, 5), 16),
+            parseInt(parsed.slice(5, 7), 16)
+        ];
+    }
+
+    function mixWithWhite(hex, amount) {
+        var rgb = parseHexRgb(hex);
+        if (!rgb) return null;
+        var out = "#";
+        for (var i = 0; i < 3; i++) {
+            var mixed = Math.round(rgb[i] + (255 - rgb[i]) * amount);
+            var part = Math.max(0, Math.min(255, mixed)).toString(16).toUpperCase();
+            out += part.length < 2 ? "0" + part : part;
+        }
+        return out;
+    }
+
+    function rgbToHsl(rgb) {
+        var r = rgb[0] / 255;
+        var g = rgb[1] / 255;
+        var b = rgb[2] / 255;
+        var max = Math.max(r, g, b);
+        var min = Math.min(r, g, b);
+        var d = max - min;
+        var l = (max + min) / 2;
+        if (d === 0) return { h: 0, s: 0, l: l };
+        var s = d / (1 - Math.abs(2 * l - 1));
+        var h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+        h = Math.round(h * 60);
+        if (h < 0) h += 360;
+        return { h: h, s: s, l: l };
+    }
+
     function load(panel) {
         var anim = settingsStore.get(panel, animKey, defaultAnimation);
         var preset = settingsStore.get(panel, presetKey, "");
@@ -43,9 +92,10 @@ var killStreakEditor = (function () {
             var oldMode = settingsStore.get(panel, "killstreak.colorMode", "stock");
             preset = oldMode === "hue" ? String(settingsStore.get(panel, "killstreak.hue", -1)) : oldMode;
         }
+        var custom = parseCustomReticleColor(preset);
         return {
             anim: anim === "none" ? "none" : defaultAnimation,
-            preset: presets.indexOf(preset) !== -1 ? preset : "stock"
+            preset: presets.indexOf(preset) !== -1 ? preset : (custom || "stock")
         };
     }
 
@@ -102,6 +152,72 @@ var killStreakEditor = (function () {
         if (!heroImage.BHasClass("HemlockNormalSwap")) heroImage.AddClass("HemlockNormalSwap");
     }
 
+    var activeCustomColor = null;
+    var tintedPlayers = new WeakSet();
+    var dataFeedTinted = false;
+
+    function applyParticleTint(root, hex) {
+        if (!root || !root.IsValid()) return;
+        var rgb = hex && parseHexRgb(hex);
+        var hsl = rgb && rgbToHsl(rgb);
+        var panels = root.FindChildrenWithClassTraverse("KillStreakParticlePanel");
+        if (!panels || !panels.length) {
+            var single = root.FindChildTraverse("KillStreakParticlePanel");
+            panels = single ? [single] : [];
+        }
+        panels.forEach(function (panel) {
+            if (!panel || !panel.IsValid()) return;
+            if (!hsl) {
+                panel.style.hueRotation = null;
+                panel.style.saturation = null;
+                panel.style.brightness = null;
+                panel.style.contrast = null;
+            } else if (hsl.s < 0.08) {
+                panel.style.hueRotation = null;
+                panel.style.saturation = "0";
+                panel.style.brightness = String(Math.max(0.35, Math.min(1.5, 0.35 + hsl.l * 1.15)));
+                panel.style.contrast = "1.05";
+            } else {
+                panel.style.hueRotation = ((hsl.h - 158 + 360) % 360) + "deg";
+                panel.style.saturation = null;
+                panel.style.brightness = null;
+                panel.style.contrast = null;
+            }
+        });
+    }
+
+    function applyTextTint(root, hex) {
+        if (!root || !root.IsValid()) return;
+        var text = root.FindChildTraverse("KillStreakText");
+        if (!text || !text.IsValid()) return;
+        var nums = text.FindChildrenWithClassTraverse("KillStreakNum");
+        var labels = text.FindChildrenWithClassTraverse("KillStreakLabel");
+        nums.concat(labels).forEach(function (el) {
+            if (el && el.IsValid()) el.style.color = hex || null;
+        });
+    }
+
+    function syncCustomPlayerTint(player) {
+        if (!player || !player.IsValid()) return;
+        var hex = activeCustomColor;
+        if (!hex && !tintedPlayers.has(player)) return;
+        if (hex) tintedPlayers.add(player);
+        else tintedPlayers.delete(player);
+        var onStreak = !!hex && player.BHasClass("KillStreak");
+        var tintCoin = onStreak && !player.BHasClass("Dead") && !player.BHasClass("healthLow") &&
+            (player.BHasClass("LocalPlayer") || player.BHasClass("SpectatorTarget") || player.BHasClass("IsInLocalPlayerLane"));
+        var coins = player.FindChildrenWithClassTraverse("HeroContentsCoinBackground");
+        coins.forEach(function (coin) {
+            if (coin && coin.IsValid()) coin.style.washColor = tintCoin ? mixWithWhite(hex, 0.38) : null;
+        });
+        var souls = player.FindChildrenWithClassTraverse("SoulsValueContainer");
+        souls.forEach(function (container) {
+            if (container && container.IsValid()) container.style.backgroundColor = onStreak ? mixWithWhite(hex, 0.48) : null;
+        });
+        applyParticleTint(player, hex);
+        applyTextTint(player, hex);
+    }
+
     function syncPortraits(hud) {
         if (!portraitTopBar || !portraitTopBar.IsValid()) {
             portraitTopBar = hud.FindChildTraverse("TopBar");
@@ -110,6 +226,7 @@ var killStreakEditor = (function () {
         }
         if (!portraitTopBar || !portraitTopBar.IsValid()) return;
         var noneMode = hud.BHasClass("KillStreakAnim_none");
+        var watchClasses = noneMode || !!activeCustomColor;
         var stale = playerRescanTicks <= 0 || !cachedPlayers.length || cachedPlayers.some(function (p) { return !p.IsValid(); });
         if (stale) {
             cachedPlayers = portraitTopBar.FindChildrenWithClassTraverse("HemlockKillStreakPlayer");
@@ -118,13 +235,16 @@ var killStreakEditor = (function () {
             playerRescanTicks--;
         }
         cachedPlayers.forEach(function (player) {
-            if (noneMode && !watchedPlayers.has(player)) {
+            if (watchClasses && !watchedPlayers.has(player)) {
                 watchedPlayers.add(player);
                 $.RegisterEventHandler("StyleClassesChanged", player, function () {
-                    if (hud.IsValid() && player.IsValid()) syncPortrait(hud, player);
+                    if (!hud.IsValid() || !player.IsValid()) return;
+                    syncPortrait(hud, player);
+                    syncCustomPlayerTint(player);
                 });
             }
             syncPortrait(hud, player);
+            syncCustomPlayerTint(player);
         });
     }
 
@@ -132,15 +252,22 @@ var killStreakEditor = (function () {
         if (!hud || !hud.IsValid()) return;
         var stylized = settings.anim === "stylized";
         var resumeParticles = stylized && hud.BHasClass("KillStreakAnim_none");
+        var customHex = stylized && presets.indexOf(settings.preset) === -1 ? parseCustomReticleColor(settings.preset) : null;
+        activeCustomColor = customHex;
         hud.SetHasClass("KillStreakAnim_none", !stylized);
         hud.SetHasClass("KillStreakCustomColor", stylized && settings.preset !== "stock");
         for (var i = 1; i < presets.length; i++) {
             var preset = presets[i];
             hud.SetHasClass("KillStreakColor_" + preset, stylized && settings.preset === preset);
         }
+        var dataFeed = hud.FindChildTraverse("DataFeed");
+        if (dataFeed && (customHex || dataFeedTinted)) {
+            dataFeedTinted = !!customHex;
+            applyParticleTint(dataFeed, customHex);
+            applyTextTint(dataFeed, customHex);
+        }
         if (resumeParticles) {
             startParticlesIn(hud.FindChildTraverse("TopBar") || hud);
-            var dataFeed = hud.FindChildTraverse("DataFeed");
             if (dataFeed) startParticlesIn(dataFeed);
         }
         syncPortraits(hud);
@@ -148,16 +275,37 @@ var killStreakEditor = (function () {
 
     function createColorDropdown(config) {
         var list = config.presets || presets;
-        var firstVisible = 1;
+        // Keep the HUD preset order intact and put Default last in the menu.
+        if (list[0] === "stock") list = list.slice(1).concat("stock");
+        var selected = "stock";
+        var currentSwatch;
+        var selectedValue;
+        var hoveredPreset = null;
 
-        function syncLabel(preset) {
-            var active = list.indexOf(preset) !== -1 ? preset : "stock";
-            var label = config.labelForValue && config.labelForValue(preset);
-            firstVisible = list[0] === "stock" && active === "stock" && !label ? 1 : 0;
-            $(config.valueId).text = label || colorNames[active];
+        function makeSwatch(parent) {
+            var swatch = $.CreatePanel("Panel", parent, "", { hittest: false });
+            swatch.AddClass("PickerSwatch");
+            return swatch;
+        }
+
+        function paintSwatch(swatch, value) {
+            var color = config.swatchColor(value);
+            swatch.visible = !!color;
+            swatch.style.backgroundColor = color || "transparent";
+        }
+
+        function syncLabel(preset, shared) {
+            var active = shared || list.indexOf(preset) !== -1 ? preset : "stock";
+            var label = !shared && config.labelForValue && config.labelForValue(preset);
+            $(config.valueId).text = label || colorNames[active] || "synced";
+            selectedValue = label === "custom" && preset === "stock" ? "custom" : preset;
+            selected = label ? "custom" : active;
+            if (!currentSwatch || !currentSwatch.IsValid()) currentSwatch = makeSwatch($(config.pickerId));
+            paintSwatch(currentSwatch, selectedValue);
         }
 
         function closeMenu() {
+            hoveredPreset = null;
             var overlay = $("#SettingsOverlay");
             if (!overlay || !overlay.BHasClass(config.openClass)) return false;
             overlay.RemoveClass(config.openClass);
@@ -169,12 +317,36 @@ var killStreakEditor = (function () {
             if (closeMenu()) $(config.pickerId).SetFocus();
         }
 
+        function isOptionVisible(preset) {
+            return preset !== selected || preset === "custom";
+        }
+
+        function visibleCount() {
+            var count = 0;
+            for (var i = 0; i < list.length; i++) {
+                if (isOptionVisible(list[i])) count++;
+            }
+            return count;
+        }
+
         function highlightColor(preset) {
-            var index = list.indexOf(preset) - firstVisible;
-            if (index < 0) return;
+            if (list.indexOf(preset) < 0 || !isOptionVisible(preset)) return;
+            var index = 0;
+            for (var i = 0; i < list.length; i++) {
+                if (list[i] === preset) break;
+                if (isOptionVisible(list[i])) index++;
+            }
+            hoveredPreset = preset;
             var overlay = $("#SettingsOverlay");
             if (overlay) overlay.AddClass(config.hoverClass);
             $(config.highlightId).style.transform = "translateY(" + (index * colorRowHeight) + "px)";
+        }
+
+        function clearHighlight(preset) {
+            if (hoveredPreset !== preset) return;
+            hoveredPreset = null;
+            var overlay = $("#SettingsOverlay");
+            if (overlay) overlay.RemoveClass(config.hoverClass);
         }
 
         function buildOptions() {
@@ -187,9 +359,13 @@ var killStreakEditor = (function () {
                 var label = $.CreatePanel("Label", button, "");
                 label.text = colorNames[preset];
                 label.hittest = false;
+                paintSwatch(makeSwatch(button), preset);
                 function highlight() { highlightColor(preset); }
+                function unhighlight() { clearHighlight(preset); }
                 button.SetPanelEvent("onmouseover", highlight);
+                button.SetPanelEvent("onmouseout", unhighlight);
                 button.SetPanelEvent("onfocus", highlight);
+                button.SetPanelEvent("onblur", unhighlight);
                 button.SetPanelEvent("onactivate", function () { selectColor(preset); });
             });
         }
@@ -200,7 +376,7 @@ var killStreakEditor = (function () {
         }
 
         function placeMenu() {
-            return placeSettingsPopup($(config.menuId), $(config.pickerId), colorRowHeight * (list.length - firstVisible), colorRowHeight, config.forceAbove);
+            return placeSettingsPopup($(config.menuId), $(config.pickerId), colorRowHeight * visibleCount(), colorRowHeight);
         }
 
         function reposition() {
@@ -215,7 +391,16 @@ var killStreakEditor = (function () {
             if (!placeMenu()) return;
 
             buildOptions();
-            $(config.optionsId).GetChild(0).visible = firstVisible === 0;
+            var options = $(config.optionsId);
+            hoveredPreset = null;
+            list.forEach(function (preset, index) {
+                var option = options.GetChild(index);
+                option.visible = isOptionVisible(preset);
+                if (preset === "custom") {
+                    paintSwatch(option.FindChildrenWithClassTraverse("PickerSwatch")[0],
+                        selected === "custom" ? selectedValue : "custom");
+                }
+            });
             overlay.RemoveClass(config.hoverClass);
             overlay.AddClass(config.openClass);
         }
@@ -246,8 +431,30 @@ var killStreakEditor = (function () {
         return api;
     }
 
+    function savePreset(preset) {
+        var settings = load(settingsStore.windowRoot($.GetContextPanel()));
+        if (settings.preset === preset) return;
+        cancelPendingReset();
+        settings.preset = preset;
+        commit(settings);
+    }
+
+    function refreshDropdownLabel() {
+        var settings = load(settingsStore.windowRoot($.GetContextPanel()));
+        var shared = sharedPreset($.GetContextPanel());
+        dropdown.syncLabel(shared || settings.preset, !!shared);
+    }
+
     var dropdown = createColorDropdown({
         pickerId: "#KillStreakColorPicker",
+        presets: presets.concat("custom"),
+        swatchColor: function (preset) {
+            return reticleFixedColor(preset);
+        },
+        labelForValue: function (value) {
+            if (customReticleColorEditor.isOpenFor($("#KillStreakColorPicker"))) return "custom";
+            return parseCustomReticleColor(value);
+        },
         valueId: "#KillStreakColorValue",
         menuId: "#KillStreakColorPickerMenu",
         optionsId: "#KillStreakColorOptions",
@@ -255,11 +462,13 @@ var killStreakEditor = (function () {
         hoverClass: "KillStreakColorOptionHovered",
         highlightId: "#KillStreakColorHighlight",
         onSelect: function (preset) {
-            var settings = load(settingsStore.windowRoot($.GetContextPanel()));
-            if (settings.preset === preset) return;
-            cancelPendingReset();
-            settings.preset = preset;
-            commit(settings);
+            if (preset === "custom") {
+                var settings = load(settingsStore.windowRoot($.GetContextPanel()));
+                customReticleColorEditor.open($("#KillStreakColorPicker"), reticleFixedColor(settings.preset), savePreset, refreshDropdownLabel);
+            } else {
+                savePreset(preset);
+                refreshDropdownLabel();
+            }
         }
     });
 
@@ -273,9 +482,13 @@ var killStreakEditor = (function () {
     function syncMenu(settings) {
         var disabled = settings.anim === "none";
         $("#DisableKillStreakAnimations").checked = disabled;
-        $("#KillStreakColorPicker").enabled = !disabled;
-        if (disabled) dropdown.closeColorMenu();
-        dropdown.syncLabel(settings.preset);
+        var shared = sharedPreset($.GetContextPanel());
+        $("#KillStreakColorPicker").enabled = !disabled && !shared;
+        if (disabled || shared) {
+            dropdown.closeColorMenu();
+            customReticleColorEditor.close(false, $("#KillStreakColorPicker"));
+        }
+        dropdown.syncLabel(shared || settings.preset, !!shared);
     }
 
     function commit(settings) {
@@ -298,8 +511,10 @@ var killStreakEditor = (function () {
 
     function start() {
         var hud = $.GetContextPanel();
-        settingsStore.watch(hud, [animKey, presetKey, "killstreak.colorMode", "killstreak.hue"], function () {
-            applyToHud(hud, load(hud));
+        settingsStore.watch(hud, [syncKey, sharedKey, animKey, presetKey, "killstreak.colorMode", "killstreak.hue"], function () {
+            var settings = load(hud);
+            settings.preset = sharedPreset(hud) || settings.preset;
+            applyToHud(hud, settings);
         });
         // Existing players update on class changes. This scan catches rebuilt portraits and new players.
         settingsStore.pollWhileEnabled(hud, [animKey], 1, function () {
@@ -318,6 +533,10 @@ var killStreakEditor = (function () {
         start: start,
         openMenu: openMenu,
         saveDisabled: saveDisabled,
+        syncKey: syncKey,
+        sharedKey: sharedKey,
+        sharedPreset: sharedPreset,
+        sharedColors: presets.slice(1).filter(function (preset) { return preset !== "white"; }).concat("custom"),
         createColorDropdown: createColorDropdown,
         closeColorMenu: dropdown.closeColorMenu,
         dismissColorMenu: dropdown.dismissColorMenu,

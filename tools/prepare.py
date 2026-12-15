@@ -58,7 +58,7 @@ MENU_SCRIPTS = ('settings-launcher',)
 SCRIPTS = (*POPUP_SCRIPTS, *MENU_SCRIPTS, VIDEO_SETTINGS_SCRIPT, 'party-lane')
 MOD_STYLES = ('settings-overlay', 'classic-ability-bars', 'reload-effect', 'reticle-icons', 'killstreak', 'farm-spawn-alerts',
               'reticle-color-picker', 'aspect-hud', 'aspect-quickbuy', 'aspect-shop', 'party-lane')
-MOD_IMAGES = ('settings_close_icon.svg',)
+MOD_IMAGES = ('hemlock_health_ring.svg',)
 RELOAD_EFFECT_STYLE = 's2r://panorama/styles/reload-effect.vcss'
 RETICLE_ICON_STYLE = 's2r://panorama/styles/reticle-icons.vcss'
 KILLSTREAK_STYLE = '<include src="s2r://panorama/styles/killstreak.vcss" />'

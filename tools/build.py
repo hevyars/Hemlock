@@ -3,6 +3,7 @@
 """
 import argparse
 import hashlib
+import json
 from pathlib import Path
 import random
 import re
@@ -121,8 +122,31 @@ MENU_CLASSES = {
 MENU_CLASS_PATTERN = re.compile(r'(?<=\.)(' + '|'.join(MENU_CLASSES) + r')(?![\w-])')
 
 
+HUD_CLASSES = {
+    'HudSettingsRoot': 'hmR',
+    'HudCompactAspect': 'hmA',
+    'SwapItemsAndMap': 'hmS',
+    'ShowEnemyHealthRings': 'hmH',
+    'HemlockMapTargeting': 'hmT',
+}
+
+
+def compact_hud_classes(text):
+    for name, short in HUD_CLASSES.items():
+        if re.search(rf'\b{short}\b', text):
+            raise ValueError(f'Class alias already used: {short}')
+        text = re.sub(rf'\b{name}\b', short, text)
+    return text
+
+
 def compact_style(text):
     text = re.sub(r'/\*[\s\S]*?\*/', '', text)
+    # Inline literal menu constants only, keeping expressions and imports intact.
+    literals = re.compile(r'^@define ((?:settings|crosshair|hitPreview|minimap)\w+):\s*(\d+px|#[0-9a-fA-F]{6});$', re.M)
+    values = dict(literals.findall(text))
+    text = literals.sub('', text)
+    if values:
+        text = re.sub(r'\b(?:' + '|'.join(values) + r')\b', lambda m: values[m[0]], text)
     text = MENU_CLASS_PATTERN.sub(lambda m: MENU_CLASSES[m[0]], text)
     compact = '\n'.join(line.strip() for line in text.splitlines() if line.strip())
     compact = re.sub(r'^([a-z][a-z-]*:)[ \t]+([^\n]+;)$', r'\1\2', compact, flags=re.M)
@@ -132,16 +156,275 @@ def compact_style(text):
     return re.sub(r'([;{][a-z][a-z-]*:) +', r'\1', compact)
 
 
+JS_KEYWORDS = {
+    'break', 'case', 'catch', 'continue', 'debugger', 'default', 'delete', 'do', 'else',
+    'finally', 'for', 'function', 'if', 'in', 'instanceof', 'new', 'return', 'switch',
+    'this', 'throw', 'try', 'typeof', 'var', 'void', 'while', 'with', 'class', 'const',
+    'enum', 'export', 'extends', 'import', 'super', 'implements', 'interface', 'let',
+    'package', 'private', 'protected', 'public', 'static', 'yield', 'null', 'true',
+    'false', 'undefined', 'NaN', 'Infinity', 'arguments', 'eval',
+}
+
+
+def mangle_tokens(tokens):
+    """Safely rename function-local vars and params without touching globals or properties."""
+    # Pass 1: collect all identifier strings used anywhere so fresh short names never collide.
+    all_ids = {val for kind, val in tokens if kind == 'id'}
+    colon_ids = {
+        tokens[k][1] for k in range(len(tokens) - 1)
+        if tokens[k][0] == 'id' and tokens[k + 1][1] == ':'
+    }
+
+    def short_names():
+        chars = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_$'
+        for c in chars:
+            if c not in JS_KEYWORDS and c not in all_ids:
+                yield c
+        for c1 in chars:
+            for c2 in chars + '0123456789':
+                name = c1 + c2
+                if name not in JS_KEYWORDS and name not in all_ids:
+                    yield name
+
+    name_gen = short_names()
+
+    # Pass 2: find function scopes and their local declarations.
+    # Each scope: {'start': idx, 'end': idx, 'locals': set(), 'children': [], 'used': Counter}
+    n = len(tokens)
+    scopes = []
+    stack = [{'start': 0, 'locals': set(), 'brace_depth': 0, 'is_func': False}]
+    brace_depth = 0
+    i = 0
+    while i < n:
+        kind, val = tokens[i]
+        if kind == 'id' and val == 'function':
+            # Parse optional function name and parameter list: function [name](p1, p2) {
+            j = i + 1
+            func_name = None
+            if j < n and tokens[j][0] == 'id':
+                func_name = tokens[j][1]
+                j += 1
+            if j < n and tokens[j][1] == '(':
+                params = []
+                k = j + 1
+                while k < n and tokens[k][1] != ')':
+                    if tokens[k][0] == 'id':
+                        params.append(tokens[k][1])
+                    k += 1
+                if k + 1 < n and tokens[k + 1][1] == '{':
+                    # Named function inside another function is local to the outer function.
+                    if func_name and stack[-1]['is_func']:
+                        stack[-1]['locals'].add(func_name)
+                    scope = {
+                        'start': j,
+                        'locals': set(params),
+                        'brace_depth': brace_depth,
+                        'is_func': True,
+                    }
+                    stack.append(scope)
+                    scopes.append(scope)
+                    i = k + 1
+                    continue
+        if val == '{':
+            brace_depth += 1
+        elif val == '}':
+            brace_depth -= 1
+            if stack[-1]['is_func'] and brace_depth == stack[-1]['brace_depth']:
+                stack[-1]['end'] = i
+                stack.pop()
+        elif kind == 'id' and val == 'var' and stack[-1]['is_func']:
+            # Collect var declarations in this statement until ; or ) or { or }
+            j = i + 1
+            paren = 0
+            while j < n:
+                tk, tv = tokens[j]
+                if tv in '([':
+                    paren += 1
+                elif tv in ')]':
+                    if paren == 0:
+                        break
+                    paren -= 1
+                elif paren == 0 and tv in ';{}':
+                    break
+                elif paren == 0 and tk == 'id' and (j == i + 1 or tokens[j - 1][1] == ','):
+                    stack[-1]['locals'].add(tv)
+                j += 1
+        i += 1
+
+    # Skip a local only if an enclosing or nested scope also declares the same name.
+    for s in scopes:
+        if 'end' not in s:
+            continue
+        s['locals'] = {
+            name for name in s['locals']
+            if name not in JS_KEYWORDS and name not in colon_ids and len(name) > 2
+        }
+
+    token_map = [{} for _ in range(n)]
+    for idx_s, s in enumerate(scopes):
+        if 'end' not in s:
+            continue
+        overlapping = set()
+        used_in_enclosing = set()
+        for idx_o, o in enumerate(scopes):
+            if idx_o != idx_s and 'end' in o:
+                if o['start'] <= s['start'] and s['end'] <= o['end']:
+                    overlapping.update(o['locals'])
+                    used_in_enclosing.update(o.get('mapped', ()))
+                elif s['start'] <= o['start'] and o['end'] <= s['end']:
+                    overlapping.update(o['locals'])
+        local_gen = (name for name in short_names() if name not in used_in_enclosing)
+        mapping = {}
+        freq = {}
+        for idx in range(s['start'], s['end'] + 1):
+            tk, tv = tokens[idx]
+            if tk == 'id' and tv in s['locals'] and tv not in overlapping and (idx == 0 or tokens[idx - 1][1] != '.'):
+                freq[tv] = freq.get(tv, 0) + 1
+        for name, count in sorted(freq.items(), key=lambda x: -x[1]):
+            short = next(local_gen, None)
+            if short and len(short) < len(name):
+                mapping[name] = short
+        s['mapped'] = set(mapping.values())
+        if mapping:
+            for idx in range(s['start'], s['end'] + 1):
+                token_map[idx].update(mapping)
+
+    result = []
+    for idx, (kind, val) in enumerate(tokens):
+        if kind == 'id' and (idx == 0 or tokens[idx - 1][1] != '.') and val in token_map[idx]:
+            result.append((kind, token_map[idx][val]))
+        else:
+            result.append((kind, val))
+    return result
+
+
 def compact_script(text):
-    return '\n'.join(
-        line.strip() for line in text.splitlines()
-        if line.strip() and not line.lstrip().startswith('//')
-    )
+    """Minify JS in pure Python when Terser is unavailable, preserving strings, regexes, and ASI."""
+    tokens = []
+    i = 0
+    n = len(text)
+    regex_prev = set('=(,[!&|?:;{}+-*%/<>~^\n')
+    regex_keywords = {'return', 'throw', 'case', 'delete', 'void', 'typeof', 'in', 'instanceof', 'new', 'else'}
+    last_word = ''
+    prev_char = ''
+
+    def is_id(ch):
+        return ch.isalnum() or ch in '_$'
+
+    while i < n:
+        ch = text[i]
+        if ch in ' \t\r':
+            i += 1
+        elif ch == '\n':
+            if not tokens or tokens[-1][0] != 'nl':
+                tokens.append(('nl', '\n'))
+            i += 1
+        elif ch == '/' and i + 1 < n and text[i + 1] == '/':
+            i += 2
+            while i < n and text[i] != '\n':
+                i += 1
+        elif ch == '/' and i + 1 < n and text[i + 1] == '*':
+            i += 2
+            while i + 1 < n and not (text[i] == '*' and text[i + 1] == '/'):
+                i += 1
+            i += 2
+        elif ch in ('"', "'"):
+            quote = ch
+            j = i + 1
+            while j < n:
+                if text[j] == '\\':
+                    j += 2
+                elif text[j] == quote:
+                    j += 1
+                    break
+                else:
+                    j += 1
+            tok = text[i:j]
+            tokens.append(('str', tok))
+            prev_char = quote
+            last_word = ''
+            i = j
+        elif ch == '/' and (not tokens or prev_char in regex_prev or last_word in regex_keywords):
+            j = i + 1
+            in_class = False
+            while j < n:
+                c = text[j]
+                if c == '\\':
+                    j += 2
+                elif c == '[':
+                    in_class = True
+                    j += 1
+                elif c == ']':
+                    in_class = False
+                    j += 1
+                elif c == '/' and not in_class:
+                    j += 1
+                    while j < n and text[j].isalpha():
+                        j += 1
+                    break
+                else:
+                    j += 1
+            tok = text[i:j]
+            tokens.append(('regex', tok))
+            prev_char = tok[-1]
+            last_word = ''
+            i = j
+        elif is_id(ch):
+            j = i + 1
+            while j < n and is_id(text[j]):
+                j += 1
+            tok = text[i:j]
+            tokens.append(('id', tok))
+            prev_char = tok[-1]
+            last_word = tok
+            i = j
+        else:
+            kind = 'close' if ch in ')]}' else ('open' if ch in '([{' else 'op')
+            if ch == ';':
+                kind = 'semi'
+            tokens.append((kind, ch))
+            prev_char = ch
+            last_word = ''
+            i += 1
+
+    tokens = mangle_tokens(tokens)
+
+    out = []
+    prev_kind = ''
+    prev_ch = ''
+    pending_nl = False
+    for kind, val in tokens:
+        if kind == 'nl':
+            pending_nl = True
+            continue
+        tok_kind = 'id' if kind in ('id', 'str', 'regex') else kind
+        first_ch = val[0]
+        last_ch = val[-1]
+        if out:
+            if pending_nl and (
+                prev_kind in ('id', 'close') or (prev_ch in '+-' and len(out) >= 2 and out[-2] == prev_ch)
+            ) and tok_kind in ('id', 'open') and first_ch not in '.[':
+                out.append('\n')
+            elif (prev_kind == 'id' and tok_kind == 'id') or (
+                (prev_ch == '+' and first_ch == '+') or (prev_ch == '-' and first_ch == '-')
+            ):
+                out.append(' ')
+        out.append(val)
+        prev_kind = tok_kind
+        prev_ch = last_ch
+        pending_nl = False
+    return ''.join(out)
 
 
-def prepare_scripts(source, names):
-    return {name: compact_script((source / 'scripts' / f'{name}.vts').read_text(encoding='utf-8-sig'))
-            for name in names}
+def prepare_scripts(source, names, terser=None):
+    scripts = {name: (source / 'scripts' / f'{name}.vts').read_text(encoding='utf-8-sig')
+               for name in names}
+    if not terser:
+        return {name: compact_script(text) for name, text in scripts.items()}
+    result = subprocess.run(
+        ['node', Path(__file__).with_name('minify.mjs'), terser.resolve()],
+        input=json.dumps(scripts), stdout=subprocess.PIPE, encoding='utf-8', check=True)
+    return json.loads(result.stdout)
 
 
 def validate_layouts(layouts):
@@ -198,12 +481,26 @@ def validate_layouts(layouts):
     body = window + '/Panel[@id="SettingsWindowBody"]'
     content = body + '/Panel[@id="SettingsContent"]'
     general = content + '/Panel[@id="SettingsGeneralPane"]'
-    bottom_bar = general + '/Panel[@id="BottomBarSettings"]'
-    camera = general + '/Panel[@id="CameraSettings"]'
-    health_row = general + '/Panel[@id="GeneralToggleSettings"]/Panel[@id="HealthKillStreakRow"]'
-    health_bar = health_row + '/Panel[@id="HealthBarSettings"]'
+    bottom_bar = general + '/Panel[@id="PageBottomBar"]'
+    camera = general + '/Panel[@id="PageCamera"]/Panel[@id="CameraSettings"]'
+    health_bar = general + '/Panel[@id="PageHealth"]/Panel[@id="HealthBarSettings"]'
     map_pane = content + '/Panel[@id="SettingsMinimapPane"]'
-    hit_editor = content + '/Panel[@id="SettingsInterfacePane"]/Panel/Panel[@id="HitMarkerEditor"]'
+    crosshair = content + '/Panel[@id="SettingsInterfacePane"]'
+    hit_editor = crosshair + '/Panel[@id="PageMarkers"]/Panel/Panel[@id="HitMarkerEditor"]'
+    for parent, keys in (
+        (general, ('TopBar', 'BottomBar', 'Health', 'Camera')),
+        (map_pane, ('Layout', 'Heroes', 'Events')),
+        (crosshair, ('Markers', 'Reload', 'Items')),
+    ):
+        for index, key in enumerate(keys):
+            suffix = ' SectionActive' if index == 0 else ''
+            button = menu.find(parent + f'/Panel[@class="SectionNav"]/Button[@id="Nav{key}"]')
+            page = menu.find(parent + f'/Panel[@id="Page{key}"]')
+            if (button is None or button.get('onactivate') != f"selectSettingsSection('{key}')"
+                    or button.get('class') != 'SectionButton' + suffix
+                    or len(button) != 1 or button.find('./Label[@text][@hittest="false"]') is None
+                    or page is None or page.get('class') != 'SectionPage' + suffix):
+                raise ValueError(f'Invalid settings section: {key}')
     headings = menu.findall(content + '//Panel[@class="SettingsOptionGroupHeading"]')
     for heading in headings:
         titles = heading.findall('./Label[@class="SettingsOptionGroupTitle"][@text]')
@@ -238,7 +535,6 @@ def validate_layouts(layouts):
         (escape, './/Panel[@id="EscapeMenuActions"]/Button[@id="changehero"][@hittestchildren="false"][@onactivate="CitadelEscapeMenuChangeHero()"]/Label[@text="#menu_changehero"]'),
         (escape, './/Panel[@id="EscapeMenuActions"]/Panel[@id="SubOptions"][@hittest="false"]'),
         (escape, './/Button[@id="HudSettingsButton"][@onactivate="launchHemlock()"]/Label[@text="HEMLOCK"]'),
-        (menu, header + '/Button[@id="SettingsCloseButton"][@onactivate="closeSettingsOverlay()"]'),
         (escape, './CitadelHudEscapeMenu/CitadelBindingButton[@id="EscapeButton"][@action="MenuBack"][@onactivate="CitadelResumePlaying()"]'),
         (menu, body + '/Panel[@id="SettingsTabs"]/Panel[@id="SettingsResetRow"]/Button[@id="SettingsResetButton"][@class="SettingsResetButton"][@onactivate="confirmSettingsReset()"][@hittestchildren="false"]/Label[@class="SettingsResetLabel"][@text="reset"]'),
         (menu, './/Button[@id="SettingsResetButton"]/Label[@class="SettingsResetPrompt"][@text="confirm?"]'),
@@ -250,8 +546,7 @@ def validate_layouts(layouts):
               '[@onactivate="saveReloadAppearance(false)"]'),
         (menu, content + '/Panel[@id="SettingsInterfacePane"]//ToggleButton[@id="HideReloadRingToggle"]'
               '[@enabled="false"][@onactivate="saveReloadAppearance(true)"]'),
-        (menu, content + '/Panel[@id="SettingsInterfacePane"]/Panel[@id="CrosshairCooldownSettings"]/Panel[@id="CrosshairCooldownRow"]'
-              '/Panel[@id="StatusIconSettingsColumn"]//ToggleButton[@id="StatusIconColorToggle"]'
+        (menu, crosshair + '/Panel[@id="PageItems"]//ToggleButton[@id="StatusIconColorToggle"]'
               '[@onactivate="saveStatusIconColor()"]'),
         (menu, hit_editor + '/Panel[@id="HitMarkerPreviewColumn"]/ToggleButton[@id="HitMarkersEnabled"][@onactivate="hitMarkerEditor.saveEnabled()"]'),
         (menu, hit_editor + '/Panel[@id="HitMarkerPreviewColumn"]/Button[@id="PreviewCriticalHitButton"]'
@@ -273,7 +568,7 @@ def validate_layouts(layouts):
         (menu, general + '//Panel[@id="GeneralTopBarColumn"]//ToggleButton[@id="ShowRiftTimerToggle"]'
                          '[@onactivate="saveRiftTimerToggle()"]'),
         (menu, './/ToggleButton[@id="SwapItemsAndMapToggle"][@onactivate="saveSwapItemsAndMapToggle()"]'),
-        (menu, bottom_bar + '//Label[@class="SettingsOptionGroupTitle"][@text="bottom bar"]'),
+        (menu, bottom_bar + '//Label[@class="SettingsOptionGroupTitle"][@text="abilities"]'),
         (menu, bottom_bar + '//ToggleButton[@id="HideItemGridToggle"][@onactivate="saveHideItemGrid()"]'),
         (menu, bottom_bar + '//ToggleButton[@id="HideInvestmentBarsToggle"][@onactivate="saveHideInvestmentBars()"]'),
         (menu, general + '//ToggleButton[@id="AlwaysShowPartyIconToggle"][@onactivate="savePartyIconVisibility()"]'),
@@ -328,7 +623,7 @@ def validate_layouts(layouts):
     ):
         if len(root.findall(selector)) != 1:
             raise ValueError(f'Generated layout is missing a unique element: {selector}')
-    killstreak = health_row + '/Panel[@id="KillStreakSettings"]'
+    killstreak = general + '/Panel[@id="PageTopBar"]/Panel[@id="KillStreakSettings"]'
     if menu.find(killstreak + '//ToggleButton[@id="DisableKillStreakAnimations"][@onactivate="killStreakEditor.saveDisabled()"]') is None:
         raise ValueError('Missing killstreak animation toggle')
     animation = killstreak + '//Panel[@id="KillStreakAnimationControl"]'
@@ -354,11 +649,10 @@ def validate_layouts(layouts):
                                  '/TextEntry[@id="HexValue"]') is None
             or color_picker.find(value_section + '/Button[@id="HemlockColorPickerApply"]') is not None):
         raise ValueError('Expected the Hemlock stylesheet and native HEX state field')
-    cooldowns = content + '/Panel[@id="SettingsInterfacePane"]/Panel[@id="CrosshairCooldownSettings"]/Panel[@id="CrosshairCooldownRow"]'
     for prefix, group in (
         ('AbilityIconColor', bottom_bar),
-        ('StatusIconColor', cooldowns + '/Panel[@id="StatusIconSettingsColumn"]'),
-        ('ReloadColor', cooldowns + '/Panel[@id="ReloadSettingsColumn"]'),
+        ('StatusIconColor', crosshair + '/Panel[@id="PageItems"]'),
+        ('ReloadColor', crosshair + '/Panel[@id="PageReload"]'),
         ('HealthBarColor', health_bar + '/Panel[@class="SettingsOptionGroupContent"]'),
     ):
         picker = group + f'//Button[@id="{prefix}Picker"][@enabled="false"]/Label[@id="{prefix}Value"]'
@@ -371,8 +665,8 @@ def validate_layouts(layouts):
     for pane, sliders in (
         (bottom_bar, ('AbilityIconSize', 'AbilityIconOpacity')),
         (map_pane, ('MinimapHorizontal', 'MinimapVertical', 'MinimapOpacity', 'MinimapSize', 'MinimapTabZoom')),
-        (map_pane + '/Panel[@id="MapIconsSection"]', ('MinimapLocalIconSize', 'MinimapEnemyIconSize')),
-        (general, ('AspectRatio', 'HeroFov')),
+        (map_pane + '/Panel[@id="PageHeroes"]/Panel[@id="MapIconsSection"]', ('MinimapLocalIconSize', 'MinimapEnemyIconSize')),
+        (camera, ('AspectRatio', 'HeroFov')),
         (hit_editor, ('HitMarkerOffsetX', 'HitMarkerOffsetY', 'HitMarkerSpread', 'HitMarkerRotation', 'HitMarkerLength', 'HitMarkerOpacity')),
     ):
         for slider in sliders:
@@ -451,6 +745,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--game', type=Path, default=DEFAULT_GAME, help='Deadlock game directory')
     ap.add_argument('--viewer', type=Path, required=True, help='Source2Viewer-CLI.exe 21.1')
+    ap.add_argument('--terser', type=Path, help='Optional Terser browser bundle (.mjs) for smaller scripts')
     args = ap.parse_args()
     viewer = args.viewer.resolve()
     gamepak = args.game.resolve() / 'citadel' / 'pak01_dir.vpk'
@@ -497,7 +792,7 @@ def main():
                 raise ValueError(f'Panorama does not support chained :not() selectors in {name}')
         stage = temp / 'stage'
         images = tuple(source / 'images' / name for name in MOD_IMAGES)
-        script_sources = prepare_scripts(source, SCRIPTS)
+        script_sources = prepare_scripts(source, SCRIPTS, args.terser)
         for cls in MENU_CLASSES:
             if any(re.search(r'\b' + cls + r'\b', script) for script in script_sources.values()):
                 raise ValueError(f'Cannot shorten script-visible class {cls}')
@@ -519,6 +814,8 @@ def main():
                             text = text.replace(f' class="{cls}"', f' class="{short}"')
                 elif name.endswith('.vcss'):
                     text = compact_style(text)
+            if not name.endswith('.svg'):
+                text = compact_hud_classes(text)
             path = stage / 'panorama' / compiled
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(resource(text, version, script=is_script))
@@ -557,7 +854,7 @@ def main():
                 raise ValueError(f'{name} changed size during packaging')
         for layout, fragment in ASPECT_STYLES.items():
             css = (readback / 'panorama/styles' / fragment.replace('.vcss', '.css')).read_text(encoding='utf-8-sig')
-            if '.HudCompactAspect' not in css:
+            if '.' + HUD_CLASSES['HudCompactAspect'] not in css:
                 raise ValueError(f'Missing 4:3 rules in {fragment} stylesheet')
             if layout == SHOP_LAYOUT and '.HudAspect16x10 #Shop' not in css:
                 raise ValueError(f'Missing 16:10 rules in {fragment} stylesheet')

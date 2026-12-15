@@ -129,7 +129,7 @@ var minimapLayout = (function () {
         }
     }
 
-    function mapTransform(map, container, settings, tabZoom, appliedScale, hintsSpace, swapped, relaxed) {
+    function mapTransform(map, container, settings, tabZoom, appliedScale, hintsSpace, swapped) {
         var bounds = map.GetParent();
         var parentScaleX = bounds.actualuiscale_x || 1;
         var parentScaleY = bounds.actualuiscale_y || 1;
@@ -137,7 +137,7 @@ var minimapLayout = (function () {
         var scaleY = (map.actualuiscale_y || parentScaleY) / parentScaleY;
         // During a resize, Panorama may expose the new scale before assigning the new layout sizes.
         if (!map.IsSizeValid() || !container.IsSizeValid() ||
-            (!relaxed && (Math.abs(scaleX - appliedScale) > 0.0005 || Math.abs(scaleY - appliedScale) > 0.0005))) {
+            Math.abs(scaleX - appliedScale) > 0.0005 || Math.abs(scaleY - appliedScale) > 0.0005) {
             return null;
         }
 
@@ -367,7 +367,7 @@ var minimapLayout = (function () {
         if (scale === 1) scale = undefined;
         var transform = scale ? "scale3d(" + scale + ", " + scale + ", 1)" : "";
         markerImages.forEach(function (id) {
-            var image = marker.FindChildTraverse(id);
+            var image = ringChild(marker, id);
             if (!image) return;
             // A marker can retain its identity while Panorama replaces its children.
             if ((markerScales.get(image) || "") === transform) return;
@@ -386,12 +386,110 @@ var minimapLayout = (function () {
 
     var heroScale = 1;
     var hintHeights = new WeakMap();
-    var zoomOrigins = new WeakMap();
     // Keep the map laid out at the maximum supported size, independent of the Tab Zoom slider.
     // Tab only changes the final visual scale (never above 1), so the native
     // canvas and entity positions do not need a new layout on either key edge.
     var highResGeometry = new WeakMap();
-    function applyHighRes(hud, map, container, settings, swapped) {
+    var targetingViews = new WeakMap();
+
+    function targetingSize(panel, side) {
+        if (!panel) return;
+        var length = side ? side.toFixed(3) + "px" : null;
+        panel.style.width = length;
+        panel.style.height = length;
+    }
+
+    function placeTargetingHints(hud, view) {
+        if (view.hint && view.hint.IsValid()) return;
+        var crosshair = cachedChild(hud, hud, "crosshair");
+        if (!crosshair) return;
+        var hints = crosshair.FindChildrenWithClassTraverse("ability_button_hint");
+        for (var i = 0; i < hints.length; i++) {
+            if (hints[i].id !== "BottomContainer") continue;
+            view.hint = hints[i].GetParent();
+            // The native button row sits at the bottom of a centered panel.
+            view.hint.style.height = (view.side + 2 * (16 + 32)) + "px";
+            return;
+        }
+    }
+
+    // The native canvas and camp markers update one tick after the panel resizes.
+    // Wait for two matching layouts without delaying input or the targeting reticle.
+    function settleTargetingLayers(map, inner, view) {
+        if (!inner) return;
+        var stable = 0;
+        var deadline = Date.now() + 100;
+        map.SetHasClass("HemlockTargetLayoutPending", true);
+        function check() {
+            if (!map.IsValid() || targetingViews.get(map) !== view) return;
+            var ready = inner.IsValid() && inner.IsSizeValid() &&
+                Math.abs(inner.actuallayoutwidth - 360 * view.scale * inner.actualuiscale_x) <= 1 &&
+                Math.abs(inner.actuallayoutheight - 360 * view.scale * inner.actualuiscale_y) <= 1;
+            stable = ready ? stable + 1 : 0;
+            if (stable >= 2 || Date.now() >= deadline) {
+                map.RemoveClass("HemlockTargetLayoutPending");
+                return;
+            }
+            $.Schedule(0.001, check);
+        }
+        $.Schedule(0.001, check);
+    }
+
+    function updateTargetingView(hud, map, container, settings, swapped, targeting) {
+        var view = targetingViews.get(map);
+        if (!targeting && !view) return;
+        var bounds = map.GetParent();
+        var scale = Math.min(settings.size / 100,
+            bounds.actuallayoutwidth / (420 * (bounds.actualuiscale_x || 1)),
+            bounds.actuallayoutheight / (420 * (bounds.actualuiscale_y || 1)));
+        if (targeting && !(scale > 0)) return;
+        if (targeting && view && view.scale === scale) {
+            placeTargetingHints(hud, view);
+            return;
+        }
+        if (view && view.hint && view.hint.IsValid()) view.hint.style.height = null;
+        var frame = cachedChild(hud, map, "minimap_frame");
+        var inner = cachedChild(hud, map, "hud_minimap");
+        // Native targeting draws its ring in local coordinates. Size the actual
+        // panels instead of shrinking a translated 200% render surface.
+        map.SetHasClass("HemlockMapTargeting", targeting);
+        targetingSize(map, targeting ? 420 * scale : 0);
+        targetingSize(container, targeting ? 400 * scale : 0);
+        targetingSize(frame, targeting ? 400 * scale : 0);
+        targetingSize(inner, targeting ? 360 * scale : 0);
+        if (targeting) {
+            view = {scale: scale, side: 420 * scale};
+            targetingViews.set(map, view);
+            settleTargetingLayers(map, inner, view);
+            map.style.uiScale = "100%";
+            map.style.preTransformScale2d = null;
+            map.style.transform = null;
+            map.SetAttributeString("MinimapPlacement", "targeting");
+            map.SetAttributeString("MinimapLayoutScale", "100%");
+            placeTargetingHints(hud, view);
+            if (!view.hint) $.Schedule(0, function () {
+                if (hud.IsValid() && targetingViews.get(map) === view) placeTargetingHints(hud, view);
+            });
+            applyHealthShift(hud, map, 1, null, settings, swapped, true);
+            if (heroScale !== 1) {
+                heroScale = 1;
+                if (hud.BHasClass("ShowEnemyHealthRings")) syncHeroScale(hud, 1);
+            }
+        } else {
+            targetingViews.delete(map);
+            map.RemoveClass("HemlockTargetLayoutPending");
+            // Restore the cached corner geometry before the next layout pass.
+            map.style.uiScale = maxTabZoom + "%";
+            map.SetAttributeString("MinimapLayoutScale", maxTabZoom + "%");
+        }
+    }
+
+    function applyPlacement(hud, map, container, settings, swapped) {
+        if (!hud.BHasClass("HemlockTabZoom")) hud.SetHasClass("HemlockTabZoom", true);
+        var targeting = targetingMap(hud, map);
+        var leaving = !targeting && targetingViews.has(map);
+        updateTargetingView(hud, map, container, settings, swapped, targeting);
+        if (targeting) return;
         var bounds = map.GetParent();
         var px = bounds.actualuiscale_x || 1;
         var py = bounds.actualuiscale_y || 1;
@@ -415,7 +513,7 @@ var minimapLayout = (function () {
         var key = [settings.size, settings.tabZoom, settings.horizontal, settings.vertical, swapped,
             bounds.actuallayoutwidth, bounds.actuallayoutheight, px, py].join("|");
         var g = highResGeometry.get(map);
-        if (Math.abs(sx - parseFloat(previous) / 100) < 0.0005 &&
+        if (!leaving && Math.abs(sx - parseFloat(previous) / 100) < 0.0005 &&
             Math.abs(sy - parseFloat(previous) / 100) < 0.0005) {
             var normal = mapTransform(map, container, settings, false, sx, 0, swapped);
             var zoom = mapTransform(map, container, settings, true, sx, hintsSpace, swapped);
@@ -438,8 +536,8 @@ var minimapLayout = (function () {
         var visual = visualScale.toFixed(6);
         var left = g.x + g.w / 2 + (g.cx - g.w / 2) * visualScale;
         var top = g.y + g.h / 2 + (g.cy - g.h / 2) * visualScale;
-        var translation = "translate3d(" + ((Math.round(target.rect.left - left)) / px).toFixed(3) +
-            "px, " + ((Math.round(target.rect.top - top)) / py).toFixed(3) + "px, 0px)";
+        var translation = "translate3d(" + (Math.round(target.rect.left - left) / px).toFixed(3) +
+            "px, " + (Math.round(target.rect.top - top) / py).toFixed(3) + "px, 0px)";
         if (measured && map.IsSizeValid() && container.IsSizeValid()) positionHints(map, container, hints, hintsSpace, target);
         applyHealthShift(hud, map, target.scale, target.rect, settings, swapped, false);
         var nextScale = tab ? Math.min(1, settings.size / (target.scale * 100)) : 1;
@@ -461,158 +559,10 @@ var minimapLayout = (function () {
             });
         }
     }
-    function applyPlacement(hud, map, container, settings, swapped) {
-        // Keep high-resolution geometry even with the feature disabled. The toggle
-        // only selects the visual target; it must never change native uiScale.
-        if (!map.BHasClass("gMinimapTargeting")) {
-            zoomOrigins.delete(map);
-            applyHighRes(hud, map, container, settings, swapped);
-            return;
-        }
-        highResGeometry.delete(map);
-        var previousScale = map.GetAttributeString("MinimapLayoutScale", "100%");
-        var targeting = map.BHasClass("gMinimapTargeting");
-        var stockPlacement = settings.horizontal === 0 && settings.vertical === 0 && settings.size === 100;
-        var tabZoom = !targeting && settings.tabZoomEnabled && settings.tabZoom > settings.size && scoreboardOpen(map);
-        {
-            zoomDebug(map, "state", "enabled=" + settings.tabZoomEnabled + " scoreboard=" + scoreboardOpen(map) +
-                " targeting=" + targeting + " size=" + settings.size +
-                " tabZoom=" + settings.tabZoom + " swapped=" + swapped + " active=" + tabZoom);
-        }
-        var hints = scoreboardOpen(map) && cachedChild(hud, map, "minimap_hints");
-        // Hidden hints can have no layout for several frames, or be absent entirely.
-        // Reserve their last measured height without blocking the zoom.
-        var measured = hints && hints.IsSizeValid() && hints.actuallayoutheight > 0;
-        var hintsSpace = 0;
-        if (measured) {
-            hintsSpace = hints.actuallayoutheight / (map.actualuiscale_y || 1) + 14;
-            hintHeights.set(map, hintsSpace);
-        } else if (tabZoom) {
-            hintsSpace = hintHeights.get(map) || 164;
-        }
-        var useStock = targeting || (stockPlacement && !tabZoom);
-        // Normal size uses layout scale; Tab uses a visual scale of the whole subtree.
-        // Save the normal geometry before zooming. On release the layout can
-        // still describe the enlarged map or be invalid for the current frame.
-        var origin = zoomOrigins.get(map);
-        var transform = null;
-        var fallbackTranslation;
-        if (!useStock) {
-            if (!tabZoom && origin && origin.size === settings.size && origin.swapped === swapped &&
-                origin.horizontal === settings.horizontal && origin.vertical === settings.vertical) {
-                transform = origin.placement;
-            } else {
-                transform = mapTransform(map, container, settings, tabZoom,
-                    parseFloat(previousScale) / 100, hintsSpace, swapped);
-            }
-            if (!transform && tabZoom) {
-                // The native layout may report an effective scale different from the requested scale.
-                // Use the actual measured geometry before falling back to the native anchor.
-                transform = mapTransform(map, container, settings, true,
-                    parseFloat(previousScale) / 100, hintsSpace, swapped, true);
-            }
-            if (!transform && tabZoom) {
-                if (!origin) {
-                    origin = {
-                        size: settings.size, swapped: swapped,
-                        horizontal: settings.horizontal, vertical: settings.vertical,
-                        placement: null, scale: previousScale,
-                        translation: map.GetAttributeString("MinimapPlacement", "translateX(0px)|100%").split("|")[0]
-                    };
-                    zoomOrigins.set(map, origin);
-                }
-                // Geometry is advisory, not a prerequisite for the zoom itself.
-                var bounds = map.GetParent();
-                var px = bounds.actualuiscale_x || 1;
-                var py = bounds.actualuiscale_y || 1;
-                var maxX = bounds.actuallayoutwidth > 0 ? bounds.actuallayoutwidth / (420 * px) : 2;
-                var maxY = bounds.actuallayoutheight > 0 ? bounds.actuallayoutheight / ((420 + hintsSpace) * py) : 2;
-                var zoom = Math.max(settings.size / 100, Math.min(settings.tabZoom / 100, maxX, maxY));
-                transform = { scale: zoom, rect: null };
-                fallbackTranslation = origin.translation || "translateX(0px)";
-                zoomDebug(map, "fallback", "native-anchor fallback scale=" + zoom);
-            }
-            if (!transform && !tabZoom && origin && origin.scale && origin.size === settings.size &&
-                origin.swapped === swapped && origin.horizontal === settings.horizontal && origin.vertical === settings.vertical) {
-                transform = { scale: parseFloat(origin.scale) / 100, rect: null };
-                fallbackTranslation = origin.translation;
-            }
-            if (!transform) return;
-            if (tabZoom && !origin && !stockPlacement) {
-                zoomOrigins.set(map, {
-                    size: settings.size, swapped: swapped,
-                    horizontal: settings.horizontal, vertical: settings.vertical,
-                    scale: previousScale,
-                    translation: map.GetAttributeString("MinimapPlacement", "translateX(0px)|100%").split("|")[0],
-                    placement: mapTransform(map, container, settings, false,
-                        parseFloat(previousScale) / 100, 0, swapped)
-                });
-            }
-        }
-        if (!tabZoom) zoomOrigins.delete(map);
-        if (stockPlacement && transform && transform.scale <= 1) transform = null;
-        if (measured && map.IsSizeValid() && container.IsSizeValid() && (!transform || transform.rect)) {
-            positionHints(map, container, hints, hintsSpace, transform);
-        }
-        applyHealthShift(
-            hud, map, transform ? transform.scale : 1, transform && transform.rect,
-            settings, swapped, targeting
-        );
-        var translation = fallbackTranslation !== undefined ? fallbackTranslation : transform
-            ? "translate3d(" + transform.x.toFixed(3) + "px, " + transform.y.toFixed(3) + "px, 0px)"
-            : "translateX(0px)";
-        var scale = transform ? (transform.scale * 100).toFixed(3) + "%" : "100%";
-        // Scale the rendered parent quad, not the layout. All map layers keep
-        // their normal coordinate space, including the native canvas and markers.
-        var visualScale = 1;
-        var layoutScale = scale;
-        if (tabZoom && transform) {
-            var bounds = map.GetParent();
-            var px = bounds.actualuiscale_x || 1;
-            var py = bounds.actualuiscale_y || 1;
-            var base = parseFloat(previousScale) / 100 || 1;
-            layoutScale = previousScale;
-            var measuredBase = (map.actualuiscale_x || px * base) / px;
-            visualScale = Math.max(1, transform.scale / (transform.rect ? measuredBase : base));
-            var w = map.actuallayoutwidth || 440 * px * base;
-            var h = map.actuallayoutheight || 520 * py * base;
-            var dx, dy;
-            if (transform.rect) {
-                // pre-transform-scale2d uses the panel center as its pivot.
-                var left = map.actualxoffset + w / 2 + (container.actualxoffset - w / 2) * visualScale;
-                var top = map.actualyoffset + h / 2 + (container.actualyoffset - h / 2) * visualScale;
-                dx = (transform.rect.left - left) / px;
-                dy = (transform.rect.top - top) / py;
-            } else {
-                // Keep the normal corner anchored even during an invalid layout frame.
-                var normal = (fallbackTranslation || "").match(/translate3d\(\s*([-\d.]+)px,\s*([-\d.]+)px/);
-                dx = (normal ? Number(normal[1]) : 0) + (swapped ? 1 : -1) * w * (visualScale - 1) / (2 * px);
-                dy = (normal ? Number(normal[2]) : 0) - h * (visualScale - 1) / (2 * py);
-            }
-            translation = "translate3d(" + (Math.round(dx * px) / px).toFixed(3) + "px, " + (Math.round(dy * py) / py).toFixed(3) + "px, 0px)";
-        }
-        var visual = visualScale.toFixed(6);
-        var applied = translation + "|" + layoutScale + "|" + visual;
-        if (settings.tabZoomEnabled) zoomDebug(map, "geometry", "layout=" + layoutScale + " visual=" + visual + " requested=" + scale);
-        // Counter only the extra Tab zoom, including screen-size limits.
-        var nextScale = tabZoom ? Math.min(1, settings.size / parseFloat(scale)) : 1;
-        if (heroScale !== nextScale) {
-            heroScale = nextScale;
-            if (hud.BHasClass("ShowEnemyHealthRings")) syncHeroScale(hud, heroScale);
-        }
-        if (map.GetAttributeString("MinimapPlacement", "") === applied) return;
-        // Clear our visual override on release, so native preview/targeting styles work.
-        map.style.preTransformScale2d = visualScale === 1 ? null : visual;
-        map.style.transform = translation;
-        map.SetAttributeString("MinimapPlacement", applied);
-        if (parseFloat(previousScale) !== parseFloat(layoutScale)) {
-            map.style.uiScale = layoutScale;
-            map.SetAttributeString("MinimapLayoutScale", layoutScale);
-            $.Schedule(0, function () {
-                if (hud.IsValid() && map.IsValid() && map.GetAttributeString("MinimapPlacement", "") === applied)
-                    apply(hud, load(hud));
-            });
-        }
+    function targetingMap(hud, map) {
+        if (hud.BHasClass("gMinimapTargeting") || map.BHasClass("gMinimapTargeting")) return true;
+        var inner = cachedChild(hud, map, "hud_minimap");
+        return !!inner && (inner.BHasClass("map_targeting") || inner.BHasClass("gMinimapTargeting"));
     }
 
     function restoreArtwork(panel) {
@@ -705,8 +655,6 @@ var minimapLayout = (function () {
 
     function apply(hud, settings) {
         if (!hud) return;
-        // Keep the no-interpolation CSS active regardless of the zoom checkbox.
-        if (!hud.BHasClass("HemlockTabZoom")) hud.SetHasClass("HemlockTabZoom", true);
         var midBossEnabled = midBossTimerEnabled(hud);
         applyIconSize(hud, "LocalIconSize", settings.localIconSize);
         applyIconSize(hud, "EnemyIconSize", settings.enemyIconSize);
@@ -1182,7 +1130,7 @@ var minimapLayout = (function () {
         var refreshTimer = null;
         var keys = controls.map(function (control) { return storageKey + "." + control.key; });
         keys.push(tabZoomEnabledKey);
-        var watchedMap;
+        var watchedMap, watchedInner;
         var lastOpen, lastTargeting;
         settingsStore.watch(hud, keys, function () {
             layout.settings = load(hud);
@@ -1193,7 +1141,7 @@ var minimapLayout = (function () {
         function onMapClasses() {
             if (!hud.IsValid() || !watchedMap || !watchedMap.IsValid()) return;
             var open = scoreboardOpen(watchedMap);
-            var targeting = watchedMap.BHasClass("gMinimapTargeting");
+            var targeting = targetingMap(hud, watchedMap);
             if (open === lastOpen && targeting === lastTargeting) return;
             lastOpen = open;
             lastTargeting = targeting;
@@ -1218,11 +1166,21 @@ var minimapLayout = (function () {
                 var map = cachedChild(hud, hud, "minimap_persp");
                 if (map && map !== watchedMap) {
                     watchedMap = map;
+                    watchedInner = null;
                     lastOpen = lastTargeting = undefined;
                     try {
                         $.RegisterEventHandler("StyleClassesChanged", map, onMapClasses);
                     } catch (error) {
                         if (typeof $.Msg === "function") $.Msg("[Hemlock TabZoom] StyleClassesChanged registration failed: " + error);
+                    }
+                }
+                var inner = cachedChild(hud, map, "hud_minimap");
+                if (inner && inner !== watchedInner) {
+                    watchedInner = inner;
+                    try {
+                        $.RegisterEventHandler("StyleClassesChanged", inner, onMapClasses);
+                    } catch (error) {
+                        zoomDebug(hud, "targetListener", String(error));
                     }
                 }
             });

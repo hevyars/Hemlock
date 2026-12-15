@@ -34,7 +34,14 @@ function parseCustomReticleColor(value) {
 }
 
 function reticleFixedColor(value) {
+    if (value === "0") return "#F63131";
     return reticlePalettePresets.indexOf(value) !== -1 ? reticlePalette[value] : parseCustomReticleColor(value);
+}
+
+// Red has no native reticle preset. Use the existing custom tint path.
+function sharedReticleColor(panel) {
+    var preset = killStreakEditor.sharedPreset(panel);
+    return preset === "0" ? reticleFixedColor(preset) : preset;
 }
 
 function startReticleColors() {
@@ -69,21 +76,37 @@ function startReticleColors() {
         return parent && parent.IsValid() ? parent.FindChildTraverse(id) : null;
     }
 
+    // Panorama accepts writes to aliases but only the base property can be
+    // cleared to restore the values from the native stylesheet.
+    var resetProperties = {
+        animationName: "animation",
+        horizontalAlign: "align",
+        verticalAlign: "align",
+        marginTop: "margin",
+        marginBottom: "margin"
+    };
+
     function applyInlineStyle(name, panel, property, value, readyClass = "HemlockInlineColorReady") {
         if (!value) panel = null;
         var previous = painted[name];
-        if (previous && previous.panel === panel && previous.value === value) return;
+        if (previous && previous.panel === panel && previous.value === value &&
+            (previous.inline === undefined || String(panel.style[property]) === previous.inline)) return;
         if (previous && previous.panel !== panel) {
             delete painted[name];
             if (previous.panel.IsValid()) {
                 if (readyClass) previous.panel.RemoveClass(readyClass);
                 // Use a neutral multiplier so Panorama renders the original fill texture.
-                previous.panel.style[property] = name === "healthFill" ? "#FFFFFF" : null;
+                previous.panel.style[resetProperties[property] || property] = name === "healthFill" ? "#FFFFFF" : null;
             }
         }
         if (panel) {
             panel.style[property] = value;
             painted[name] = { panel: panel, value: value };
+            // A tier change can reset inline styles on a reused panel.
+            // Compare Panorama's serialization, including normalized colors.
+            if (name.startsWith("ability") && (property === "washColor" ||
+                property === "backgroundColor" || property === "animationName"))
+                painted[name].inline = String(panel.style[property]);
             if (readyClass) panel.AddClass(readyClass);
         }
     }
@@ -235,7 +258,7 @@ function startReticleColors() {
     function restoreTransitions() {
         framePending = false;
         pausedTransitions.forEach(function (panel) {
-            if (panel.IsValid()) panel.style.transitionDuration = null;
+            if (panel.IsValid()) panel.style.transition = null;
         });
         pausedTransitions.clear();
     }
@@ -273,8 +296,9 @@ function startReticleColors() {
         var scale = settingsStore.get(hud, abilityIconSizeKey, 100) / 100;
         if (settingsChanged !== false || abilityOpacity === undefined) {
             abilityOpacity = settingsStore.get(hud, abilityIconOpacityKey, 100) / 100;
-            abilityTint = settingsStore.get(hud, abilityIconColorEnabledKey, false)
-                ? reticleFixedColor(settingsStore.get(hud, abilityIconColorKey, "stock")) : null;
+            abilityTint = reticleFixedColor(sharedReticleColor(hud) ||
+                (settingsStore.get(hud, abilityIconColorEnabledKey, false)
+                    ? settingsStore.get(hud, abilityIconColorKey, "stock") : "stock"));
         }
         try {
             return renderAbilityIcons(scale);
@@ -291,6 +315,7 @@ function startReticleColors() {
         var enabled = !!tint || scale !== 1 || opacity !== 1;
         if (!enabled && !abilityOverrides) return false;
         hud.SetHasClass("HemlockCompactAbilities", scale < 1);
+        hud.SetHasClass("HemlockTintedAbilities", !!tint);
         abilityOverrides = enabled;
         var signature = hud.FindChildTraverse("hud_signature");
         var row = signature && signature.FindChildTraverse("abilities");
@@ -394,12 +419,21 @@ function startReticleColors() {
             if (upgrades === slot) upgrades = pips;
             applyInlineStyle("upgradeAlign" + i, upgrades || null, "horizontalAlign", upgradeWidth ? "center" : null, null);
             applyInlineStyle("upgradeWidth" + i, upgrades || null, "width", upgradeWidth, null);
-            // Active modes can persist across spawns. Keep the chosen fill under the native rotating ring.
-            var bg = tint && !untrained && background;
+            // Tier 0 also gets the white hover animation. Keep the native
+            // opacity cue for locked slots, but let the selected hue through.
+            var bg = tint && background;
+            applyInlineStyle("abilityBgSaturation" + i, bg || null, "saturation",
+                bg && untrained ? "1" : null, null);
+            // Tab, detail view and shop hover start CancelAnim (white on every
+            // frame). Stop it on the painted panel before applying the tint.
+            applyInlineStyle("abilityBgAnimation" + i, bg || null, "animationName", bg ? "none" : null, null);
             // The radial sweep uses a solid fill, not the frame's texture tint.
-            var sweep = bg && cooldown ? tint : null;
+            var sweep = bg && cooldown && !untrained ? tint : null;
             applyInlineStyle("abilitySweep" + i, mask || null, "backgroundColor", sweep && sweep + "ee", null);
-            applyInlineStyle("abilityRingTint" + i, ring || null, "washColor", sweep, null);
+            // Tier 1+ exposes a separate frame even when the ability is ready.
+            applyInlineStyle("abilityRingTint" + i, ring || null, "washColor", bg ? tint : null, null);
+            applyInlineStyle("abilityRingFlash" + i, ring || null, "animationName",
+                bg && !active && slot.BHasClass("ability_upgradable") ? "none" : null, null);
             var imageTint = opacity === 0 ? tint : bg && ink;
             var image = imageTint && button && abilityPart(button, "ability_image");
             // Dark glyphs disappear behind the tinted sweep. Composite them
@@ -416,12 +450,14 @@ function startReticleColors() {
     }
 
     function readColors() {
+        var shared = sharedReticleColor(hud);
         var nextStatus = settingsStore.get(hud, statusIconColorEnabledKey, false)
             ? settingsStore.get(hud, statusIconColorKey, "stock") : "stock";
         var nextReload = settingsStore.get(hud, reloadColorEnabledKey, false)
             ? settingsStore.get(hud, reloadColorKey, "stock") : "stock";
         var nextHealth = settingsStore.get(hud, healthBarColorEnabledKey, false)
             ? settingsStore.get(hud, healthBarColorKey, "stock") : "stock";
+        if (shared) nextStatus = nextReload = nextHealth = shared;
         statusTint = parseCustomReticleColor(nextStatus);
         reloadTint = parseCustomReticleColor(nextReload);
         if (nextStatus !== statusPreset) {
@@ -459,12 +495,14 @@ function startReticleColors() {
     }
 
     var refreshAbilities = settingsStore.pollWhileEnabled(hud, [
+        killStreakEditor.syncKey, killStreakEditor.sharedKey,
         abilityIconSizeKey, abilityIconOpacityKey, abilityIconColorEnabledKey, abilityIconColorKey
     ], 0.1, updateAbilityIcons);
     $.RegisterForUnhandledEvent("ClientUI_FireOutput", function (message) {
         if (message === "hemlock:abilitySizeReleased" && hud.IsValid()) refreshAbilities();
     });
     settingsStore.pollWhileEnabled(hud, [
+        killStreakEditor.syncKey, killStreakEditor.sharedKey,
         statusIconColorEnabledKey, statusIconColorKey, reloadColorEnabledKey, reloadColorKey,
         healthBarColorEnabledKey, healthBarColorKey, healthBarFillKey
     ], 0.1, update);
