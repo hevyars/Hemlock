@@ -22,9 +22,10 @@ HIT_MARKERS_SCRIPT = 'hit-markers'
 RELOAD_TIMER_SCRIPT = 'reload-timer'
 VIDEO_SCRIPTS = (SETTINGS_SCRIPT, VIDEO_SETTINGS_SCRIPT)
 GUN_SCRIPTS = (SETTINGS_SCRIPT, HIT_MARKERS_SCRIPT, RELOAD_TIMER_SCRIPT)
+SIMPLE_ENEMY_HEALTHBAR_SCRIPT = 'simple-enemy-healthbar'
 SHARED_SCRIPTS = (SETTINGS_SCRIPT, 'swap-hud', 'minimap', 'item-bindings', 'rune-timers', FARM_SPAWN_SCRIPT, 'ultimate-timer',
                'team-souls-diff', 'rift-timer', 'classic-ability-bars', 'killstreak', 'reticle-icons',
-               HIT_MARKERS_SCRIPT)
+               HIT_MARKERS_SCRIPT, SIMPLE_ENEMY_HEALTHBAR_SCRIPT)
 HUD_SCRIPTS = (*SHARED_SCRIPTS, 'settings-launcher')
 POPUP_SCRIPTS = (*SHARED_SCRIPTS, RELOAD_TIMER_SCRIPT, 'settings-overlay')
 GUN_LAYOUT = 'ability_hud_elements/element_gun'
@@ -56,9 +57,10 @@ HIT_MARKER_LINES = ('TopLeftHitMarker', 'TopRightHitMarker', 'BottomLeftHitMarke
 GUN_ONLOAD = 'hitMarkerEditor.attachGun(); startReloadTimer()'
 MENU_SCRIPTS = ('settings-launcher',)
 SCRIPTS = (*POPUP_SCRIPTS, *MENU_SCRIPTS, VIDEO_SETTINGS_SCRIPT, 'party-lane')
+UNIT_STATUS_LAYOUT = 'unit_status_overlay_v2'
 MOD_STYLES = ('settings-overlay', 'classic-ability-bars', 'reload-effect', 'reticle-icons', 'killstreak', 'farm-spawn-alerts',
-              'reticle-color-picker', 'aspect-hud', 'aspect-quickbuy', 'aspect-shop', 'party-lane')
-MOD_IMAGES = ('hemlock_health_ring.svg',)
+              'reticle-color-picker', 'aspect-hud', 'aspect-quickbuy', 'aspect-shop', 'party-lane', 'simple-enemy-healthbar')
+MOD_IMAGES = ('hemlock_health_ring.svg', 'hemlock_health_rect.svg')
 RELOAD_EFFECT_STYLE = 's2r://panorama/styles/reload-effect.vcss'
 RETICLE_ICON_STYLE = 's2r://panorama/styles/reticle-icons.vcss'
 KILLSTREAK_STYLE = '<include src="s2r://panorama/styles/killstreak.vcss" />'
@@ -75,10 +77,11 @@ NATIVE_PROGRESS_LAYOUTS = (
 )
 CENTER_MODIFIER_LAYOUT = 'hud_modifiers_entry_center'
 CLASSIC_BAR_LAYOUTS = (*CLASSIC_PROGRESS_LAYOUTS, *NATIVE_PROGRESS_LAYOUTS, CENTER_MODIFIER_LAYOUT)
+SIMPLE_ENEMY_HEALTHBAR_STYLE = 's2r://panorama/styles/simple-enemy-healthbar.vcss'
 HUD_ONLOAD = (
     'swapItemsAndMap.start(); startMinimapLayout(); startItemBindings(); runeTimers.start(); farmSpawnAlerts.start(); '
     'ultimateTimer.start(); teamSoulsDiff.start(); riftTimer.start(); startClassicAbilityBars(); killStreakEditor.start(); '
-    'startReticleColors(); startSettingsOverlay(); startSettingsStorage()'
+    'startReticleColors(); startSettingsOverlay(); startSettingsStorage(); startSimpleEnemyHealthbarHud()'
 )
 
 def fragment(name):
@@ -171,6 +174,26 @@ def patch_gun(layout):
         include_scripts(layout, script_includes(GUN_SCRIPTS)), anchor, anchor[:-1] + f' onload="{GUN_ONLOAD}">',
         'gun HUD root',
     )
+
+def patch_unit_status(layout):
+    root = ET.fromstring(layout)
+    if root.find('scripts') is not None:
+        raise ValueError('Stock unit_status_overlay_v2 layout already has scripts; review the new game layout')
+    layout = replace_once(
+        layout, '</styles>', f'\t<include src="{SIMPLE_ENEMY_HEALTHBAR_STYLE}" />\n\t</styles>',
+        'unit_status_v2 styles closing tag',
+    )
+    layout = include_scripts(layout, script_includes((SIMPLE_ENEMY_HEALTHBAR_SCRIPT,)))
+    match = re.search(r'<([A-Za-z0-9_]+)\b([^>]*)class="([^"]*\bWindowRoot\b[^"]*)"([^>]*)>', layout)
+    if not match:
+        raise ValueError('Expected a WindowRoot element in unit_status_v2 layout')
+    tag = match.group(0)
+    if 'onload=' in tag:
+        patched_tag = re.sub(r'onload="([^"]*)"', r'onload="startSimpleEnemyHealthbarUnit(); \1"', tag, count=1)
+    else:
+        patched_tag = tag[:-1] + ' onload="startSimpleEnemyHealthbarUnit()">'
+    return replace_once(layout, tag, patched_tag, 'unit_status_v2 WindowRoot')
+
 
 def patch_hud(layout, scripts, onload):
     root = ET.fromstring(layout)
@@ -450,6 +473,9 @@ def main():
             SHOP_TOOLTIP_LAYOUT,
         ),
         'popups/popup_settings.xml': patch_settings(args.settings.read_text(encoding='utf-8-sig')),
+        f'{UNIT_STATUS_LAYOUT}.xml': patch_unit_status(
+            (args.classic_bars_stock / f'{UNIT_STATUS_LAYOUT}.xml').read_text(encoding='utf-8-sig'),
+        ),
         f'{BUTTON_HINT_LAYOUT}.xml': include_overlay_style(
             (args.classic_bars_stock / f'{BUTTON_HINT_LAYOUT}.xml').read_text(encoding='utf-8-sig'),
         ),

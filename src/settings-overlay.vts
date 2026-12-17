@@ -600,7 +600,7 @@ function watchAspectRatio() {
 
 function showFov(value, fromInput) {
     showSliderStep("HeroFov", value - fovMin, fovRange, fromInput);
-    showSettingValue("HeroFov", value + "°");
+    showSettingValue("HeroFov", value + "Â°");
 }
 
 function setFov(value, fromInput) {
@@ -770,6 +770,8 @@ function resetSettings() {
                 [healthBarColorEnabledKey]: false, [healthBarFillKey]: false, [healthBarColorKey]: "stock"
             });
             syncHealthBarColor(menu);
+            settingsStore.set(menu, { [simpleEnemyHealthbarKey]: false, [enemyCreepHpKey]: false, [enemyHpStyleKey]: "Segmented" });
+            syncSimpleEnemyHealthbar();
             break;
         case "Camera":
             if (inTestingHideout(menu)) clearToggle("HideoutTestingToolsToggle", setHideoutTestingToolsVisible);
@@ -849,6 +851,7 @@ function syncSettingsOverlay(menu) {
     syncMidBossTimerToggle();
     syncFarmSpawnAlertsToggle();
     syncHealthBarColor(menu);
+    syncSimpleEnemyHealthbar();
     syncUltimateTimerToggle();
     syncTeamSoulsDiffToggle();
     syncRiftTimerToggle();
@@ -1401,6 +1404,37 @@ function syncHealthBarColor(menu) {
     var fill = $("#HealthBarFillToggle");
     fill.checked = settingsStore.get(menu, healthBarFillKey, false);
     fill.enabled = $("#HealthBarColorToggle").checked;
+}
+
+function syncSimpleEnemyHealthbar() {
+    var menu = $.GetContextPanel();
+    var enabled = settingsStore.get(menu, simpleEnemyHealthbarKey, false);
+    var selected = readEnemyHpStyle(menu);
+    $("#SimpleEnemyHealthbarToggle").checked = enabled;
+    var creeps = $("#EnemyCreepHealthbarToggle");
+    creeps.checked = settingsStore.get(menu, enemyCreepHpKey, false);
+    creeps.enabled = enabled;
+    enemyHpStyles.forEach(function (name) {
+        var card = $("#HpStyle" + name);
+        card.enabled = enabled;
+        card.SetHasClass("HpSelected", enabled && selected === name);
+    });
+}
+
+function selectEnemyHpStyle(name) {
+    if (!$("#SimpleEnemyHealthbarToggle").checked) return;
+    cancelPendingReset();
+    settingsStore.set($.GetContextPanel(), { [enemyHpStyleKey]: name });
+    syncSimpleEnemyHealthbar();
+}
+
+function saveSimpleEnemyHealthbar() {
+    cancelPendingReset();
+    settingsStore.set($.GetContextPanel(), {
+        [simpleEnemyHealthbarKey]: $("#SimpleEnemyHealthbarToggle").checked,
+        [enemyCreepHpKey]: $("#EnemyCreepHealthbarToggle").checked
+    });
+    syncSimpleEnemyHealthbar();
 }
 
 function saveReloadColor() {

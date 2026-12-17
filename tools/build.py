@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 import random
 import re
+import shutil
 import struct
 import subprocess
 import sys
@@ -19,7 +20,7 @@ from prepare import (
     GUN_LAYOUT, GUN_ONLOAD, GUN_SCRIPTS, HERO_BADGE_LAYOUT, HIT_MARKER_LINES,
     HUD_ONLOAD, HUD_SCRIPTS, ITEM_LAYOUTS, MENU_SCRIPTS, POPUP_SCRIPTS, MOD_IMAGES, MOD_STYLES, RELOAD_EFFECT_STYLE,
     RETICLE_COLOR_PICKER_STYLE, RETICLE_ICON_STYLE, SCRIPTS, SHOP_FILTERED_LAYOUT, SHOP_LAYOUT, SHOP_MOD_VIEW_LAYOUT,
-    SHOP_RECOMMENDED_LAYOUT, SHOP_TOOLTIP_LAYOUT, SWAP_STYLE_LAYOUTS, TOP_BAR_LAYOUT, TOP_BAR_PLAYER_LAYOUT, VIDEO_SCRIPTS,
+    SHOP_RECOMMENDED_LAYOUT, SHOP_TOOLTIP_LAYOUT, SWAP_STYLE_LAYOUTS, TOP_BAR_LAYOUT, TOP_BAR_PLAYER_LAYOUT, UNIT_STATUS_LAYOUT, VIDEO_SCRIPTS,
 )
 from vpk import directory as vpk_directory
 
@@ -35,7 +36,7 @@ LAYOUTS = ('hud_escape_menu', 'hud', 'hud_minimap', TOP_BAR_LAYOUT, TOP_BAR_PLAY
            DATA_FEED_INFO_LAYOUT, GAME_ANNOUNCEMENTS_LAYOUT, COLOR_PICKER_LAYOUT, SHOP_LAYOUT,
            SHOP_FILTERED_LAYOUT, SHOP_RECOMMENDED_LAYOUT, SHOP_MOD_VIEW_LAYOUT, SHOP_TOOLTIP_LAYOUT,
            *ITEM_LAYOUTS, *SWAP_STYLE_LAYOUTS, 'citadel_party', 'popups/popup_join_or_create_party',
-           'popups/popup_settings', *CLASSIC_BAR_LAYOUTS, GUN_LAYOUT, BUTTON_HINT_LAYOUT, AIR_MOVE_LAYOUT)
+           'popups/popup_settings', *CLASSIC_BAR_LAYOUTS, GUN_LAYOUT, BUTTON_HINT_LAYOUT, AIR_MOVE_LAYOUT, UNIT_STATUS_LAYOUT)
 
 def run(args):
     subprocess.run([str(a) for a in args], check=True)
@@ -168,7 +169,6 @@ JS_KEYWORDS = {
 
 def mangle_tokens(tokens):
     """Safely rename function-local vars and params without touching globals or properties."""
-    # Pass 1: collect all identifier strings used anywhere so fresh short names never collide.
     all_ids = {val for kind, val in tokens if kind == 'id'}
     colon_ids = {
         tokens[k][1] for k in range(len(tokens) - 1)
@@ -186,10 +186,6 @@ def mangle_tokens(tokens):
                 if name not in JS_KEYWORDS and name not in all_ids:
                     yield name
 
-    name_gen = short_names()
-
-    # Pass 2: find function scopes and their local declarations.
-    # Each scope: {'start': idx, 'end': idx, 'locals': set(), 'children': [], 'used': Counter}
     n = len(tokens)
     scopes = []
     stack = [{'start': 0, 'locals': set(), 'brace_depth': 0, 'is_func': False}]
@@ -198,7 +194,6 @@ def mangle_tokens(tokens):
     while i < n:
         kind, val = tokens[i]
         if kind == 'id' and val == 'function':
-            # Parse optional function name and parameter list: function [name](p1, p2) {
             j = i + 1
             func_name = None
             if j < n and tokens[j][0] == 'id':
@@ -212,7 +207,6 @@ def mangle_tokens(tokens):
                         params.append(tokens[k][1])
                     k += 1
                 if k + 1 < n and tokens[k + 1][1] == '{':
-                    # Named function inside another function is local to the outer function.
                     if func_name and stack[-1]['is_func']:
                         stack[-1]['locals'].add(func_name)
                     scope = {
@@ -233,7 +227,6 @@ def mangle_tokens(tokens):
                 stack[-1]['end'] = i
                 stack.pop()
         elif kind == 'id' and val == 'var' and stack[-1]['is_func']:
-            # Collect var declarations in this statement until ; or ) or { or }
             j = i + 1
             paren = 0
             while j < n:
@@ -246,12 +239,15 @@ def mangle_tokens(tokens):
                     paren -= 1
                 elif paren == 0 and tv in ';{}':
                     break
-                elif paren == 0 and tk == 'id' and (j == i + 1 or tokens[j - 1][1] == ','):
-                    stack[-1]['locals'].add(tv)
+                elif paren == 0 and tk == 'id':
+                    prev = j - 1
+                    while prev > i and tokens[prev][0] == 'nl':
+                        prev -= 1
+                    if prev == i or tokens[prev][1] == ',':
+                        stack[-1]['locals'].add(tv)
                 j += 1
         i += 1
 
-    # Skip a local only if an enclosing or nested scope also declares the same name.
     for s in scopes:
         if 'end' not in s:
             continue
@@ -280,7 +276,7 @@ def mangle_tokens(tokens):
             tk, tv = tokens[idx]
             if tk == 'id' and tv in s['locals'] and tv not in overlapping and (idx == 0 or tokens[idx - 1][1] != '.'):
                 freq[tv] = freq.get(tv, 0) + 1
-        for name, count in sorted(freq.items(), key=lambda x: -x[1]):
+        for name, _ in sorted(freq.items(), key=lambda x: -x[1]):
             short = next(local_gen, None)
             if short and len(short) < len(name):
                 mapping[name] = short
@@ -328,7 +324,7 @@ def compact_script(text):
             while i + 1 < n and not (text[i] == '*' and text[i + 1] == '/'):
                 i += 1
             i += 2
-        elif ch in ('"', "'"):
+        elif ch in ('"', "'", '`'):
             quote = ch
             j = i + 1
             while j < n:
@@ -416,11 +412,11 @@ def compact_script(text):
     return ''.join(out)
 
 
-def prepare_scripts(source, names, terser=None):
+def prepare_scripts(source, names, terser=None, minify=True):
     scripts = {name: (source / 'scripts' / f'{name}.vts').read_text(encoding='utf-8-sig')
                for name in names}
     if not terser:
-        return {name: compact_script(text) for name, text in scripts.items()}
+        return {name: compact_script(text) for name, text in scripts.items()} if minify else scripts
     result = subprocess.run(
         ['node', Path(__file__).with_name('minify.mjs'), terser.resolve()],
         input=json.dumps(scripts), stdout=subprocess.PIPE, encoding='utf-8', check=True)
@@ -441,6 +437,7 @@ def validate_layouts(layouts):
     gun = ET.parse(layouts / f'{GUN_LAYOUT}.xml').getroot()
     button_hint = ET.parse(layouts / f'{BUTTON_HINT_LAYOUT}.xml').getroot()
     air_moves = ET.parse(layouts / f'{AIR_MOVE_LAYOUT}.xml').getroot()
+    unit_status = ET.parse(layouts / f'{UNIT_STATUS_LAYOUT}.xml').getroot()
     preview_stage = './/Panel[@id="HitMarkerPreview"]/Panel[@id="HitPreviewStage"]'
     compact_buttons = settings.findall('.//Panel[@id="AspectRatioPanel"]'
                                        f'/RadioButton[@id="{COMPACT_ASPECT_BUTTON}"][@group="AspectRatioButtons"]')
@@ -573,6 +570,12 @@ def validate_layouts(layouts):
         (menu, bottom_bar + '//ToggleButton[@id="HideInvestmentBarsToggle"][@onactivate="saveHideInvestmentBars()"]'),
         (menu, general + '//ToggleButton[@id="AlwaysShowPartyIconToggle"][@onactivate="savePartyIconVisibility()"]'),
         (menu, './/ToggleButton[@id="ClassicAbilityBarsToggle"][@onactivate="saveClassicAbilityBars()"]'),
+        (menu, './/ToggleButton[@id="SimpleEnemyHealthbarToggle"][@onactivate="saveSimpleEnemyHealthbar()"]'),
+        (menu, './/Panel[@id="EnemyHpOptions"]/ToggleButton[@id="EnemyCreepHealthbarToggle"][@onactivate="saveSimpleEnemyHealthbar()"]'),
+        (unit_status, './Panel[@class="WindowRoot"][@onload="startSimpleEnemyHealthbarUnit()"]'
+                      '//Panel[@id="UnitHealthbar"]/Panel[@id="UnitHealthbarInner"]/Panel[@id="unit_healthbar_lagging"]'),
+        (unit_status, './styles/include[@src="s2r://panorama/styles/simple-enemy-healthbar.vcss"]'),
+        (unit_status, './scripts/include[@src="s2r://panorama/scripts/simple-enemy-healthbar.vts"]'),
         (menu, general + '//Panel[@id="HideoutTestingToolsSetting"]/ToggleButton[@id="HideoutTestingToolsToggle"]'
                           '[@class="SettingsToggle"][@text="#HeroTesting_TestTools"][@onactivate="setHideoutTestingToolsVisible()"]'),
         (hud, f'./CitadelHud[@onload="{HUD_ONLOAD}"]'),
@@ -745,8 +748,14 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--game', type=Path, default=DEFAULT_GAME, help='Deadlock game directory')
     ap.add_argument('--viewer', type=Path, required=True, help='Source2Viewer-CLI.exe 21.1')
-    ap.add_argument('--terser', type=Path, help='Optional Terser browser bundle (.mjs) for smaller scripts')
+    minify = ap.add_mutually_exclusive_group()
+    minify.add_argument('--terser', type=Path, help='Terser browser bundle (.mjs), defaults to build/terser.mjs if available')
+    minify.add_argument('--no-minify', action='store_true', help='Keep original scripts for debugging')
     args = ap.parse_args()
+    bundle = ROOT / 'build/terser.mjs'
+    if not args.no_minify and not args.terser and bundle.is_file() and shutil.which('node'):
+        args.terser = bundle
+    print('Script minification:', args.terser or ('disabled' if args.no_minify else 'python'))
     viewer = args.viewer.resolve()
     gamepak = args.game.resolve() / 'citadel' / 'pak01_dir.vpk'
     if not viewer.is_file() or not gamepak.is_file():
@@ -792,7 +801,7 @@ def main():
                 raise ValueError(f'Panorama does not support chained :not() selectors in {name}')
         stage = temp / 'stage'
         images = tuple(source / 'images' / name for name in MOD_IMAGES)
-        script_sources = prepare_scripts(source, SCRIPTS, args.terser)
+        script_sources = prepare_scripts(source, SCRIPTS, args.terser, minify=not args.no_minify)
         for cls in MENU_CLASSES:
             if any(re.search(r'\b' + cls + r'\b', script) for script in script_sources.values()):
                 raise ValueError(f'Cannot shorten script-visible class {cls}')
@@ -842,6 +851,10 @@ def main():
         for suffix in (*(f'panorama/styles/{name}.css' for name in MOD_STYLES), *(f'panorama/scripts/{name}.js' for name in SCRIPTS)):
             if not (readback / suffix).is_file():
                 raise ValueError(f'Missing decompiled resource: {suffix}')
+        node = shutil.which('node')
+        if node:
+            for name in SCRIPTS:
+                run([node, '--check', readback / 'panorama/scripts' / f'{name}.js'])
         for image in images:
             if (readback / 'panorama/images' / image.name).read_text(encoding='utf-8') != image.read_text(encoding='utf-8'):
                 raise ValueError(f'{image.name} changed during packaging')

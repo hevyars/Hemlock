@@ -131,6 +131,9 @@ var settingsStore = (function () {
 
         function failed() {
             pending = null;
+            // A new fragment cannot recover a browser stuck on a Steam error page.
+            if (browser && browser.IsValid()) browser.DeleteAsync(0);
+            browser = null;
             failures++;
             if (failures === 2) $.Msg("[Settings] Storage is unavailable. Will retry.");
             retry = $.Schedule(Math.min(60, Math.pow(2, failures - 1)), function () {
@@ -143,8 +146,9 @@ var settingsStore = (function () {
             if (!current() || pending || retry !== null) return;
             var state = read(root);
             if (state.loaded && state.saved === state.revision) return;
-            if (!browser) {
-                browser = $.CreatePanel("CitadelHTMLPanel", hud, "SettingsStorage");
+            var opening = !browser || !browser.IsValid();
+            if (opening) {
+                browser = $.CreatePanel("CitadelHTMLPanel", hud, "SettingsStorage" + sequence);
                 browser.hittest = false;
                 browser.acceptsfocus = false;
                 browser.style.ignoreParentFlow = "true";
@@ -158,8 +162,22 @@ var settingsStore = (function () {
             if (state.loaded) request.v = JSON.stringify(state.values);
             var attempt = { request: request, revision: state.revision };
             pending = attempt;
-            attempt.timeout = $.Schedule(6, function () {
-                if (current() && pending === attempt) failed();
+            // Cold Steam HTML loads can exceed 20s. Keep the original read valid
+            // while retrying the fragment once after the page has had time to load.
+            attempt.timeout = $.Schedule(opening ? 25 : 6, function () {
+                if (!current() || pending !== attempt) return;
+                if (request.o !== "get") return failed();
+                attempt.retryId = requestPrefix + (++sequence);
+                var resend = Object.assign({}, request, { i: attempt.retryId });
+                attempt.timeout = $.Schedule(8, function () {
+                    if (current() && pending === attempt) failed();
+                });
+                try {
+                    browser.SetURL(url + "#" + encodeURIComponent(JSON.stringify(resend)));
+                } catch (error) {
+                    $.CancelScheduled(attempt.timeout);
+                    failed();
+                }
             });
             // Fragments go to the embedded page. Its localStorage keeps the values on this PC.
             try {
@@ -175,7 +193,7 @@ var settingsStore = (function () {
                 title.indexOf("KV1:") !== 0) return;
             var reply;
             try { reply = JSON.parse(title.slice(4)); } catch (error) { return; }
-            if (!reply || reply.i !== pending.request.i) return;
+            if (!reply || !reply.i || (reply.i !== pending.request.i && reply.i !== pending.retryId)) return;
 
             var attempt = pending;
             $.CancelScheduled(attempt.timeout);
@@ -189,21 +207,27 @@ var settingsStore = (function () {
             if (attempt.request.o === "get") {
                 var stored = {};
                 try {
-                    var decoded = reply.x === 1 && JSON.parse(reply.v);
-                    if (decoded && typeof decoded === "object" && !Array.isArray(decoded)) stored = decoded;
+                    if (reply.x === 1) {
+                        stored = JSON.parse(reply.v);
+                        if (!stored || typeof stored !== "object" || Array.isArray(stored)) throw new Error();
+                    } else if (reply.x !== 0) throw new Error();
                 } catch (error) {
                     $.Msg("[Settings] Saved settings could not be read.");
+                    failed();
+                    return;
                 }
                 // Edits made during startup take precedence over the disk values.
                 state.values = Object.assign(Object.create(null), stored, state.values);
                 state.loaded = true;
                 write(root, state);
+                $.Msg("[Settings] Restored " + Object.keys(stored).length + " saved preferences.");
                 sync();
                 apply();
                 $.DispatchEvent(channel, restored);
             } else {
                 state.saved = attempt.revision;
                 write(root, state);
+                $.Msg("[Settings] Saved revision " + state.saved);
                 sync();
             }
         }

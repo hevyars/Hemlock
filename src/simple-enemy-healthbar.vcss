@@ -1,0 +1,150 @@
+.HemlockStyledUnit .HemlockEnemyHPExtra,
+.HemlockHealthTick,
+#UnitHealthbar.HemlockSimpleEnemyHP:not(.HpSegmented) #UnitHealthbarLines .line_small,
+#UnitHealthbar.HemlockSimpleEnemyHP:not(.HpSegmented) #UnitHealthbarLines .line_large,
+.HemlockStyledUnit #UnitHealthbar.HemlockSimpleEnemyHP #UnitHealthbarLines,
+.HemlockStyledUnit #UnitHealthbar.HemlockSimpleEnemyHP .healthbar_border {
+    visibility: collapse;
+    opacity: 0;
+}
+
+.HemlockStyledUnit #UnitHealthbar.HemlockSimpleEnemyHP.HpSegmented #UnitHealthbarLines {
+    opacity-mask: url("s2r://panorama/images/hemlock_health_rect.vsvg");
+    margin: 0px;
+    width: 100%;
+    height: 100%;
+    z-index: 12;
+}
+
+.HemlockStyledUnit #UnitHealthbar.HemlockSimpleEnemyHP.HpSegmented #UnitHealthbarLines .line_small,
+.HemlockStyledUnit #UnitHealthbar.HemlockSimpleEnemyHP.HpSegmented #UnitHealthbarLines .line_large,
+.HemlockStyledUnit #UnitHealthbar.HemlockSimpleEnemyHP.HpSegmented.HemlockHealthScale .HemlockHealthTick {
+    width: 2px;
+    height: 100%;
+    background-color: #000000;
+    opacity: 1;
+    z-index: 12;
+}
+
+.HemlockStyledUnit #UnitHealthbar.HemlockSimpleEnemyHP.HpSegmented.HemlockHealthScale .HemlockHealthTick {
+    visibility: visible;
+    horizontal-align: left;
+}
+
+.HemlockStyledUnit #UnitStatus.HemlockSimpleEnemyHP {
+    animation-name: none;
+    transform: none;
+    transition-duration: 0s;
+    overflow: noclip;
+}
+
+.HemlockStyledUnit #UnitStatus.HemlockSimpleEnemyHP #InfoHealthContainer {
+    transform: none;
+    pre-transform-rotate2d: 0deg;
+}
+
+.HemlockStyledUnit #UnitStatus.HemlockSimpleEnemyHP #UnitHealthbarsContainer {
+    animation-name: none;
+    pre-transform-scale2d: 1;
+}
+
+.HemlockStyledUnit #UnitHealthbarValue.HemlockSimpleEnemyHP {
+    visibility: visible;
+    opacity: 1;
+    horizontal-align: center;
+    vertical-align: top;
+    text-align: center;
+    margin: 0px;
+    padding: 3px 4px;
+    overflow: noclip;
+    transform: none;
+    font-size: 19px;
+    font-weight: bold;
+    color: #ffffff;
+    text-shadow: 0px 0px 0px 5.0 #000000;
+}
+
+.HemlockStyledUnit #UnitHealthbar.HemlockSimpleEnemyHP {
+    opacity-mask: url("s2r://panorama/images/hemlock_health_rect.vsvg");
+    width: 80px;
+    height: 10px;
+    margin-top: 27px;
+    background-color: #000000;
+    margin-left: 0px;
+    horizontal-align: center;
+    border: 0px solid #000000;
+    border-radius: 0px;
+}
+
+.HemlockStyledUnit #UnitHealthbar.HemlockSimpleEnemyHP #UnitHealthbarInner {
+    opacity-mask: url("s2r://panorama/images/hemlock_health_rect.vsvg");
+    width: 100%;
+    height: 100%;
+    margin: 0px;
+    background-color: #000000;
+}
+
+.HemlockStyledUnit #UnitHealthbar.HemlockSimpleEnemyHP #unit_healthbar_lagging {
+    background-image: none;
+    background-color: #f43432;
+    wash-color: none;
+}
+
+.team_neutral #UnitHealthbar.HemlockSimpleEnemyHP #unit_healthbar_lagging {
+    background-color: #5befb5;
+}
+
+.HemlockStyledUnit #UnitHealthbar.HemlockSimpleEnemyHP #unit_healthbar_delta {
+    background-image: none;
+    background-color: #ffda38;
+    transition-property: width;
+    transition-duration: 0.28s;
+    transition-timing-function: ease-out;
+    wash-color: none;
+}
+
+.HemlockStyledUnit #UnitHealthbar.HemlockSimpleEnemyHP #unit_healthbar_healing {
+    background-image: none;
+    background-color: #5fff80;
+    wash-color: none;
+}
+
+.HemlockStyledUnit #UnitHealthbar.HemlockSimpleEnemyHP #unit_healthbar_deferred {
+    background-image: none;
+    background-color: #e87f3d;
+    wash-color: none;
+}
+
+/* Native marks remain available until the segmented scale can be calculated. */
+.HemlockStyledUnit #UnitHealthbar.HemlockSimpleEnemyHP.HpSegmented #UnitHealthbarLines {
+    visibility: visible;
+    opacity: 1;
+}
+.HemlockStyledUnit #UnitHealthbar.HemlockSimpleEnemyHP.HpSegmented.HemlockHealthScale #UnitHealthbarLines {
+    visibility: collapse;
+    opacity: 0;
+}
+.HemlockStyledUnit #UnitHealthbar.HemlockSimpleEnemyHP.HpThin {
+    width: 96px; height: 4px;
+}
+.HemlockStyledUnit #UnitHealthbar.HemlockSimpleEnemyHP.HpThin #unit_healthbar_lagging {
+    background-color: #ff6071;
+}
+.HemlockStyledUnit #UnitHealthbar.HemlockSimpleEnemyHP.HpEmber #unit_healthbar_lagging {
+    background-color: gradient(linear, 0% 0%, 100% 0%, from(#e52b26), to(#ff982a));
+}
+.HemlockStyledUnit #UnitHealthbar.HemlockSimpleEnemyHP.HpSegmented {
+    width: 96px;
+}
+
+/* Preserve Deadlock's warm ally color across all four presets. */
+.friend #UnitHealthbar.HemlockSimpleEnemyHP #unit_healthbar_lagging,
+.friend #UnitHealthbar.HemlockSimpleEnemyHP.HpThin #unit_healthbar_lagging {
+    background-color: #ffefd7;
+}
+.friend #UnitHealthbar.HemlockSimpleEnemyHP.HpEmber #unit_healthbar_lagging {
+    background-color: gradient(linear, 0% 0%, 100% 0%, from(#ffb757), to(#ffefd7));
+}
+.friend #UnitHealthbar.HemlockSimpleEnemyHP #unit_healthbar_delta {
+    background-color: #cc340a;
+}

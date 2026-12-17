@@ -52,6 +52,10 @@ function startReticleColors() {
     var statusTint;
     var reloadTint;
     var healthBarTint;
+    var baseTint;
+    var baseMap;
+    var soulHud;
+    var baseImages = [];
     var healthBarBackerTint;
     var healthBarFillTint;
     var healthFill;
@@ -397,7 +401,11 @@ function startReticleColors() {
                 charges ? indicatorBottom.toFixed(3) + "px" : null);
             var bonus = slot && lift && abilityPart(slot, "BonusContainer");
             setAbilityGeometry("bonusBaseline" + i, bonus || null, "marginTop", lift ? (85 - lift) + "px" : null);
-            setAbilityGeometry("chargeWidth" + i, charges || null, "width", charges ? 66 * scale + "px" : null);
+            // Match the button's pixel parity so both centers land on the same pixel phase.
+            var buttonPixels = Math.round(120 * scale * pixelScale);
+            var chargePixels = buttonPixels - 2 * Math.round((buttonPixels - 66 * scale * pixelScale) / 2);
+            setAbilityGeometry("chargeWidth" + i, charges || null, "width", charges ? chargePixels / pixelScale + "px" : null);
+            setAbilityGeometry("chargeLift" + i, charges || null, "transform", charges ? "translateY(0px)" : null);
             setAbilityGeometry("chargeHeight" + i, charges || null, "height", charges ? 10 * scale + "px" : null);
             // Active abilities have a separate subcast row. Passive abilities
             // already scale theirs inside the button. Preserve the turret grid.
@@ -407,10 +415,25 @@ function startReticleColors() {
             setAbilityGeometry("subcastsCenter" + i, subcasts || null, "horizontalAlign", iconScale ? "center" : null);
             setAbilityGeometry("subcastAlign" + i, subcasts || null, "verticalAlign", subcasts ? "bottom" : null);
             setAbilityGeometry("subcastTop" + i, subcasts || null, "marginTop", subcasts ? "0px" : null);
-            // The 26px glyph sits at the top of a 36px host, scaled about its center.
+            // Measure the scaled children before centering, including wider hero-specific glyphs.
+            setAbilityGeometry("subcastHeight" + i, subcasts || null, "height", subcasts ? "fit-children" : null);
             setAbilityGeometry("subcastBottom" + i, subcasts || null, "marginBottom",
-                subcasts ? (indicatorBottom - 10 * scale - 18 * (1 - scale)).toFixed(3) + "px" : null);
-            setAbilityGeometry("subcastScale" + i, subcasts || null, "preTransformScale2d", iconScale);
+                subcasts ? indicatorBottom.toFixed(3) + "px" : null);
+            setAbilityGeometry("subcastScale" + i, subcasts || null, "uiScale", subcasts ? buttonScale : null);
+            // Four native 30px cells exceed the slot near full scale. Reserve two
+            // physical pixels at each edge and round each cell down independently.
+            var icons = subcasts && subcasts.FindChildrenWithClassTraverse("subcast_icon_container");
+            var four = icons && icons.length === 4;
+            var unit = pixelScale * scale;
+            var cell = Math.floor((Math.round(pitch * pixelScale) - 4) / 4);
+            var side = Math.min(26, (cell - 2 * Math.ceil(unit)) / unit);
+            for (var j = 0; j < 4; j++) {
+                var icon = four ? icons[j] : null;
+                var key = "subcastIcon" + i + "_" + j;
+                setAbilityGeometry(key + "Width", icon, "width", icon ? side + "px" : null);
+                setAbilityGeometry(key + "Height", icon, "height", icon ? side + "px" : null);
+                setAbilityGeometry(key + "Margin", icon, "margin", icon ? "0px 1px" : null);
+            }
             fitSuggestion(i, slot, scale, labelWidth, lift);
             // The inner list fills its parent. Resize the 60%-scale host so the
             // slot clips neither end of the centered upgrade pills.
@@ -451,6 +474,7 @@ function startReticleColors() {
 
     function readColors() {
         var shared = sharedReticleColor(hud);
+        baseTint = shared && reticleFixedColor(shared);
         var nextStatus = settingsStore.get(hud, statusIconColorEnabledKey, false)
             ? settingsStore.get(hud, statusIconColorKey, "stock") : "stock";
         var nextReload = settingsStore.get(hud, reloadColorEnabledKey, false)
@@ -473,8 +497,65 @@ function startReticleColors() {
         setHealthBarTint(reticleFixedColor(nextHealth), settingsStore.get(hud, healthBarFillKey, false));
     }
 
+    // The native fill is #78FFC9. Balance its channels before the 255/120 brightness gain.
+    function soulFillColor(tint) {
+        var source = [120, 255, 201];
+        return tint && "#" + source.map(function (channel, i) {
+            var value = parseInt(tint.slice(1 + i * 2, 3 + i * 2), 16);
+            return ("0" + Math.round(value * 120 / channel).toString(16)).slice(-2);
+        }).join("");
+    }
+
+    function repaintSouls() {
+        soulHud = cachedNode(soulHud, hud, "gold_and_ap_container");
+        var root = baseTint && soulHud;
+        var level = root && root.FindChildTraverse("PlayerLevel");
+        function tintPart(parent, id, key, property) {
+            applyInlineStyle(key, parent && parent.FindChildTraverse(id), property, baseTint, null);
+        }
+        var fill = level && level.FindChildTraverse("SoulsFill");
+        applyInlineStyle("levelFill", fill, "washColor", soulFillColor(baseTint), null);
+        applyInlineStyle("levelGain", fill, "brightness", baseTint ? "2.125" : null, null);
+        applyInlineStyle("levelOpacity", fill, "opacity", baseTint ? "1" : null, null);
+        // The two currency rows reuse the same child IDs.
+        function tintRow(row, key) {
+            tintPart(row, "hudCurGoldIcon", key + "Icon", "washColor");
+            tintPart(row, "hudCurGoldLabel", key + "Value", "color");
+            tintPart(row, "hudGoldLabel", key + "Label", "color");
+        }
+        tintRow(root && root.FindChildTraverse("CurrentGoldAmount"), "souls");
+        tintRow(root && root.FindChildrenWithClassTraverse("hudItemGoldContainer")[0], "itemGold");
+    }
+
+    function repaintBaseMarkers() {
+        var images = [];
+        if (baseTint) {
+            baseMap = cachedNode(baseMap, hud, "hud_minimap");
+            if (baseMap) {
+                baseMap.FindChildrenWithClassTraverse("boss").forEach(function (marker) {
+                    if (!marker.BHasClass("friend")) return;
+                    if (!marker.BHasClass("boss_icon_t3") && !marker.BHasClass("boss_buildingzip")) return;
+                    images = images.concat(marker.FindChildrenWithClassTraverse("boss_image"));
+                });
+            }
+        }
+        // Clear displaced panels before assigning slots when a building disappears.
+        baseImages.forEach(function (image, index) {
+            if (image !== images[index])
+                applyInlineStyle("baseImage" + index, null, "washColor", null, null);
+        });
+        images.forEach(function (image, index) {
+            applyInlineStyle("baseImage" + index, image, "washColor", baseTint, null);
+        });
+        baseImages = images;
+    }
+
     function update(panel, settingsChanged) {
         if (settingsChanged) readColors();
+        if (baseTint || settingsChanged) {
+            repaintBaseMarkers();
+            repaintSouls();
+        }
 
         if (statusTint || reloadTint) {
             crosshair = cachedNode(crosshair, hud, "crosshair");
@@ -491,7 +572,7 @@ function startReticleColors() {
         watchNativeState(dashRow);
         repaint();
         repaintHealthBar();
-        return statusTint || reloadTint || healthBarTint ? 0.5 : false;
+        return statusTint || reloadTint || healthBarTint || baseTint ? 0.5 : false;
     }
 
     var refreshAbilities = settingsStore.pollWhileEnabled(hud, [

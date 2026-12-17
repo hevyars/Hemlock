@@ -297,7 +297,7 @@ var killStreakEditor = (function () {
         function syncLabel(preset, shared) {
             var active = shared || list.indexOf(preset) !== -1 ? preset : "stock";
             var label = !shared && config.labelForValue && config.labelForValue(preset);
-            $(config.valueId).text = label || colorNames[active] || "synced";
+            $(config.valueId).text = shared ? "synced" : (label || colorNames[active]);
             selectedValue = label === "custom" && preset === "stock" ? "custom" : preset;
             selected = label ? "custom" : active;
             if (!currentSwatch || !currentSwatch.IsValid()) currentSwatch = makeSwatch($(config.pickerId));

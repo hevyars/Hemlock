@@ -120,6 +120,13 @@
     margin-right: -6px;
 }
 
+.HudSettingsRoot.HemlockCompactAbilities #hud_signature .subcast_familiar.Tier3 #ability_subcasts {
+    overflow: noclip;
+}
+.HudSettingsRoot.HemlockCompactAbilities #hud_signature .subcast_familiar.Tier3 #ability_subcasts .subcast_icon_container {
+    margin: 0px 1px;
+}
+
 /* Keep upgrade feedback on the glyph and leave ActiveRotate on the ring. */
 .HudSettingsRoot.HemlockTintedAbilities #hud_signature #button_container #cooldown_mask {
     animation-name: none;
@@ -348,16 +355,16 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
 }
 #TeamSoulsDiffLabel {
     width: 100%;
-    padding-left: 32px;
-    padding-right: 20px;
+    padding-left: 22px;
+    padding-right: 10px;
 }
 #TeamSoulsDiffLabel,
 #RiftTimerLabel {
-    padding-top: 1px;
+    padding-top: 0px;
     vertical-align: center;
     text-align: center;
     font-family: oracle;
-    font-size: 12px;
+    font-size: 16px;
     font-weight: bold;
     color: white;
     text-overflow: shrink;
@@ -392,7 +399,7 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
 @define settingsSliderHeight: 22px;
 @define settingsSliderTrackHeight: 10px;
 @define settingsWindowBackground: #181818;
-@define settingsDivider: #2C2C2C;
+@define settingsDivider: #222222;
 @define settingsSurface: #202020;
 @define settingsInactiveButton: #252525;
 @define settingsUnselectedBackground: #212121;
@@ -418,8 +425,8 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
 }
 #SettingsTitleBar {
     width: 100%; height: settingsTitleHeight; padding-right: settingsWindowInset;
-    /* Keep the logo center at 26px and leave 11px below its visible letters. */
-    margin-top: 8px;
+    /* Leave 18px above the visible logo letters and 11px below. */
+    margin-top: 10px;
     flow-children: right;
 }
 #SettingsDragHandle {
@@ -1069,6 +1076,12 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
     wash-color: #ffffff;
 }
 
+/* Only the expanded Bots++ tab needs space for the recording controls. */
+.connectedToHideout.HideoutTestingToolsEnabled #hud_hero_testing.menu_expanded.bot_control_active,
+.connectedToHideout .HideoutTestingToolsEnabled #hud_hero_testing.menu_expanded.bot_control_active {
+    y: 84px;
+}
+
 .connectedToHideout.HideoutTestingToolsEnabled #party_ctn,
 .connectedToHideout .HideoutTestingToolsEnabled #party_ctn {
     margin-top: 296px;
@@ -1241,3 +1254,44 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
     margin-left: 0px;
     margin-right: 20px;
 }
+
+/* Same 1,250 / 2,000 health sample on each style card. */
+#PageHealth { min-height: 340px; }
+#EnemyHpOptions { margin-top: settingsControlGap; }
+#EnemyHpOptions > ToggleButton { width: fill-parent-flow(1); }
+#SimpleEnemyHealthbarToggle { margin-right: settingsControlGap; }
+.HpStyleRow { width: 100%; height: 68px; margin-top: settingsControlGap; flow-children: right; }
+.HpCard {
+    width: fill-parent-flow(1); height: 100%;
+    background-color: settingsUnselectedBackground; background-image: none;
+    border: 0px; border-radius: 0px; box-shadow: none;
+}
+.HpCard:first-child { margin-right: settingsControlGap; }
+.HpCard:enabled:hover { background-color: #2B2B2B; }
+.HpCard.HpSelected { background-color: #1A2419; }
+.HpCard:disabled {
+    background-color: settingsUnselectedBackground;
+    opacity: 1; saturation: 1; wash-color: none;
+}
+#SettingsWindow .HpCard:disabled > Label,
+#SettingsWindow .HpCard:disabled .HpDemoTrack { opacity: 0.16; }
+#SettingsWindow .HpCard .HpDemoNumber {
+    horizontal-align: center; margin-top: 5px; font-size: 15px;
+    color: #ffa0a0; text-shadow: 0px 0px 0px 3.0 #000000;
+}
+.HpDemoTrack {
+    width: 80px; height: 10px; margin-top: 25px;
+    horizontal-align: center; background-color: #000000;
+}
+.HpDemoDamage { width: 76%; height: 100%; background-color: #ffda38; }
+.HpDemoFill { width: 62.5%; height: 100%; background-color: #f43432; }
+#HpStyleSegmented .HpDemoTrack { width: 96px; }
+.HpDemoTick { width: 2px; height: 100%; background-color: #000000; transform: translateX(-1px); }
+#HpStyleThin .HpDemoTrack { width: 96px; height: 4px; margin-top: 28px; }
+#HpStyleThin .HpDemoFill { background-color: #ff6071; }
+#HpStyleEmber .HpDemoFill { background-color: gradient(linear, 0% 0%, 100% 0%, from(#e52b26), to(#ff982a)); }
+#SettingsWindow .HpCard .HpCardName {
+    horizontal-align: center; vertical-align: bottom; margin-bottom: 8px;
+    color: settingsTextColor; font-size: 12px;
+}
+#SettingsWindow .HpCard.HpSelected .HpCardName { color: settingsAccent; }

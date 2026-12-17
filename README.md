@@ -8,7 +8,7 @@ Open **Esc → HEMLOCK** to adjust settings over the live HUD. Choose **General*
 
 ## Features
 
-- **General.** Classic ability bars, ultimate cooldown timers, team soul difference and the Unstable Rift timer in the top bar, killstreak effects, hideout testing tools, and camera controls (`aspect ratio` and `hero FOV`). In **Health Bar**, you can customize the frame and number-plate colors.
+- **General.** Classic ability bars, ultimate cooldown timers, team soul difference and the Unstable Rift timer in the top bar, killstreak effects, hideout testing tools, and camera controls (`aspect ratio` and `hero FOV`), plus an option to sync all custom HUD colors together. In **Health Bar**, you can customize the frame and number-plate colors and enable simplified enemy health bars (with `Segmented`, `Clean`, `Thin`, and `Ember` styles and an option for creeps and towers).
 
 - **Minimap.** Position, size, opacity, Tab zoom, rune and mid-boss timers, and map spawn alerts. You can also swap the positions of the minimap and the item panel.
 
@@ -35,6 +35,8 @@ python tools\build.py --viewer "C:\Tools\Source2Viewer\Source2Viewer-CLI.exe"
 ```
 
 Run from the repository root. For a custom Steam library, add `--game "D:\SteamLibrary\steamapps\common\Deadlock\game"`. The build produces `build\pak01_dir.vpk`.
+
+For a smaller VPK, install Node.js and place the Terser browser bundle at `build\terser.mjs`, or pass its path with `--terser`. The build uses the local bundle automatically when Node.js is available. Use `--no-minify` for debugging. With Node.js installed, the build also checks the syntax of every script extracted from the candidate VPK.
 
 ## Credits
 

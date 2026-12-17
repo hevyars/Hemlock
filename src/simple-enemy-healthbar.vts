@@ -1,0 +1,175 @@
+var simpleEnemyHealthbarKey = "hud.simpleEnemyHealthbar";
+var enemyCreepHpKey = "hud.enemyCreepHealthbar";
+var simpleEnemyHpEventPrefix = "hemlock:simpleHp:";
+
+var enemyHpStyleKey = "hud.enemyHpStyle";
+var enemyHpStyles = ["Segmented", "Clean", "Thin", "Ember"];
+
+function readEnemyHpStyle(panel) {
+    var style = settingsStore.get(panel, enemyHpStyleKey, "Segmented");
+    return enemyHpStyles.indexOf(style) >= 0 ? style : "Segmented";
+}
+
+function startSimpleEnemyHealthbarHud() {
+    var hud = $.GetContextPanel();
+    if (!hud || !hud.IsValid()) return;
+
+    var message = null;
+    function broadcast() {
+        if (message && hud.IsValid()) $.DispatchEvent("ClientUI_FireOutput", message);
+    }
+
+    function syncUnits() {
+        if (!hud.IsValid()) return;
+        var enabled = settingsStore.get(hud, simpleEnemyHealthbarKey, false);
+        var style = enabled ? readEnemyHpStyle(hud) : "0";
+        var creeps = enabled && settingsStore.get(hud, enemyCreepHpKey, false);
+        // Clear all existing overlays once on disable, then stop polling.
+        message = simpleEnemyHpEventPrefix + style + (creeps ? ":1" : ":0");
+        broadcast();
+        if (!enabled) message = null;
+        return enabled;
+    }
+    // Respond on the next frame, outside the requesting event dispatch.
+    var pending = false;
+    $.RegisterForUnhandledEvent("ClientUI_FireOutput", function (event) {
+        if (event !== "hemlock:simpleHpQuery" || !message || pending || !hud.IsValid()) return;
+        pending = true;
+        $.Schedule(0, function () {
+            pending = false;
+            broadcast();
+        });
+    });
+    settingsStore.pollWhileEnabled(hud, [simpleEnemyHealthbarKey, enemyCreepHpKey, enemyHpStyleKey], 1, syncUnits);
+}
+
+function startSimpleEnemyHealthbarUnit() {
+    var root = $("#UnitHealthbar");
+    if (!root || !root.IsValid()) return;
+
+    // Keep only the branch leading to the health fill inside this unit's layout.
+    var status = $("#UnitStatus");
+    var value = $("#UnitHealthbarValue");
+    var extras = [];
+    function collectSiblings(parent, keepId) {
+        parent.Children().forEach(function (child) {
+            if (child.id !== keepId && child.id !== "UnitHealthbarValue") extras.push(child);
+        });
+    }
+    var windowPanel = status.GetParent();
+    collectSiblings(windowPanel, "UnitStatus");
+    collectSiblings($("#InfoHealthContainer"), "UnitHealthbarsContainer");
+    collectSiblings($("#UnitHealthbarsContainer"), "UnitHealthbar");
+
+    var fill = $("#unit_healthbar_lagging");
+    var delta = $("#unit_healthbar_delta");
+    var ticks = [];
+    var lines = $("#UnitHealthbarLines");
+    var maxHp = 0;
+    var lastLayout = "";
+
+    function updateTicks() {
+        var scale = root.actualuiscale_x || 1;
+        var hp = value && value.IsValid() ? Number((value.text || "").replace(/[,\.\s\u00a0]/g, "")) : 0;
+        var percent = fill && fill.IsValid() && /^([\d.]+)%$/.exec(fill.style.width || "");
+        // The lagging fill includes recent damage. Keep the scale until it settles.
+        if (hp > 0 && percent && +percent[1] > 0 && +percent[1] <= 100 &&
+            !(delta && delta.BHasClass("HasHealth"))) {
+            var total = Math.round(hp * 100 / Number(percent[1]));
+            if (total <= 100000 && Math.abs(total - maxHp) > 2) maxHp = total;
+        }
+        // Use the native divider count if the engine does not expose a percentage.
+        var marks = !maxHp && lines && lines.IsValid() ? lines.GetChildCount() : 0;
+        var cells = maxHp ? Math.round(maxHp / 250) : marks ? marks + 1 : 0;
+        if (!cells && !maxHp) return;
+        var target = Math.round(96 * scale);
+        cells = Math.max(1, Math.min(cells, Math.floor(target / 4)));
+        // N cells have only N-1 gaps. Snap the full width once, not each boundary.
+        var pitch = Math.max(1, Math.round((target + 2 * scale) / cells));
+        var gap = Math.max(1, Math.min(Math.round(2 * scale), Math.floor(pitch / 3)));
+        var width = pitch * cells - gap;
+        if (width > Math.round(100 * scale)) {
+            pitch--;
+            width = pitch * cells - gap;
+        }
+        var layout = [cells, pitch, gap, scale].join(":");
+        if (layout === lastLayout && root.BHasClass("HemlockHealthScale")) return;
+        lastLayout = layout;
+        root.style.width = (width / scale).toFixed(4) + "px";
+        while (ticks.length < cells - 1) {
+            var tick = $.CreatePanel("Panel", root, "");
+            tick.AddClass("HemlockHealthTick");
+            tick.hittest = false;
+            ticks.push(tick);
+        }
+        ticks.forEach(function (tick, index) {
+            tick.visible = index < cells - 1;
+            if (!tick.visible) return;
+            tick.style.marginLeft = (((index + 1) * pitch - gap) / scale).toFixed(4) + "px";
+            tick.style.width = (gap / scale).toFixed(4) + "px";
+        });
+        root.AddClass("HemlockHealthScale");
+    }
+
+    // The game can reuse this layout for a different unit between HUD ticks.
+    function acceptsStyle(includeCreepsAndTowers) {
+        var onTeam = false, player = false, minion = false, neutral = false, tower = false;
+        for (var panel = status; panel && panel.IsValid(); panel = panel.GetParent()) {
+            if (panel.BHasClass("neutral_vault") || panel.BHasClass("midboss") ||
+                panel.BHasClass("boss_tier3") || panel.BHasClass("sentry")) return false;
+            tower = tower || panel.BHasClass("boss_tier1") || panel.BHasClass("boss_tier2") ||
+                panel.BHasClass("boss_barracks");
+            onTeam = onTeam || panel.BHasClass("enemy") || panel.BHasClass("friend");
+            player = player || panel.BHasClass("player");
+            minion = minion || panel.BHasClass("minion");
+            neutral = neutral || panel.BHasClass("team_neutral") || panel.BHasClass("neutral_weak") ||
+                panel.BHasClass("neutral_normal") || panel.BHasClass("neutral_strong");
+        }
+        // Jungle camps have their own team and need not carry the enemy class.
+        if (neutral) return includeCreepsAndTowers;
+        return onTeam && (minion || tower ? includeCreepsAndTowers : player);
+    }
+
+    var activeStyle = null;
+    function apply(style) {
+        var enabled = style !== "0";
+        if (!root.IsValid()) return;
+        if (!enabled && !activeStyle) return;
+        if (activeStyle === style && windowPanel.BHasClass("HemlockStyledUnit") &&
+            status.BHasClass("HemlockSimpleEnemyHP") && root.BHasClass("HemlockSimpleEnemyHP") &&
+            root.BHasClass("Hp" + style)) {
+            if (style === "Segmented") updateTicks();
+            return;
+        }
+        if (activeStyle && activeStyle !== style) root.SetHasClass("Hp" + activeStyle, false);
+        activeStyle = enabled ? style : null;
+        if (enabled) root.SetHasClass("Hp" + style, true);
+        windowPanel.SetHasClass("HemlockStyledUnit", enabled);
+        status.SetHasClass("HemlockSimpleEnemyHP", enabled);
+        root.SetHasClass("HemlockSimpleEnemyHP", enabled);
+        if (value && value.IsValid()) value.SetHasClass("HemlockSimpleEnemyHP", enabled);
+        extras.forEach(function (panel) {
+            if (panel.IsValid()) panel.SetHasClass("HemlockEnemyHPExtra", enabled);
+        });
+        if (style === "Segmented") updateTicks();
+        else {
+            if (lastLayout) {
+                ticks.forEach(function (tick) { tick.visible = false; });
+                root.style.width = "";
+            }
+            lastLayout = "";
+            maxHp = 0;
+            root.SetHasClass("HemlockHealthScale", false);
+        }
+    }
+
+    $.RegisterForUnhandledEvent("ClientUI_FireOutput", function (message) {
+        if (typeof message !== "string" || message.indexOf(simpleEnemyHpEventPrefix) !== 0) return;
+        if (!root.IsValid()) return;
+        var parts = message.slice(simpleEnemyHpEventPrefix.length).split(":");
+        if (parts[0] === "0" || enemyHpStyles.indexOf(parts[0]) >= 0) {
+            apply(parts[0] !== "0" && acceptsStyle(parts[1] === "1") ? parts[0] : "0");
+        }
+    });
+    $.DispatchEvent("ClientUI_FireOutput", "hemlock:simpleHpQuery");
+}

@@ -161,6 +161,53 @@
                                     <Button id="HealthBarColorPicker" enabled="false" onactivate="healthBarColorEditor.toggleColorMenu()" hittestchildren="false">
                                         <Label id="HealthBarColorValue" text="default" unlocalized="true" hittest="false" />
                                     </Button>
+                                    <Panel id="EnemyHpOptions" class="SectionPair">
+                                        <ToggleButton id="SimpleEnemyHealthbarToggle" class="SettingsToggle" text="hero health bars" onactivate="saveSimpleEnemyHealthbar()" />
+                                        <ToggleButton id="EnemyCreepHealthbarToggle" class="SettingsToggle" text="creeps &amp; towers" enabled="false" onactivate="saveSimpleEnemyHealthbar()" />
+                                    </Panel>
+                                    <Panel class="HpStyleRow">
+                                        <Button id="HpStyleSegmented" class="HpCard" onactivate="selectEnemyHpStyle('Segmented')" hittestchildren="false">
+                                            <Label class="HpDemoNumber" text="1,250" unlocalized="true" />
+                                            <Panel class="HpDemoTrack">
+                                                <Panel class="HpDemoDamage" />
+                                                <Panel class="HpDemoFill" />
+                                                <Panel class="HpDemoTick" style="margin-left: 12.5%;" />
+                                                <Panel class="HpDemoTick" style="margin-left: 25%;" />
+                                                <Panel class="HpDemoTick" style="margin-left: 37.5%;" />
+                                                <Panel class="HpDemoTick" style="margin-left: 50%;" />
+                                                <Panel class="HpDemoTick" style="margin-left: 62.5%;" />
+                                                <Panel class="HpDemoTick" style="margin-left: 75%;" />
+                                                <Panel class="HpDemoTick" style="margin-left: 87.5%;" />
+                                            </Panel>
+                                            <Label class="HpCardName" text="Segmented" unlocalized="true" />
+                                        </Button>
+                                        <Button id="HpStyleClean" class="HpCard" onactivate="selectEnemyHpStyle('Clean')" hittestchildren="false">
+                                            <Label class="HpDemoNumber" text="1,250" unlocalized="true" />
+                                            <Panel class="HpDemoTrack">
+                                                <Panel class="HpDemoDamage" />
+                                                <Panel class="HpDemoFill" />
+                                            </Panel>
+                                            <Label class="HpCardName" text="Clean" unlocalized="true" />
+                                        </Button>
+                                    </Panel>
+                                    <Panel class="HpStyleRow">
+                                        <Button id="HpStyleThin" class="HpCard" onactivate="selectEnemyHpStyle('Thin')" hittestchildren="false">
+                                            <Label class="HpDemoNumber" text="1,250" unlocalized="true" />
+                                            <Panel class="HpDemoTrack">
+                                                <Panel class="HpDemoDamage" />
+                                                <Panel class="HpDemoFill" />
+                                            </Panel>
+                                            <Label class="HpCardName" text="Thin" unlocalized="true" />
+                                        </Button>
+                                        <Button id="HpStyleEmber" class="HpCard" onactivate="selectEnemyHpStyle('Ember')" hittestchildren="false">
+                                            <Label class="HpDemoNumber" text="1,250" unlocalized="true" />
+                                            <Panel class="HpDemoTrack">
+                                                <Panel class="HpDemoDamage" />
+                                                <Panel class="HpDemoFill" />
+                                            </Panel>
+                                            <Label class="HpCardName" text="Ember" unlocalized="true" />
+                                        </Button>
+                                    </Panel>
                                 </Panel>
                             </Panel>
                         </Panel>
