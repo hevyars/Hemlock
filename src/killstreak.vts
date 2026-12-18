@@ -27,7 +27,6 @@ var killStreakEditor = (function () {
         "315": "magenta",
         white: "white"
     };
-    var colorRowHeight = 26;
     var dropdowns = [];
     var portraits = new WeakMap();
     var watchedPlayers = new WeakSet();
@@ -275,12 +274,13 @@ var killStreakEditor = (function () {
 
     function createColorDropdown(config) {
         var list = config.presets || presets;
-        // Keep the HUD preset order intact and put Default last in the menu.
-        if (list[0] === "stock") list = list.slice(1).concat("stock");
-        var selected = "stock";
+        var colors = list.filter(function (preset) { return preset !== "stock" && preset !== "custom"; });
+        var columns = 4;
+        var menuHeight = Math.ceil(colors.length / columns) * 32 + 32;
         var currentSwatch;
-        var selectedValue;
-        var hoveredPreset = null;
+        var customAction;
+        var buttons = {};
+        var selected = "stock";
 
         function makeSwatch(parent) {
             var swatch = $.CreatePanel("Panel", parent, "", { hittest: false });
@@ -298,18 +298,23 @@ var killStreakEditor = (function () {
             var active = shared || list.indexOf(preset) !== -1 ? preset : "stock";
             var label = !shared && config.labelForValue && config.labelForValue(preset);
             $(config.valueId).text = shared ? "synced" : (label || colorNames[active]);
-            selectedValue = label === "custom" && preset === "stock" ? "custom" : preset;
+            if (!currentSwatch || !currentSwatch.IsValid()) {
+                var picker = $(config.pickerId);
+                currentSwatch = makeSwatch(picker);
+                var arrow = $.CreatePanel("Label", picker, "");
+                arrow.AddClass("PaletteArrow");
+                arrow.text = "\u25be";
+                arrow.hittest = false;
+            }
+            paintSwatch(currentSwatch, preset);
             selected = label ? "custom" : active;
-            if (!currentSwatch || !currentSwatch.IsValid()) currentSwatch = makeSwatch($(config.pickerId));
-            paintSwatch(currentSwatch, selectedValue);
         }
 
         function closeMenu() {
-            hoveredPreset = null;
             var overlay = $("#SettingsOverlay");
             if (!overlay || !overlay.BHasClass(config.openClass)) return false;
             overlay.RemoveClass(config.openClass);
-            overlay.RemoveClass(config.hoverClass);
+            $(config.pickerId).RemoveClass("PaletteOpen");
             return true;
         }
 
@@ -317,56 +322,36 @@ var killStreakEditor = (function () {
             if (closeMenu()) $(config.pickerId).SetFocus();
         }
 
-        function isOptionVisible(preset) {
-            return preset !== selected || preset === "custom";
-        }
-
-        function visibleCount() {
-            var count = 0;
-            for (var i = 0; i < list.length; i++) {
-                if (isOptionVisible(list[i])) count++;
-            }
-            return count;
-        }
-
-        function highlightColor(preset) {
-            if (list.indexOf(preset) < 0 || !isOptionVisible(preset)) return;
-            var index = 0;
-            for (var i = 0; i < list.length; i++) {
-                if (list[i] === preset) break;
-                if (isOptionVisible(list[i])) index++;
-            }
-            hoveredPreset = preset;
-            var overlay = $("#SettingsOverlay");
-            if (overlay) overlay.AddClass(config.hoverClass);
-            $(config.highlightId).style.transform = "translateY(" + (index * colorRowHeight) + "px)";
-        }
-
-        function clearHighlight(preset) {
-            if (hoveredPreset !== preset) return;
-            hoveredPreset = null;
-            var overlay = $("#SettingsOverlay");
-            if (overlay) overlay.RemoveClass(config.hoverClass);
-        }
-
         function buildOptions() {
             var options = $(config.optionsId);
             if (options.GetChildCount()) return;
-            list.forEach(function (preset) {
-                var button = $.CreatePanel("Button", options, "");
-                button.AddClass("KillStreakColorOption");
+            var row;
+            colors.forEach(function (preset, index) {
+                if (index % columns === 0) {
+                    row = $.CreatePanel("Panel", options, "");
+                    row.AddClass("PaletteRow");
+                }
+                var button = $.CreatePanel("Button", row, "");
+                buttons[preset] = button;
+                button.AddClass("PaletteCell");
                 button.hittestchildren = false;
-                var label = $.CreatePanel("Label", button, "");
-                label.text = colorNames[preset];
-                label.hittest = false;
-                paintSwatch(makeSwatch(button), preset);
-                function highlight() { highlightColor(preset); }
-                function unhighlight() { clearHighlight(preset); }
-                button.SetPanelEvent("onmouseover", highlight);
-                button.SetPanelEvent("onmouseout", unhighlight);
-                button.SetPanelEvent("onfocus", highlight);
-                button.SetPanelEvent("onblur", unhighlight);
+                var chip = $.CreatePanel("Panel", button, "");
+                chip.AddClass("PaletteChip");
+                chip.style.backgroundColor = config.swatchColor(preset);
                 button.SetPanelEvent("onactivate", function () { selectColor(preset); });
+            });
+            var footer = $.CreatePanel("Panel", options, "");
+            footer.AddClass("PaletteFooter");
+            ["custom", "stock"].forEach(function (preset) {
+                var action = $.CreatePanel("Button", footer, "");
+                action.AddClass("PaletteAction");
+                if (preset === "custom") customAction = action;
+                action.hittestchildren = false;
+                var label = $.CreatePanel("Label", action, "");
+                label.text = colorNames[preset];
+                action.SetPanelEvent("onactivate", function () {
+                    selectColor(preset === "stock" && config.defaultPreset ? config.defaultPreset : preset);
+                });
             });
         }
 
@@ -376,7 +361,14 @@ var killStreakEditor = (function () {
         }
 
         function placeMenu() {
-            return placeSettingsPopup($(config.menuId), $(config.pickerId), colorRowHeight * visibleCount(), colorRowHeight);
+            var picker = $(config.pickerId);
+            if (!placeSettingsPopup($(config.menuId), picker, menuHeight, 32)) return false;
+            buildOptions();
+            // Snap the start of DEFAULT to a physical pixel, even at fractional UI scales.
+            var scale = $("#SettingsOverlay").actualuiscale_x || 1;
+            var split = Math.floor(picker.actuallayoutwidth / 2);
+            customAction.style.width = (split / scale).toFixed(4) + "px";
+            return true;
         }
 
         function reposition() {
@@ -390,18 +382,11 @@ var killStreakEditor = (function () {
             var overlay = $("#SettingsOverlay");
             if (!placeMenu()) return;
 
-            buildOptions();
-            var options = $(config.optionsId);
-            hoveredPreset = null;
-            list.forEach(function (preset, index) {
-                var option = options.GetChild(index);
-                option.visible = isOptionVisible(preset);
-                if (preset === "custom") {
-                    paintSwatch(option.FindChildrenWithClassTraverse("PickerSwatch")[0],
-                        selected === "custom" ? selectedValue : "custom");
-                }
+            Object.keys(buttons).forEach(function (key) {
+                buttons[key].enabled = key !== selected;
+                buttons[key].hittest = key !== selected;
             });
-            overlay.RemoveClass(config.hoverClass);
+            $(config.pickerId).AddClass("PaletteOpen");
             overlay.AddClass(config.openClass);
         }
 
@@ -447,20 +432,19 @@ var killStreakEditor = (function () {
 
     var dropdown = createColorDropdown({
         pickerId: "#KillStreakColorPicker",
-        presets: presets.concat("custom"),
+        presets: presets.filter(function (preset) { return preset !== "white"; }).concat("custom"),
         swatchColor: function (preset) {
             return reticleFixedColor(preset);
         },
         labelForValue: function (value) {
             if (customReticleColorEditor.isOpenFor($("#KillStreakColorPicker"))) return "custom";
+            if (value === "white") return reticleFixedColor(value);
             return parseCustomReticleColor(value);
         },
         valueId: "#KillStreakColorValue",
         menuId: "#KillStreakColorPickerMenu",
         optionsId: "#KillStreakColorOptions",
         openClass: "KillStreakColorMenuOpen",
-        hoverClass: "KillStreakColorOptionHovered",
-        highlightId: "#KillStreakColorHighlight",
         onSelect: function (preset) {
             if (preset === "custom") {
                 var settings = load(settingsStore.windowRoot($.GetContextPanel()));

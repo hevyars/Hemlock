@@ -385,11 +385,14 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
 @define settingsWindowWidth: 640px;
 /* Measure row padding directly from the window edge. */
 @define settingsWindowInset: 18px;
-/* 111px buttons + divider gap + 1px rule. */
+@define settingsTabWidth: 111px;
+@define settingsTabHeight: 26px;
+/* One tab plus the divider gap and 1px rule. */
 @define settingsSidebarWidth: 123px;
 @define settingsDividerGap: 11px;
 /* Two equal columns share 640 - 36 outer inset - 123 sidebar - 11 divider gap - 16 column gap. */
 @define settingsHalfColumn: 227px;
+@define settingsTabSize: 17px;
 @define settingsLabelSize: 13px;
 @define settingsRowHeight: 24px;
 @define settingsColumnGap: 16px;
@@ -474,7 +477,7 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
 .SettingsTabRow { width: fit-children; height: fit-children; }
 #SettingsTabs .SettingsTabButton { margin-right: settingsControlGap; }
 #SettingsTabs .SettingsTabButton, .SettingsResetButton {
-    width: 111px; height: 26px; flow-children: none;
+    width: settingsTabWidth; height: settingsTabHeight; flow-children: none;
     padding: 0px 3px; background-color: settingsUnselectedBackground;
     border: 0px; border-radius: 0px; box-shadow: none;
     transition-property: background-color;
@@ -490,19 +493,17 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
 .SettingsInterfaceSelected #SettingsTabs #SettingsInterfaceTab { background-color: crosshairAccent; }
 #SettingsTabs .SettingsTabLabel, .SettingsResetButton Label {
     width: 100%; align: center center; text-align: center;
-    font-size: 17px;
+    font-size: settingsTabSize;
     color: settingsDescriptionColor; white-space: nowrap;
     transition-property: color, brightness;
     transition-duration: 0.18s;
     transition-timing-function: ease-out;
 }
+#SettingsTabs .SettingsTabLabel,
+#SettingsTabs .SettingsResetLabel { color: settingsTextColor; }
 .SettingsGeneralSelected #SettingsGeneralTab .SettingsTabLabel,
 .SettingsMinimapSelected #SettingsMinimapTab .SettingsTabLabel,
 .SettingsInterfaceSelected #SettingsInterfaceTab .SettingsTabLabel { color: settingsWindowBackground; }
-.SettingsTabButton:hover .SettingsTabLabel,
-.SettingsTabButton:focus .SettingsTabLabel,
-.SettingsResetButton:hover .SettingsResetLabel,
-.SettingsResetButton:focus .SettingsResetLabel,
 #PreviewCriticalHitButton:hover Label,
 #PreviewCriticalHitButton:focus Label { brightness: 1.35; }
 
@@ -534,39 +535,77 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
 
 #SettingsContent {
     width: 100%; height: fit-children;
-    margin-top: settingsDividerGap; padding: 0px settingsWindowInset settingsWindowInset;
+    margin-top: settingsDividerGap; padding: 0px settingsWindowInset;
 }
 .SettingsPane {
     width: 100%; height: fit-children; visibility: collapse;
     border-top: 1px solid settingsDivider;
     padding-top: settingsDividerGap; flow-children: right;
 }
-.SectionNav {
-    width: settingsSidebarWidth; height: fit-children; min-height: 300px; flow-children: down;
-    padding-right: settingsDividerGap; border-right: 1px solid settingsDivider;
+#SettingsDividerColumn {
+    ignore-parent-flow: true; width: settingsSidebarWidth; height: 100%;
+    padding-top: 12px; padding-bottom: settingsWindowInset;
 }
-.SectionButton { margin-bottom: 4px; }
+#SettingsSidebarDivider {
+    width: 1px; height: 100%; horizontal-align: right; background-color: settingsDivider;
+}
+.SectionNav {
+    width: settingsSidebarWidth; height: fit-children; flow-children: down;
+    padding-right: 12px;
+}
+#SettingsWindow #KillStreakColorPicker Label,
+#SettingsWindow #AbilityIconColorPicker Label,
+#SettingsWindow #HealthBarColorPicker Label,
+#SettingsWindow #SharedColorPicker Label,
+#SettingsWindow #ReloadColorPicker Label,
+#SettingsWindow #StatusIconColorPicker Label,
+.PaletteAction Label { color: settingsTextColor; }
+.PaletteAction Label { font-size: settingsLabelSize; font-weight: bold; }
 .SectionButton {
-    width: 100%; height: 32px; padding: 0px 3px;
+    width: settingsTabWidth; height: 32px; margin-bottom: 4px; padding: 0px 3px 0px 6px;
     flow-children: none; background-color: transparent; border: 0px;
+    border-left: 5px solid transparent;
     border-radius: 0px; box-shadow: none;
 }
+.SectionButton:last-child { margin-bottom: 0px; }
 .SectionButton Label {
-    width: 100%; align: center center; text-align: center;
-    font-size: settingsLabelSize; white-space: nowrap; color: settingsTextColor;
+    width: 100%; align: left center; text-align: left;
+    font-size: 15px; white-space: nowrap; color: settingsTextColor;
 }
-.SectionButton:hover { background-color: #2B2B2B; }
-.SectionButton.SectionActive { background-color: #1A2419; }
-.SectionButton.SectionActive Label { color: settingsAccent; }
-#SettingsMinimapPane .SectionButton.SectionActive { background-color: #292319; }
+.SectionButton:hover,
+.PaletteCell:disabled,
+.PaletteAction:hover,
+.PaletteAction:focus { background-color: #2B2B2B; }
+.SectionButton:hover Label { color: settingsTextColor; }
+.SectionButton.SectionActive Label { brightness: 1.15; }
+#SettingsGeneralPane .SectionButton.SectionActive {
+    border-left: 5px solid settingsAccent;
+    background-color: #32992714;
+}
+#SettingsGeneralPane .SectionButton.SectionActive Label { color: settingsAccent; }
+#SettingsMinimapPane .SectionButton.SectionActive {
+    border-left: 5px solid minimapAccent;
+    background-color: #CE8E2B14;
+}
 #SettingsMinimapPane .SectionButton.SectionActive Label { color: minimapAccent; }
-#SettingsInterfacePane .SectionButton.SectionActive { background-color: #211C25; }
+#SettingsInterfacePane .SectionButton.SectionActive {
+    border-left: 5px solid crosshairAccent;
+    background-color: #9447BA14;
+}
 #SettingsInterfacePane .SectionButton.SectionActive Label { color: #AC87BD; }
 .SectionPage {
     width: fill-parent-flow(1); height: fit-children; margin-left: settingsDividerGap;
     flow-children: down; visibility: collapse;
 }
 .SectionPage.SectionActive { visibility: visible; }
+/* Leave 18px below the visible edge of either column, including the
+   empty space inside the final slider or checkbox hit area. */
+.SectionNav, .SectionPage { margin-bottom: settingsWindowInset; }
+#PageLayout { margin-bottom: 12px; }
+#PageHeroes, #PageEvents, #PageItems { margin-bottom: 13px; }
+#PageMarkers { margin-bottom: 0px; }
+#HitMarkerControls { margin-bottom: 12px; }
+#HitMarkerPreviewColumn { margin-bottom: 9px; }
 .SectionPage > .SettingsOptionGroup:first-child { border-top: 0px; padding-top: 0px; }
 .SectionPair { width: 100%; height: fit-children; flow-children: right; }
 .SectionPair > .SettingsRowControl { margin-bottom: 0px; }
@@ -1166,6 +1205,13 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
     horizontal-align: right;
     margin-left: 0px;
 }
+/* Native gain keyframes override the synced color and scale both labels. */
+.goldIncreaseEvent_Min .CurrencyLabel.HemlockSoulTint,
+.goldIncreaseEvent_Med .CurrencyLabel.HemlockSoulTint,
+.goldIncreaseEvent_Max .CurrencyLabel.HemlockSoulTint {
+    animation-name: none;
+}
+
 .HudSettingsRoot.SwapItemsAndMap #StatsAndModsContainer:not(.gShopOpen) #gold_and_ap_container #hudGoldContainer {
     /* Reserve space for the jar, including while the native soul counter pulses. */
     horizontal-align: right;
@@ -1255,18 +1301,18 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
     margin-right: 20px;
 }
 
-/* Same 1,250 / 2,000 health sample on each style card. */
-#PageHealth { min-height: 340px; }
+/* Health style previews. */
 #EnemyHpOptions { margin-top: settingsControlGap; }
 #EnemyHpOptions > ToggleButton { width: fill-parent-flow(1); }
 #SimpleEnemyHealthbarToggle { margin-right: settingsControlGap; }
 .HpStyleRow { width: 100%; height: 68px; margin-top: settingsControlGap; flow-children: right; }
 .HpCard {
-    width: fill-parent-flow(1); height: 100%;
+    width: fill-parent-flow(1); height: 100%; margin-right: settingsControlGap;
     background-color: settingsUnselectedBackground; background-image: none;
     border: 0px; border-radius: 0px; box-shadow: none;
 }
-.HpCard:first-child { margin-right: settingsControlGap; }
+/* Leave 453px for three equal 151px cards after the two 8px gaps. */
+.HpCard:last-child { margin-right: 1px; }
 .HpCard:enabled:hover { background-color: #2B2B2B; }
 .HpCard.HpSelected { background-color: #1A2419; }
 .HpCard:disabled {
@@ -1285,11 +1331,23 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
 }
 .HpDemoDamage { width: 76%; height: 100%; background-color: #ffda38; }
 .HpDemoFill { width: 62.5%; height: 100%; background-color: #f43432; }
-#HpStyleSegmented .HpDemoTrack { width: 96px; }
-.HpDemoTick { width: 2px; height: 100%; background-color: #000000; transform: translateX(-1px); }
+#HpBlocksPreview {
+    width: 108px; background-color: transparent;
+}
+#HpBlocksPreview .HemlockBlockRow { width: 108px; height: 10px; align: left center; }
+#HpBlocksPreview .HemlockHealthBlock {
+    width: 9px; height: 9px; align: left center;
+    background-color: #ff431c; border-radius: 3px;
+}
+#HpBlocksPreview .HemlockHealthBlock.HpDemoEmpty { background-color: #111111; }
+#HpBlocksPreview .HemlockHealthBlock.HpDemoPartial {
+    background-color: gradient(linear, 0% 0%, 100% 0%, from(#ff431c), color-stop(0.25, #ff431c), color-stop(0.251, #ffda38), to(#ffda38));
+}
+#HpBlocksPreview .HemlockHealthBlock.HpDemoDamageTail {
+    background-color: gradient(linear, 0% 0%, 100% 0%, from(#ffda38), color-stop(0.6, #ffda38), color-stop(0.601, #111111), to(#111111));
+}
 #HpStyleThin .HpDemoTrack { width: 96px; height: 4px; margin-top: 28px; }
 #HpStyleThin .HpDemoFill { background-color: #ff6071; }
-#HpStyleEmber .HpDemoFill { background-color: gradient(linear, 0% 0%, 100% 0%, from(#e52b26), to(#ff982a)); }
 #SettingsWindow .HpCard .HpCardName {
     horizontal-align: center; vertical-align: bottom; margin-bottom: 8px;
     color: settingsTextColor; font-size: 12px;

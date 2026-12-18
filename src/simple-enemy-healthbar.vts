@@ -3,11 +3,26 @@ var enemyCreepHpKey = "hud.enemyCreepHealthbar";
 var simpleEnemyHpEventPrefix = "hemlock:simpleHp:";
 
 var enemyHpStyleKey = "hud.enemyHpStyle";
-var enemyHpStyles = ["Segmented", "Clean", "Thin", "Ember"];
+var enemyHpStyles = ["Blocks", "Clean", "Thin"];
 
 function readEnemyHpStyle(panel) {
-    var style = settingsStore.get(panel, enemyHpStyleKey, "Segmented");
-    return enemyHpStyles.indexOf(style) >= 0 ? style : "Segmented";
+    var style = settingsStore.get(panel, enemyHpStyleKey, "Blocks");
+    return enemyHpStyles.indexOf(style) >= 0 ? style : "Blocks";
+}
+
+// Fixed geometry: the native fill clips the row instead of resizing its cells.
+function makeHealthBlockRow(parent, empty, pitch = 13) {
+    var row = $.CreatePanel("Panel", parent, "");
+    row.hittest = false;
+    row.AddClass("HemlockBlockRow");
+    if (empty) row.AddClass("HemlockEmptyRow");
+    for (var i = 0; i < 10; i++) {
+        var cell = $.CreatePanel("Panel", row, "");
+        cell.hittest = false;
+        cell.AddClass("HemlockHealthBlock");
+        cell.style.marginLeft = (i * pitch) + "px";
+    }
+    return row;
 }
 
 function startSimpleEnemyHealthbarHud() {
@@ -61,56 +76,6 @@ function startSimpleEnemyHealthbarUnit() {
     collectSiblings($("#InfoHealthContainer"), "UnitHealthbarsContainer");
     collectSiblings($("#UnitHealthbarsContainer"), "UnitHealthbar");
 
-    var fill = $("#unit_healthbar_lagging");
-    var delta = $("#unit_healthbar_delta");
-    var ticks = [];
-    var lines = $("#UnitHealthbarLines");
-    var maxHp = 0;
-    var lastLayout = "";
-
-    function updateTicks() {
-        var scale = root.actualuiscale_x || 1;
-        var hp = value && value.IsValid() ? Number((value.text || "").replace(/[,\.\s\u00a0]/g, "")) : 0;
-        var percent = fill && fill.IsValid() && /^([\d.]+)%$/.exec(fill.style.width || "");
-        // The lagging fill includes recent damage. Keep the scale until it settles.
-        if (hp > 0 && percent && +percent[1] > 0 && +percent[1] <= 100 &&
-            !(delta && delta.BHasClass("HasHealth"))) {
-            var total = Math.round(hp * 100 / Number(percent[1]));
-            if (total <= 100000 && Math.abs(total - maxHp) > 2) maxHp = total;
-        }
-        // Use the native divider count if the engine does not expose a percentage.
-        var marks = !maxHp && lines && lines.IsValid() ? lines.GetChildCount() : 0;
-        var cells = maxHp ? Math.round(maxHp / 250) : marks ? marks + 1 : 0;
-        if (!cells && !maxHp) return;
-        var target = Math.round(96 * scale);
-        cells = Math.max(1, Math.min(cells, Math.floor(target / 4)));
-        // N cells have only N-1 gaps. Snap the full width once, not each boundary.
-        var pitch = Math.max(1, Math.round((target + 2 * scale) / cells));
-        var gap = Math.max(1, Math.min(Math.round(2 * scale), Math.floor(pitch / 3)));
-        var width = pitch * cells - gap;
-        if (width > Math.round(100 * scale)) {
-            pitch--;
-            width = pitch * cells - gap;
-        }
-        var layout = [cells, pitch, gap, scale].join(":");
-        if (layout === lastLayout && root.BHasClass("HemlockHealthScale")) return;
-        lastLayout = layout;
-        root.style.width = (width / scale).toFixed(4) + "px";
-        while (ticks.length < cells - 1) {
-            var tick = $.CreatePanel("Panel", root, "");
-            tick.AddClass("HemlockHealthTick");
-            tick.hittest = false;
-            ticks.push(tick);
-        }
-        ticks.forEach(function (tick, index) {
-            tick.visible = index < cells - 1;
-            if (!tick.visible) return;
-            tick.style.marginLeft = (((index + 1) * pitch - gap) / scale).toFixed(4) + "px";
-            tick.style.width = (gap / scale).toFixed(4) + "px";
-        });
-        root.AddClass("HemlockHealthScale");
-    }
-
     // The game can reuse this layout for a different unit between HUD ticks.
     function acceptsStyle(includeCreepsAndTowers) {
         var onTeam = false, player = false, minion = false, neutral = false, tower = false;
@@ -131,6 +96,10 @@ function startSimpleEnemyHealthbarUnit() {
     }
 
     var activeStyle = null;
+    var track = $("#UnitHealthbarInner");
+    var fill = $("#unit_healthbar_lagging");
+    var damage = $("#unit_healthbar_delta");
+    var blockRows = [];
     function apply(style) {
         var enabled = style !== "0";
         if (!root.IsValid()) return;
@@ -151,16 +120,13 @@ function startSimpleEnemyHealthbarUnit() {
         extras.forEach(function (panel) {
             if (panel.IsValid()) panel.SetHasClass("HemlockEnemyHPExtra", enabled);
         });
-        if (style === "Segmented") updateTicks();
-        else {
-            if (lastLayout) {
-                ticks.forEach(function (tick) { tick.visible = false; });
-                root.style.width = "";
-            }
-            lastLayout = "";
-            maxHp = 0;
-            root.SetHasClass("HemlockHealthScale", false);
+        status.SetHasClass("HpBlocks", style === "Blocks");
+        if (style === "Blocks" && !blockRows.length) {
+            blockRows.push(makeHealthBlockRow(track, true));
+            blockRows.push(makeHealthBlockRow(fill, false));
+            if (damage && damage.IsValid()) blockRows.push(makeHealthBlockRow(damage, false));
         }
+        blockRows.forEach(function (row) { row.visible = style === "Blocks"; });
     }
 
     $.RegisterForUnhandledEvent("ClientUI_FireOutput", function (message) {

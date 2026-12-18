@@ -84,7 +84,7 @@ var hitMarkerEditor = (function () {
     function showValue(control, value, fromInput) {
         var count = (control.max - control.min) / control.step;
         var step = Math.round((value - control.min) / control.step);
-        var units = { opacity: "%", rotation: "°" };
+        var units = { opacity: "%", rotation: "\u00b0" };
         var unit = units[control.key] || " px";
         showSliderStep(control.id, step, count, fromInput);
         showSettingValue(control.id, value + unit);

@@ -41,6 +41,9 @@
                     </Panel>
                 </Panel>
                 <Panel id="SettingsContent">
+                    <Panel id="SettingsDividerColumn" hittest="false" hittestchildren="false">
+                        <Panel id="SettingsSidebarDivider" />
+                    </Panel>
                     <Panel id="SettingsGeneralPane" class="SettingsPane">
                         <Panel class="SectionNav">
                             <Button id="NavTopBar" class="SectionButton SectionActive" onactivate="selectSettingsSection('TopBar')" hittestchildren="false">
@@ -53,7 +56,7 @@
                                 <Label text="health bar" hittest="false" />
                             </Button>
                             <Button id="NavCamera" class="SectionButton" onactivate="selectSettingsSection('Camera')" hittestchildren="false">
-                                <Label text="camera/tools" hittest="false" />
+                                <Label text="tools" hittest="false" />
                             </Button>
                         </Panel>
                         <Panel class="SectionPage SectionActive" id="PageTopBar">
@@ -166,20 +169,10 @@
                                         <ToggleButton id="EnemyCreepHealthbarToggle" class="SettingsToggle" text="creeps &amp; towers" enabled="false" onactivate="saveSimpleEnemyHealthbar()" />
                                     </Panel>
                                     <Panel class="HpStyleRow">
-                                        <Button id="HpStyleSegmented" class="HpCard" onactivate="selectEnemyHpStyle('Segmented')" hittestchildren="false">
+                                        <Button id="HpStyleBlocks" class="HpCard" onactivate="selectEnemyHpStyle('Blocks')" hittestchildren="false">
                                             <Label class="HpDemoNumber" text="1,250" unlocalized="true" />
-                                            <Panel class="HpDemoTrack">
-                                                <Panel class="HpDemoDamage" />
-                                                <Panel class="HpDemoFill" />
-                                                <Panel class="HpDemoTick" style="margin-left: 12.5%;" />
-                                                <Panel class="HpDemoTick" style="margin-left: 25%;" />
-                                                <Panel class="HpDemoTick" style="margin-left: 37.5%;" />
-                                                <Panel class="HpDemoTick" style="margin-left: 50%;" />
-                                                <Panel class="HpDemoTick" style="margin-left: 62.5%;" />
-                                                <Panel class="HpDemoTick" style="margin-left: 75%;" />
-                                                <Panel class="HpDemoTick" style="margin-left: 87.5%;" />
-                                            </Panel>
-                                            <Label class="HpCardName" text="Segmented" unlocalized="true" />
+                                            <Panel id="HpBlocksPreview" class="HpDemoTrack" />
+                                            <Label class="HpCardName" text="Blocks" unlocalized="true" />
                                         </Button>
                                         <Button id="HpStyleClean" class="HpCard" onactivate="selectEnemyHpStyle('Clean')" hittestchildren="false">
                                             <Label class="HpDemoNumber" text="1,250" unlocalized="true" />
@@ -189,8 +182,6 @@
                                             </Panel>
                                             <Label class="HpCardName" text="Clean" unlocalized="true" />
                                         </Button>
-                                    </Panel>
-                                    <Panel class="HpStyleRow">
                                         <Button id="HpStyleThin" class="HpCard" onactivate="selectEnemyHpStyle('Thin')" hittestchildren="false">
                                             <Label class="HpDemoNumber" text="1,250" unlocalized="true" />
                                             <Panel class="HpDemoTrack">
@@ -198,14 +189,6 @@
                                                 <Panel class="HpDemoFill" />
                                             </Panel>
                                             <Label class="HpCardName" text="Thin" unlocalized="true" />
-                                        </Button>
-                                        <Button id="HpStyleEmber" class="HpCard" onactivate="selectEnemyHpStyle('Ember')" hittestchildren="false">
-                                            <Label class="HpDemoNumber" text="1,250" unlocalized="true" />
-                                            <Panel class="HpDemoTrack">
-                                                <Panel class="HpDemoDamage" />
-                                                <Panel class="HpDemoFill" />
-                                            </Panel>
-                                            <Label class="HpCardName" text="Ember" unlocalized="true" />
                                         </Button>
                                     </Panel>
                                 </Panel>
@@ -217,24 +200,26 @@
                                     <Label text="camera" class="SettingsOptionGroupTitle" />
                                 </Panel>
                                 <Panel class="SettingsOptionGroupContent">
-                                    <Panel class="SettingsRowControl">
-                                        <Panel class="SettingInfo">
-                                            <Label text="aspect ratio" class="SettingName" />
-                                            <Label id="AspectRatioValue" class="SettingsSliderValue" text="auto" />
+                                    <Panel class="SectionPair">
+                                        <Panel class="SettingsRowControl">
+                                            <Panel class="SettingInfo">
+                                                <Label text="aspect ratio" class="SettingName" />
+                                                <Label id="AspectRatioValue" class="SettingsSliderValue" text="auto" />
+                                            </Panel>
+                                            <Panel class="SettingsSlider" hittest="true" hittestchildren="true">
+                                                <Panel id="AspectRatioTrack" class="SettingsSliderTrack" hittest="false" hittestchildren="false" />
+                                                <Slider id="AspectRatio" class="HorizontalSlider" direction="horizontal" increment="0.0588235294" hittest="true" />
+                                            </Panel>
                                         </Panel>
-                                        <Panel class="SettingsSlider" hittest="true" hittestchildren="true">
-                                            <Panel id="AspectRatioTrack" class="SettingsSliderTrack" hittest="false" hittestchildren="false" />
-                                            <Slider id="AspectRatio" class="HorizontalSlider" direction="horizontal" increment="0.0588235294" hittest="true" />
-                                        </Panel>
-                                    </Panel>
-                                    <Panel class="SettingsRowControl">
-                                        <Panel class="SettingInfo">
-                                            <Label id="HeroFovName" text="#citadel_camera_hero_fov" class="SettingName" />
-                                            <Label id="HeroFovValue" class="SettingsSliderValue" />
-                                        </Panel>
-                                        <Panel class="SettingsSlider" hittest="true" hittestchildren="true">
-                                            <Panel id="HeroFovTrack" class="SettingsSliderTrack" hittest="false" hittestchildren="false" />
-                                            <Slider id="HeroFov" class="HorizontalSlider" direction="horizontal" increment="0.0666666667" hittest="true" />
+                                        <Panel class="SettingsRowControl">
+                                            <Panel class="SettingInfo">
+                                                <Label id="HeroFovName" text="#citadel_camera_hero_fov" class="SettingName" />
+                                                <Label id="HeroFovValue" class="SettingsSliderValue" />
+                                            </Panel>
+                                            <Panel class="SettingsSlider" hittest="true" hittestchildren="true">
+                                                <Panel id="HeroFovTrack" class="SettingsSliderTrack" hittest="false" hittestchildren="false" />
+                                                <Slider id="HeroFov" class="HorizontalSlider" direction="horizontal" increment="0.0666666667" hittest="true" />
+                                            </Panel>
                                         </Panel>
                                     </Panel>
                                 </Panel>
@@ -430,7 +415,7 @@
                                 <Label text="reload" hittest="false" />
                             </Button>
                             <Button id="NavItems" class="SectionButton" onactivate="selectSettingsSection('Items')" hittestchildren="false">
-                                <Label text="icons &amp; items" hittest="false" />
+                                <Label text="indicators" hittest="false" />
                             </Button>
                         </Panel>
                         <Panel class="SectionPage SectionActive" id="PageMarkers">
@@ -584,27 +569,21 @@
             <CitadelSettingsSlider id="HeroFovMirror" class="SettingsMirror" convar="citadel_camera_hero_fov" min="75" max="90" snap="1" percentage="false" displayprecision="0" textentry="true" updateonvaluechange="true" hittest="false" hittestchildren="false" />
         </Panel>
         <Panel id="KillStreakColorPickerMenu">
-            <Panel id="KillStreakColorHighlight" hittest="false" hittestchildren="false" />
             <Panel id="KillStreakColorOptions" hittest="false" />
         </Panel>
         <Panel id="AbilityIconColorPickerMenu">
-            <Panel id="AbilityIconColorHighlight" hittest="false" hittestchildren="false" />
             <Panel id="AbilityIconColorOptions" hittest="false" />
         </Panel>
         <Panel id="StatusIconColorPickerMenu">
-            <Panel id="StatusIconColorHighlight" hittest="false" hittestchildren="false" />
             <Panel id="StatusIconColorOptions" hittest="false" />
         </Panel>
         <Panel id="ReloadColorPickerMenu">
-            <Panel id="ReloadColorHighlight" hittest="false" hittestchildren="false" />
             <Panel id="ReloadColorOptions" hittest="false" />
         </Panel>
         <Panel id="SharedColorPickerMenu">
-            <Panel id="SharedColorHighlight" hittest="false" hittestchildren="false" />
             <Panel id="SharedColorOptions" hittest="false" />
         </Panel>
         <Panel id="HealthBarColorPickerMenu">
-            <Panel id="HealthBarColorHighlight" hittest="false" hittestchildren="false" />
             <Panel id="HealthBarColorOptions" hittest="false" />
         </Panel>
         <Panel id="CustomReticleColorEditor" hittest="true" acceptsfocus="true">

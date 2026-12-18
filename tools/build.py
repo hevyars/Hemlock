@@ -129,6 +129,15 @@ HUD_CLASSES = {
     'SwapItemsAndMap': 'hmS',
     'ShowEnemyHealthRings': 'hmH',
     'HemlockMapTargeting': 'hmT',
+    'HemlockSimpleEnemyHP': 'hmE',
+    'HemlockStyledUnit': 'hmU',
+    'HemlockBlockRow': 'hmB',
+    'HemlockEnemyHPExtra': 'hmX',
+    'KillStreakAnim_none': 'hmK',
+    'HudAspect5x4': 'hmF',
+    'HemlockCompactAbilities': 'hmP',
+    'HemlockTintedAbilities': 'hmI',
+    'PaletteOpen': 'hmO',
 }
 
 
@@ -635,10 +644,10 @@ def validate_layouts(layouts):
         raise ValueError('Killstreak animation and colors must share a single picker')
     if len(menu.findall(picker)) != 1:
         raise ValueError('Expected one in-window killstreak color picker')
-    for prefix in ('KillStreakColor', 'AbilityIconColor', 'StatusIconColor', 'ReloadColor', 'HealthBarColor'):
+    for prefix in ('KillStreakColor', 'AbilityIconColor', 'StatusIconColor', 'ReloadColor', 'HealthBarColor', 'SharedColor'):
         popup = shell + f'/Panel[@id="{prefix}PickerMenu"]'
         options = menu.findall(popup + f'/Panel[@id="{prefix}Options"][@hittest="false"]')
-        if len(options) != 1 or len(options[0]) or len(menu.findall(popup + f'/Panel[@id="{prefix}Highlight"]')) != 1:
+        if len(options) != 1 or len(options[0]):
             raise ValueError(f'Expected the {prefix} popup with an empty options container')
     custom_color = shell + '/Panel[@id="CustomReticleColorEditor"]'
     if len(menu.findall(custom_color + '/CitadelColorPicker[@id="CustomReticleNativePicker"][@class="HemlockColorPicker"]')) != 1:

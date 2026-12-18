@@ -21,7 +21,7 @@ var reticlePalette = {
     white: "#FFFFFF"
 };
 var reticlePalettePresets = Object.keys(reticlePalette);
-var reticleColorPresets = ["stock"].concat(reticlePalettePresets.filter(function (preset) {
+var reticleColorPresets = ["stock", "0"].concat(reticlePalettePresets.filter(function (preset) {
     return preset !== "white";
 }));
 
@@ -213,6 +213,7 @@ function startReticleColors() {
     }
 
     var abilityOverrides = false;
+    var abilitySignature, abilityRow;
     var suggestionLabels = {};
     function fitSuggestion(index, slot, scale, width, lift) {
         var label = slot && slot.FindChildrenWithClassTraverse("build_next")[0];
@@ -321,8 +322,12 @@ function startReticleColors() {
         hud.SetHasClass("HemlockCompactAbilities", scale < 1);
         hud.SetHasClass("HemlockTintedAbilities", !!tint);
         abilityOverrides = enabled;
-        var signature = hud.FindChildTraverse("hud_signature");
-        var row = signature && signature.FindChildTraverse("abilities");
+        var signature = cachedNode(abilitySignature, hud, "hud_signature");
+        if (signature !== abilitySignature) {
+            abilitySignature = signature;
+            abilityRow = null;
+        }
+        var row = abilityRow = cachedNode(abilityRow, signature, "abilities");
         var pixelScale = (row && row.actualuiscale_x) || hud.actualuiscale_x || 1;
         // The visible disc spans 86 of the button's 120 layout pixels.
         var lostDiameter = Math.round(8600 * (1 - scale)) / 100;
@@ -482,8 +487,8 @@ function startReticleColors() {
         var nextHealth = settingsStore.get(hud, healthBarColorEnabledKey, false)
             ? settingsStore.get(hud, healthBarColorKey, "stock") : "stock";
         if (shared) nextStatus = nextReload = nextHealth = shared;
-        statusTint = parseCustomReticleColor(nextStatus);
-        reloadTint = parseCustomReticleColor(nextReload);
+        statusTint = nextStatus === "0" ? reticleFixedColor(nextStatus) : parseCustomReticleColor(nextStatus);
+        reloadTint = nextReload === "0" ? reticleFixedColor(nextReload) : parseCustomReticleColor(nextReload);
         if (nextStatus !== statusPreset) {
             syncPreset("HemlockStatusIconColor_", nextStatus);
             hud.SetHasClass("HemlockStatusIconColorInline", !!statusTint);
@@ -511,7 +516,8 @@ function startReticleColors() {
         var root = baseTint && soulHud;
         var level = root && root.FindChildTraverse("PlayerLevel");
         function tintPart(parent, id, key, property) {
-            applyInlineStyle(key, parent && parent.FindChildTraverse(id), property, baseTint, null);
+            applyInlineStyle(key, parent && parent.FindChildTraverse(id), property, baseTint,
+                property === "color" ? "HemlockSoulTint" : null);
         }
         var fill = level && level.FindChildTraverse("SoulsFill");
         applyInlineStyle("levelFill", fill, "washColor", soulFillColor(baseTint), null);

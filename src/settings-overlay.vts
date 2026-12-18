@@ -7,7 +7,6 @@ var windowDragBound = false;
 var windowDrag = null;
 var windowClampTimer = null;
 var windowClampToken = 0;
-var pendingPane = null;
 var paneLayouts = new WeakMap();
 var windowOffset = { x: 0, y: 0 };
 var sliderCellCount = 20;
@@ -45,7 +44,8 @@ function moveWindow(shell, x, y) {
     y = (Math.max(0, Math.min(Math.floor(maxTop), Math.round(top + y * scaleY))) - top) / scaleY;
     if (x === windowOffset.x && y === windowOffset.y) return;
     setWindowOffset(shell, x, y);
-    repositionOpenColorPopups();
+    // Popups move with SettingsShell. Recheck screen edges once on drop.
+    if (!windowDrag) repositionOpenColorPopups();
 }
 
 function setWindowOffset(shell, x, y) {
@@ -58,8 +58,6 @@ function stopWindowClamp() {
     windowClampToken += 1;
     if (windowClampTimer !== null) $.CancelScheduled(windowClampTimer);
     windowClampTimer = null;
-    if (pendingPane && pendingPane.IsValid()) pendingPane.style.opacity = null;
-    pendingPane = null;
 }
 
 // Measure in screen pixels without resizing the popup.
@@ -121,12 +119,7 @@ function clampWindowAfterLayout() {
     var token = windowClampToken;
     var shell = $("#SettingsShell");
     var pane = $("#Page" + currentSection(shell));
-    // Collapsed panes have no dimensions. Opacity keeps layout active until
-    // the group widths and their dependent controls have settled.
-    if (paneLayouts.get(pane) !== paneLayoutKey(shell)) {
-        pendingPane = pane;
-        pane.style.opacity = "0";
-    }
+    var needsLayout = paneLayouts.get(pane) !== paneLayoutKey(shell);
     var remaining = 5;
     function step() {
         if (token !== windowClampToken) return;
@@ -135,18 +128,12 @@ function clampWindowAfterLayout() {
             stopWindowClamp();
             return;
         }
-        var ready;
-        try {
-            ready = !pendingPane || alignSettingsRows(shell);
-        } catch (error) {
-            stopWindowClamp();
-            throw error;
-        }
+        var ready = !needsLayout || alignSettingsRows(shell);
         if (--remaining > 0 && (!ready || !shell.IsSizeValid() || !shell.GetParent().IsSizeValid())) {
             windowClampTimer = $.Schedule(0, step);
             return;
         }
-        if (ready && pendingPane) paneLayouts.set(pane, paneLayoutKey(shell));
+        if (ready && needsLayout) paneLayouts.set(pane, paneLayoutKey(shell));
         stopWindowClamp();
         moveWindow(shell, windowOffset.x, windowOffset.y);
     }
@@ -176,7 +163,8 @@ function trackWindowDrag(shell, drag) {
             drag.start = position;
         }
     }
-    $.Schedule(0.016, function () { trackWindowDrag(shell, drag); });
+    // Follow Panorama's next UI frame without imposing a 16 ms interval.
+    $.Schedule(0, drag.tick);
 }
 
 function bindWindowDrag() {
@@ -193,7 +181,8 @@ function bindWindowDrag() {
         callbacks.offsetY = 0;
         var drag = { proxy: proxy, origin: windowOffset, start: null };
         windowDrag = drag;
-        $.Schedule(0.0, function () { trackWindowDrag(shell, drag); });
+        drag.tick = function () { trackWindowDrag(shell, drag); };
+        $.Schedule(0, drag.tick);
         return true;
     }
     function end(_, proxy) {
@@ -201,6 +190,7 @@ function bindWindowDrag() {
         windowDrag = null;
         if (proxy && proxy.IsValid()) proxy.DeleteAsync(0);
         if (drag && drag.origin !== windowOffset) {
+            repositionOpenColorPopups();
             settingsStore.set(shell, {
                 "window.x": Math.round(windowOffset.x),
                 "window.y": Math.round(windowOffset.y)
@@ -600,7 +590,7 @@ function watchAspectRatio() {
 
 function showFov(value, fromInput) {
     showSliderStep("HeroFov", value - fovMin, fovRange, fromInput);
-    showSettingValue("HeroFov", value + "Â°");
+    showSettingValue("HeroFov", value + "\u00b0");
 }
 
 function setFov(value, fromInput) {
@@ -770,7 +760,7 @@ function resetSettings() {
                 [healthBarColorEnabledKey]: false, [healthBarFillKey]: false, [healthBarColorKey]: "stock"
             });
             syncHealthBarColor(menu);
-            settingsStore.set(menu, { [simpleEnemyHealthbarKey]: false, [enemyCreepHpKey]: false, [enemyHpStyleKey]: "Segmented" });
+            settingsStore.set(menu, { [simpleEnemyHealthbarKey]: false, [enemyCreepHpKey]: false, [enemyHpStyleKey]: "Blocks" });
             syncSimpleEnemyHealthbar();
             break;
         case "Camera":
@@ -1264,8 +1254,6 @@ function createReticleColorEditor(prefix, enabledKey, colorKey) {
         menuId: "#" + prefix + "PickerMenu",
         optionsId: "#" + prefix + "Options",
         openClass: prefix + "MenuOpen",
-        hoverClass: prefix + "OptionHovered",
-        highlightId: "#" + prefix + "Highlight",
         presets: reticleColorPresets.concat("custom"),
         swatchColor: reticleFixedColor,
         labelForValue: function (value) {
@@ -1292,9 +1280,8 @@ var sharedColorEditor = killStreakEditor.createColorDropdown({
     menuId: "#SharedColorPickerMenu",
     optionsId: "#SharedColorOptions",
     openClass: "SharedColorMenuOpen",
-    hoverClass: "SharedColorOptionHovered",
-    highlightId: "#SharedColorHighlight",
     presets: killStreakEditor.sharedColors,
+    defaultPreset: "135",
     swatchColor: reticleFixedColor,
     labelForValue: function (value) {
         if (customReticleColorEditor.isOpenFor($("#SharedColorPicker"))) return "custom";
@@ -1407,6 +1394,14 @@ function syncHealthBarColor(menu) {
 }
 
 function syncSimpleEnemyHealthbar() {
+    var preview = $("#HpBlocksPreview");
+    if (!preview.GetChildCount()) {
+        // 1,250 / 2,000 HP: six full cells and one quarter of the seventh.
+        var row = makeHealthBlockRow(preview, false, 11);
+        row.GetChild(6).AddClass("HpDemoPartial");
+        row.GetChild(7).AddClass("HpDemoDamageTail");
+        for (var i = 8; i < 10; i++) row.GetChild(i).AddClass("HpDemoEmpty");
+    }
     var menu = $.GetContextPanel();
     var enabled = settingsStore.get(menu, simpleEnemyHealthbarKey, false);
     var selected = readEnemyHpStyle(menu);
@@ -1423,6 +1418,7 @@ function syncSimpleEnemyHealthbar() {
 
 function selectEnemyHpStyle(name) {
     if (!$("#SimpleEnemyHealthbarToggle").checked) return;
+    triggerButtonPress($("#HpStyle" + name));
     cancelPendingReset();
     settingsStore.set($.GetContextPanel(), { [enemyHpStyleKey]: name });
     syncSimpleEnemyHealthbar();

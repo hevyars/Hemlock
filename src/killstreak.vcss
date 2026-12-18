@@ -90,30 +90,29 @@
     border-radius: 0px;
     box-shadow: none;
 }
-#KillStreakColorPicker:enabled:hover,
-#AbilityIconColorPicker:enabled:hover,
-#StatusIconColorPicker:enabled:hover,
-#SharedColorPicker:enabled:hover,
-#HealthBarColorPicker:enabled:hover,
-#ReloadColorPicker:enabled:hover { background-color: #2B2B2B; }
 #KillStreakColorPicker:disabled,
 #AbilityIconColorPicker:disabled,
 #StatusIconColorPicker:disabled,
 #SharedColorPicker:disabled,
 #HealthBarColorPicker:disabled,
-#ReloadColorPicker:disabled { opacity: 1; background-color: #212121; }
-#KillStreakColorPicker:disabled > Label,
-#AbilityIconColorPicker:disabled > Label,
-#StatusIconColorPicker:disabled > Label,
-#SharedColorPicker:disabled > Label,
-#HealthBarColorPicker:disabled > Label,
-#ReloadColorPicker:disabled > Label { opacity: 0.72; }
+#ReloadColorPicker:disabled {
+    saturation: 0.5;
+    brightness: 1;
+    opacity: 0.5;
+}
 #SettingsWindow #KillStreakColorValue,
 #SettingsWindow #AbilityIconColorValue,
 #SettingsWindow #StatusIconColorValue,
 #SettingsWindow #SharedColorValue,
 #SettingsWindow #HealthBarColorValue,
-#SettingsWindow #ReloadColorValue,
+#SettingsWindow #ReloadColorValue {
+    width: 100%; vertical-align: center; padding: 0px 16px;
+    font-family: sans; font-size: 14px; font-weight: bold;
+    text-align: left; text-transform: uppercase; text-shadow: none;
+}
+#SettingsWindow .PaletteArrow {
+    align: right center; font-size: 14px;
+}
 #KillStreakColorOptions Label,
 #AbilityIconColorOptions Label,
 #StatusIconColorOptions Label,
@@ -125,9 +124,6 @@
     padding: 0px;
     vertical-align: center;
     font-family: sans;
-    font-size: 14px;
-    font-weight: bold;
-    color: #C3B9A3;
     text-align: center;
     text-transform: uppercase;
     text-shadow: none;
@@ -136,12 +132,18 @@
     width: 10px; height: 10px; align: left center;
     ignore-parent-flow: true;
 }
-#KillStreakColorPicker:enabled:hover Label,
-#AbilityIconColorPicker:enabled:hover Label,
-#StatusIconColorPicker:enabled:hover Label,
-#SharedColorPicker:enabled:hover Label,
-#HealthBarColorPicker:enabled:hover Label,
-#ReloadColorPicker:enabled:hover Label { brightness: 1.3; }
+#KillStreakColorPicker:enabled:not(.PaletteOpen):hover,
+#AbilityIconColorPicker:enabled:not(.PaletteOpen):hover,
+#StatusIconColorPicker:enabled:not(.PaletteOpen):hover,
+#SharedColorPicker:enabled:not(.PaletteOpen):hover,
+#HealthBarColorPicker:enabled:not(.PaletteOpen):hover,
+#ReloadColorPicker:enabled:not(.PaletteOpen):hover { background-color: #2B2B2B; }
+#KillStreakColorPicker:enabled:not(.PaletteOpen):hover Label,
+#AbilityIconColorPicker:enabled:not(.PaletteOpen):hover Label,
+#StatusIconColorPicker:enabled:not(.PaletteOpen):hover Label,
+#SharedColorPicker:enabled:not(.PaletteOpen):hover Label,
+#HealthBarColorPicker:enabled:not(.PaletteOpen):hover Label,
+#ReloadColorPicker:enabled:not(.PaletteOpen):hover Label { brightness: 1.3; }
 
 #KillStreakColorDismiss {
     width: 100%;
@@ -199,37 +201,22 @@
     flow-children: down;
 }
 
-#KillStreakColorHighlight,
-#AbilityIconColorHighlight,
-#StatusIconColorHighlight,
-#SharedColorHighlight,
-#HealthBarColorHighlight,
-#ReloadColorHighlight {
-    width: 100%;
-    height: 26px;
-    background-color: #2C2C2C;
-    visibility: collapse;
+.PaletteRow, .PaletteFooter {
+    width: 100%; height: 32px; flow-children: right;
 }
-#SettingsOverlay.KillStreakColorOptionHovered #KillStreakColorHighlight,
-#SettingsOverlay.AbilityIconColorOptionHovered #AbilityIconColorHighlight,
-#SettingsOverlay.StatusIconColorOptionHovered #StatusIconColorHighlight,
-#SettingsOverlay.SharedColorOptionHovered #SharedColorHighlight,
-#SettingsOverlay.HealthBarColorOptionHovered #HealthBarColorHighlight,
-#SettingsOverlay.ReloadColorOptionHovered #ReloadColorHighlight {
-    visibility: visible;
+.PaletteCell, .PaletteAction {
+    width: 25%; height: 100%; padding: 0px;
+    background-color: transparent; border: 0px; border-radius: 0px; box-shadow: none;
 }
+.PaletteAction { width: fill-parent-flow(1); }
+.PaletteChip {
+    width: 18px; height: 18px; align: center center;
+}
+.PaletteCell:disabled .PaletteChip,
+.PaletteCell:enabled:hover .PaletteChip { pre-transform-scale2d: 1.12; }
+.PaletteCell:enabled:active, .PaletteAction:active { brightness: 1.3; }
+#KillStreakColorDismiss:hover { sound: none; }
 
-.KillStreakColorOption {
-    width: 100%;
-    height: 26px;
-    padding: 0px 8px;
-    background-color: transparent;
-    border: 0px;
-    border-radius: 0px;
-    box-shadow: none;
-}
-.KillStreakColorOption:hover, #KillStreakColorDismiss:hover { sound: none; }
-.KillStreakColorOption:hover Label { brightness: 1.3; }
 
 /* Color presets for the stock particles, portrait, souls badge and streak text. */
 .KillStreakColor_white #KillStreakParticlePanel { saturation: 0; brightness: 1.5; contrast: 1.05; }
