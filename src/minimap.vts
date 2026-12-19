@@ -364,15 +364,17 @@ var minimapLayout = (function () {
     function sizeHeroMarker(marker, scale) {
         if (!marker.BHasClass("map_button")) return;
         // Scale the HP artwork with the portrait, never the positioned marker.
-        if (scale === 1) scale = undefined;
-        var transform = scale ? "scale3d(" + scale + ", " + scale + ", 1)" : "";
+        // Deadlock counter-rotates .button_image via transform on inverted maps.
+        // Keep Tab scaling independent and release the override at normal size.
+        var zoom = scale && scale !== 1 ? String(scale) : null;
         markerImages.forEach(function (id) {
             var image = ringChild(marker, id);
             if (!image) return;
             // A marker can retain its identity while Panorama replaces its children.
-            if ((markerScales.get(image) || "") === transform) return;
-            image.style.transform = transform;
-            markerScales.set(image, transform);
+            if ((markerScales.get(image) || null) === zoom) return;
+            image.style.preTransformScale2d = zoom;
+            if (zoom) markerScales.set(image, zoom);
+            else markerScales.delete(image);
         });
     }
 
@@ -901,10 +903,14 @@ var minimapLayout = (function () {
             };
         });
         var angles = new WeakMap();
+        if (!entries.length) return angles;
         var remaining = slots.slice();
         function assign(entry, slot) {
             remaining.splice(remaining.indexOf(slot), 1);
-            ringOwners.set(entry.marker, { player: slot.player, hero: slot.hero, entity: slot.entity, markerId: entry.entity });
+            var owner = ringOwners.get(entry.marker);
+            if (!owner || owner.player !== slot.player || owner.hero !== slot.hero ||
+                owner.entity !== slot.entity || owner.markerId !== entry.entity)
+                ringOwners.set(entry.marker, { player: slot.player, hero: slot.hero, entity: slot.entity, markerId: entry.entity });
             angles.set(entry.marker, slot.angle);
             return false;
         }
@@ -940,8 +946,13 @@ var minimapLayout = (function () {
                 if (!angles.has(p.entry.marker)) assign(p.entry, p.slot);
             });
         }
-        matchIds(false);
-        if (remaining.length === slots.length) matchIds(true);
+        // Portrait-only rosters cannot produce either kind of handle match.
+        if (entries.some(function (e) { return e.entity !== null; }) &&
+            slots.some(function (s) { return s.entity !== null; })) {
+            matchIds(false);
+            if (remaining.length === slots.length) matchIds(true);
+            if (!remaining.length && entries.length === slots.length) return angles;
+        }
         var pending = entries.filter(function (e) { return !angles.has(e.marker); });
         var separateIds = pending.length > 1 && pending.length === remaining.length && remaining.length === slots.length;
         // Resolve known portraits before considering anonymous map panels.
@@ -1031,13 +1042,32 @@ var minimapLayout = (function () {
         if (active && !marker.BHasClass("HemlockMarkerReady")) marker.SetHasClass("HemlockMarkerReady", true);
     }
 
+    // Player snippets announce creation. Keep only the panels between samples,
+    // re-reading teams, handles, visibility and health at the original rate.
+    var markerCache = new WeakMap();
+    function playerMarkers(map) {
+        var cache = markerCache.get(map);
+        if (cache && cache.remaining > 0 && cache.markers.every(function (marker) {
+            return marker.IsValid() && marker.BHasClass("player") && marker.BHasClass("map_button");
+        })) {
+            cache.remaining--;
+            return cache.markers;
+        }
+        var markers = map.FindChildrenWithClassTraverse("player").filter(function (marker) {
+            return marker.BHasClass("map_button");
+        });
+        // Periodic recovery for missed onload events or reparented panels.
+        markerCache.set(map, { markers: markers, remaining: markers.length ? 3 : 0 });
+        return markers;
+    }
+
     var unresolvedTicks = 0;
     var observerErrorLogged = false;
     function updateRings(hud, observeSpawn) {
         var map = cachedChild(hud, hud, "hud_minimap");
         var topBar = cachedChild(hud, hud, "TopBar");
         if (!map) return;
-        var markers = map.FindChildrenWithClassTraverse("player");
+        var markers = playerMarkers(map);
         if (observeSpawn) markers.forEach(function (marker) {
             try { observeSpawn(marker); }
             catch (error) {
@@ -1047,7 +1077,7 @@ var minimapLayout = (function () {
                 }
             }
         });
-        var enemies = markers.filter(function (m) { return m.BHasClass("map_button") && m.BHasClass("enemy"); });
+        var enemies = markers.filter(function (m) { return m.BHasClass("enemy"); });
         var slots = topBar && enemies.length ? enemyHealth(topBar, enemies) : [];
         var angles = pairEnemies(enemies, slots);
         // Report persistent binding failures once, after the HUD has had time to load.
@@ -1118,13 +1148,18 @@ var minimapLayout = (function () {
             });
         }
         $.RegisterForUnhandledEvent("ClientUI_FireOutput", function (message) {
-            if (message === "hemlock:markerReady") queueSpawnRefresh();
+            if (message !== "hemlock:markerReady" || !hud.IsValid()) return;
+            markerCache = new WeakMap();
+            queueSpawnRefresh();
         });
         settingsStore.pollToggle(hud, ringsSetting, 0, 0.075, function (panel, enabled) {
             if (hud.BHasClass("ShowEnemyHealthRings") !== enabled)
                 hud.SetHasClass("ShowEnemyHealthRings", enabled);
             if (enabled) updateRings(hud, observeSpawn);
-            else syncHeroScale(hud, undefined);
+            else {
+                markerCache = new WeakMap();
+                syncHeroScale(hud, undefined);
+            }
             return enabled;
         });
         var refreshTimer = null;

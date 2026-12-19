@@ -60,7 +60,8 @@ SCRIPTS = (*POPUP_SCRIPTS, *MENU_SCRIPTS, VIDEO_SETTINGS_SCRIPT, 'party-lane')
 UNIT_STATUS_LAYOUT = 'unit_status_overlay_v2'
 MOD_STYLES = ('settings-overlay', 'classic-ability-bars', 'reload-effect', 'reticle-icons', 'killstreak', 'farm-spawn-alerts',
               'reticle-color-picker', 'aspect-hud', 'aspect-quickbuy', 'aspect-shop', 'party-lane', 'simple-enemy-healthbar')
-MOD_IMAGES = ('hemlock_health_ring.svg', 'hemlock_health_rect.svg')
+MOD_IMAGES = ('hemlock_health_ring.svg', 'hemlock_health_rect.svg', 'hemlock_health_bars.svg',
+              'hemlock_health_blocks.svg', 'hemlock_health_pill.svg')
 RELOAD_EFFECT_STYLE = 's2r://panorama/styles/reload-effect.vcss'
 RETICLE_ICON_STYLE = 's2r://panorama/styles/reticle-icons.vcss'
 KILLSTREAK_STYLE = '<include src="s2r://panorama/styles/killstreak.vcss" />'

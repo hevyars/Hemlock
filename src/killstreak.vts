@@ -276,7 +276,7 @@ var killStreakEditor = (function () {
         var list = config.presets || presets;
         var colors = list.filter(function (preset) { return preset !== "stock" && preset !== "custom"; });
         var columns = 4;
-        var menuHeight = Math.ceil(colors.length / columns) * 32 + 32;
+        var menuHeight = (Math.ceil(colors.length / columns) + 1) * 32;
         var currentSwatch;
         var customAction;
         var buttons = {};
@@ -302,8 +302,8 @@ var killStreakEditor = (function () {
                 var picker = $(config.pickerId);
                 currentSwatch = makeSwatch(picker);
                 var arrow = $.CreatePanel("Label", picker, "");
-                arrow.AddClass("PaletteArrow");
                 arrow.text = "\u25be";
+                arrow.AddClass("PaletteArrow");
                 arrow.hittest = false;
             }
             paintSwatch(currentSwatch, preset);
@@ -342,7 +342,8 @@ var killStreakEditor = (function () {
             });
             var footer = $.CreatePanel("Panel", options, "");
             footer.AddClass("PaletteFooter");
-            ["custom", "stock"].forEach(function (preset) {
+            var actions = config.hideDefault ? ["custom"] : ["custom", "stock"];
+            actions.forEach(function (preset) {
                 var action = $.CreatePanel("Button", footer, "");
                 action.AddClass("PaletteAction");
                 if (preset === "custom") customAction = action;
@@ -350,7 +351,7 @@ var killStreakEditor = (function () {
                 var label = $.CreatePanel("Label", action, "");
                 label.text = colorNames[preset];
                 action.SetPanelEvent("onactivate", function () {
-                    selectColor(preset === "stock" && config.defaultPreset ? config.defaultPreset : preset);
+                    selectColor(preset);
                 });
             });
         }
@@ -364,9 +365,10 @@ var killStreakEditor = (function () {
             var picker = $(config.pickerId);
             if (!placeSettingsPopup($(config.menuId), picker, menuHeight, 32)) return false;
             buildOptions();
+            if (config.hideDefault) return true;
             // Snap the start of DEFAULT to a physical pixel, even at fractional UI scales.
             var scale = $("#SettingsOverlay").actualuiscale_x || 1;
-            var split = Math.floor(picker.actuallayoutwidth / 2);
+            var split = Math.floor(colorPopupPixels(scale) / 2);
             customAction.style.width = (split / scale).toFixed(4) + "px";
             return true;
         }
@@ -391,6 +393,7 @@ var killStreakEditor = (function () {
         }
 
         function toggleColorMenu() {
+            triggerButtonPress($(config.pickerId));
             if (closeMenu()) return;
             if (customReticleColorEditor.close(false, $(config.pickerId))) return;
             customReticleColorEditor.close();

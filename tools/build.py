@@ -106,6 +106,9 @@ def compact_layout(text):
         return text
     compact = re.sub(r'>[ \t\r\n]+(?=<)', '>', text).strip()
     shorter = re.sub(r'<([\w.-]+)(\s[^<>]*?)?(?<!/)></\1>', r'<\1\2/>', compact.replace(' />', '/>'))
+    # Apostrophes in double-quoted XML attributes do not need an entity.
+    if "='" not in shorter:
+        shorter = shorter.replace('&apos;', "'")
     if ET.tostring(ET.fromstring(compact)) == ET.tostring(ET.fromstring(shorter)):
         return shorter
     return compact
@@ -138,15 +141,56 @@ HUD_CLASSES = {
     'HemlockCompactAbilities': 'hmP',
     'HemlockTintedAbilities': 'hmI',
     'PaletteOpen': 'hmO',
+    # Private, literal names only. Dynamic names (e.g. Settings + tab + Pane),
+    # game selectors, storage keys and event names must stay intact.
+    **{name: f'hx{i:x}' for i, name in enumerate((
+        'SettingsOptionGroup', 'SettingsSliderValue', 'SectionPage',
+        'SectionPair', 'HpOption', 'HitPreviewLine', 'StatusPreviewIcon',
+        'KillStreakControl', 'IndicatorOptions', 'SettingsResetPrompt', 'SettingsResetLabel',
+        'AlignedPreview', 'PreviewLayout', 'SettingsPane', 'SectionNav', 'SettingsTitleText',
+        'SettingsWindow', 'SettingsWindowBody', 'SettingsShell', 'SettingsOverlay',
+        'SettingsTitleBar', 'SettingsDragHandle', 'SettingsTitleLogo', 'SettingsTitleHem',
+        'SettingsTitleLock', 'SettingsTitleLockText', 'ClassicAbilityBarsToggle',
+        'ClassicBarSource', 'ClassicColumnReady', 'ClassicBarColumn', 'ClassicBarTrack',
+        'ClassicBarName', 'ClassicColumnRow', 'ClassicColumnFill', 'ClassicColumnStatus',
+        'HemlockReloadTimer', 'HemlockColorPicker', 'HemlockShopTreeHeader',
+        'HemlockShopTreeHeaderInset', 'HemlockRiftSpawnAlert', 'HemlockInlineColorReady',
+        'HemlockTabZoom', 'HemlockMarkerReady', 'HemlockMapPreview', 'HemlockTargetLayoutPending',
+        'HemlockNormalSwap', 'HemlockNormalReady', 'HemlockOpen', 'HemlockReloadColorInline',
+        'HemlockHexValue', 'HemlockHealthBlock', 'HemlockHpReady', 'HemlockAnnouncementTitle',
+        'HemlockAnnouncementDescription', 'HemlockDuplicateItem', 'HemlockNormalHeroImage',
+        'HemlockKillStreakPlayer', 'HemlockPendingDeath', 'HemlockReloadEffect',
+        'HemlockHideReloadRing', 'HemlockStatusIconColorInline', 'HemlockSoulTint',
+        'HemlockLaneMark', 'HemlockLaneStroke', 'HemlockHealthKnown', 'HemlockReloadTimed',
+        'HemlockJarNeck', 'HemlockTopBarExtraRow', 'HemlockLaneIcon', 'HemlockLaneGlyph',
+        'HemlockGameAnnouncement', 'HemlockEmptyRow', 'HemlockWaitForHealth',
+        'HitMarkerPreviewReticle', 'HitMarkerPreview', 'HitMarkerControls', 'HitMarkerSample',
+        'DisableKillStreakAnimations', 'ShowCrosshairPassiveItems', 'ShowCrosshairActiveItems',
+        'SwapItemsAndMapToggle', 'SimpleEnemyHealthbarToggle', 'EnemyCreepHealthbarToggle',
+        'ShowEnemyHealthRingsToggle', 'ShowFarmSpawnAlertsToggle', 'HideoutTestingToolsToggle',
+        'AlwaysShowPartyIconToggle', 'HideInvestmentBarsToggle', 'ShowUltimateTimerToggle',
+        'ShowTeamSoulsDiffToggle', 'ShowMidBossTimerToggle', 'ShowRuneTimersToggle',
+        'ShowRiftTimerToggle', 'HideItemGridToggle', 'AutoPartyLaneToggle', 'HideReloadRingToggle',
+        'HpStyleButton', 'HpStyleName', 'HpStyleList', 'HpBarsPreview', 'HpBlocksPreview',
+        'HpSolidPreview', 'SettingsTitleCredit', 'CustomReticleColorEditor',
+    ))},
 }
 
 
+HUD_ORIGINAL = {short: name for name, short in HUD_CLASSES.items()}
+HUD_TOKEN = re.compile(r'\b(?:' + '|'.join((*HUD_CLASSES, *HUD_ORIGINAL)) + r')\b')
+
+
 def compact_hud_classes(text):
-    for name, short in HUD_CLASSES.items():
-        if re.search(rf'\b{short}\b', text):
-            raise ValueError(f'Class alias already used: {short}')
-        text = re.sub(rf'\b{name}\b', short, text)
-    return text
+    def shorten(match):
+        if match[0] in HUD_ORIGINAL:
+            raise ValueError(f'Class alias already used: {match[0]}')
+        return HUD_CLASSES[match[0]]
+    return HUD_TOKEN.sub(shorten, text)
+
+
+def restore_hud_names(text):
+    return HUD_TOKEN.sub(lambda m: HUD_ORIGINAL.get(m[0], m[0]), text)
 
 
 def compact_style(text):
@@ -161,7 +205,7 @@ def compact_style(text):
     compact = '\n'.join(line.strip() for line in text.splitlines() if line.strip())
     compact = re.sub(r'^([a-z][a-z-]*:)[ \t]+([^\n]+;)$', r'\1\2', compact, flags=re.M)
     # Keep descendant selector spaces and quoted strings intact.
-    compact = re.sub(r'''("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|\s*([{},;])\s*''',
+    compact = re.sub(r'''("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|\s*([{},;>])\s*''',
                      lambda m: m[1] or m[2], compact)
     return re.sub(r'([;{][a-z][a-z-]*:) +', r'\1', compact)
 
@@ -426,9 +470,12 @@ def prepare_scripts(source, names, terser=None, minify=True):
                for name in names}
     if not terser:
         return {name: compact_script(text) for name, text in scripts.items()} if minify else scripts
+    # Reserve every identifier used by any layout, including inline event handlers.
+    reserved = sorted({word for path in (source / 'layout').rglob('*.xml')
+                       for word in re.findall(r'[\w$]+', path.read_text(encoding='utf-8-sig'))})
     result = subprocess.run(
         ['node', Path(__file__).with_name('minify.mjs'), terser.resolve()],
-        input=json.dumps(scripts), stdout=subprocess.PIPE, encoding='utf-8', check=True)
+        input=json.dumps(dict(scripts=scripts, reserved=reserved)), stdout=subprocess.PIPE, encoding='utf-8', check=True)
     return json.loads(result.stdout)
 
 
@@ -778,6 +825,10 @@ def main():
                             *(f'panorama/styles/{name}.vcss_c' for name in ASPECT_STYLES)])
         run([viewer, '-i', gamepak, '-f', filters, '-d', '-o', stock, '--quiet'])
         layouts = stock / 'panorama/layout'
+        for layout in layouts.rglob('*.xml'):
+            conflict = HUD_TOKEN.search(layout.read_text(encoding='utf-8-sig'))
+            if conflict:
+                raise ValueError(f'Private name overlaps stock {layout.name}: {conflict[0]}')
         prepared = temp / 'source'
         item_layouts = [layouts / f'{name}.xml' for name in ITEM_LAYOUTS]
         run([sys.executable, ROOT / 'tools/prepare.py', layouts / 'hud_escape_menu.xml',
@@ -814,6 +865,7 @@ def main():
         for cls in MENU_CLASSES:
             if any(re.search(r'\b' + cls + r'\b', script) for script in script_sources.values()):
                 raise ValueError(f'Cannot shorten script-visible class {cls}')
+        expected_text = {}
         for name, compiled, version in (
             *((f'layout/{name}.xml', f'layout/{name}.vxml_c', 3) for name in (*LAYOUTS, 'popups/hemlock')),
             *((f'styles/{name}.vcss', f'styles/{name}.vcss_c', 3) for name in MOD_STYLES),
@@ -833,6 +885,8 @@ def main():
                 elif name.endswith('.vcss'):
                     text = compact_style(text)
             if not name.endswith('.svg'):
+                suffix = '.js' if is_script else '.css' if name.endswith('.vcss') else '.xml'
+                expected_text[Path(name).with_suffix(suffix)] = text
                 text = compact_hud_classes(text)
             path = stage / 'panorama' / compiled
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -856,10 +910,16 @@ def main():
             raise ValueError(f'Unexpected or missing resources: {sorted(expected ^ entries.keys())}')
         readback = temp / 'readback'
         run([viewer, '-i', candidate, '-f', 'panorama/', '-d', '-o', readback, '--quiet'])
+        # Verify the full decoded text, including references between resources.
+        # Only the temporary validation copy of XML needs its long names back.
+        for relative, original in expected_text.items():
+            path = readback / 'panorama' / relative
+            restored = restore_hud_names(path.read_text(encoding='utf-8-sig'))
+            if restored.strip() != original.strip():
+                raise ValueError(f'Packaged text changed during name round trip: {relative}')
+            if path.suffix == '.xml':
+                path.write_text(restored, encoding='utf-8')
         validate_layouts(readback / 'panorama/layout')
-        for suffix in (*(f'panorama/styles/{name}.css' for name in MOD_STYLES), *(f'panorama/scripts/{name}.js' for name in SCRIPTS)):
-            if not (readback / suffix).is_file():
-                raise ValueError(f'Missing decompiled resource: {suffix}')
         node = shutil.which('node')
         if node:
             for name in SCRIPTS:

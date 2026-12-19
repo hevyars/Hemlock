@@ -84,7 +84,9 @@
                                     <Label text="killstreak" class="SettingsOptionGroupTitle" />
                                 </Panel>
                                 <Panel id="KillStreakControls" class="SettingsOptionGroupContent">
-                                    <ToggleButton id="DisableKillStreakAnimations" class="SettingsToggle" text="disable animations" onactivate="killStreakEditor.saveDisabled()" />
+                                    <Panel class="ToggleSetting">
+                                        <ToggleButton id="DisableKillStreakAnimations" class="SettingsToggle" text="disable animations" onactivate="killStreakEditor.saveDisabled()" />
+                                    </Panel>
                                     <Panel id="KillStreakAnimationControl" class="KillStreakControl">
                                         <Button id="KillStreakColorPicker" onactivate="killStreakEditor.toggleColorMenu()" hittestchildren="false">
                                             <Label id="KillStreakColorValue" text="default" hittest="false" />
@@ -145,7 +147,9 @@
                                 </Panel>
                                 <Panel class="SettingsOptionGroupContent">
                                     <Panel id="AbilityIconColorRow">
-                                        <ToggleButton id="AbilityIconColorToggle" class="SettingsToggle" text="custom color" onactivate="saveAbilityIconColor()" />
+                                        <Panel class="ToggleSetting">
+                                            <ToggleButton id="AbilityIconColorToggle" class="SettingsToggle" text="custom color" onactivate="saveAbilityIconColor()" />
+                                        </Panel>
                                         <Button id="AbilityIconColorPicker" enabled="false" onactivate="abilityIconColorEditor.toggleColorMenu()" hittestchildren="false">
                                             <Label id="AbilityIconColorValue" text="default" unlocalized="true" hittest="false" />
                                         </Button>
@@ -156,39 +160,39 @@
                         <Panel class="SectionPage" id="PageHealth">
                             <Panel id="HealthBarSettings" class="SettingsOptionGroup">
                                 <Panel class="SettingsOptionGroupHeading">
-                                    <Label text="health bar" class="SettingsOptionGroupTitle" />
+                                    <Label text="your health bar" class="SettingsOptionGroupTitle" />
                                 </Panel>
-                                <Panel class="SettingsOptionGroupContent">
-                                    <ToggleButton id="HealthBarColorToggle" class="SettingsToggle" text="custom health bar color" onactivate="saveHealthBarColor()" />
-                                    <ToggleButton id="HealthBarFillToggle" class="SettingsToggle" text="tint health bar fill" enabled="false" onactivate="saveHealthBarColor()" />
+                                <Panel id="HpColorOptionsRow" class="SettingsOptionGroupContent">
+                                    <Panel class="SectionPair" id="HpColorOptions">
+                                        <ToggleButton id="HealthBarColorToggle" class="SettingsToggle" text="custom color" onactivate="saveHealthBarColor()" />
+                                        <ToggleButton id="HealthBarFillToggle" class="SettingsToggle" text="tint health bar fill" enabled="false" onactivate="saveHealthBarColor()" />
+                                    </Panel>
                                     <Button id="HealthBarColorPicker" enabled="false" onactivate="healthBarColorEditor.toggleColorMenu()" hittestchildren="false">
                                         <Label id="HealthBarColorValue" text="default" unlocalized="true" hittest="false" />
                                     </Button>
-                                    <Panel id="EnemyHpOptions" class="SectionPair">
+                                </Panel>
+                            </Panel>
+                            <Panel id="EnemyHealthBarSettings" class="SettingsOptionGroup">
+                                <Panel id="EnemyHpOptionsRow" class="PreviewLayout">
+                                    <Panel class="SectionPair" id="EnemyHpOptions">
+                                        <Panel class="SettingsOptionGroupHeading">
+                                            <Label text="enemy health bars" class="SettingsOptionGroupTitle" />
+                                        </Panel>
                                         <ToggleButton id="SimpleEnemyHealthbarToggle" class="SettingsToggle" text="hero health bars" onactivate="saveSimpleEnemyHealthbar()" />
-                                        <ToggleButton id="EnemyCreepHealthbarToggle" class="SettingsToggle" text="creeps &amp; towers" enabled="false" onactivate="saveSimpleEnemyHealthbar()" />
+                                        <ToggleButton id="EnemyCreepHealthbarToggle" class="SettingsToggle" text="creeps, neutrals &amp; towers" enabled="false" onactivate="saveSimpleEnemyHealthbar()" />
                                     </Panel>
-                                    <Panel class="HpStyleRow">
-                                        <Button id="HpStyleBlocks" class="HpCard" onactivate="selectEnemyHpStyle('Blocks')" hittestchildren="false">
+                                    <Panel id="HpStylePicker">
+                                        <Panel id="HpStylePreview" class="AlignedPreview" hittest="false" hittestchildren="false">
                                             <Label class="HpDemoNumber" text="1,250" unlocalized="true" />
                                             <Panel id="HpBlocksPreview" class="HpDemoTrack" />
-                                            <Label class="HpCardName" text="Blocks" unlocalized="true" />
-                                        </Button>
-                                        <Button id="HpStyleClean" class="HpCard" onactivate="selectEnemyHpStyle('Clean')" hittestchildren="false">
-                                            <Label class="HpDemoNumber" text="1,250" unlocalized="true" />
-                                            <Panel class="HpDemoTrack">
+                                            <Panel id="HpBarsPreview" class="HpDemoTrack" />
+                                            <Panel id="HpSolidPreview" class="HpDemoTrack">
                                                 <Panel class="HpDemoDamage" />
                                                 <Panel class="HpDemoFill" />
                                             </Panel>
-                                            <Label class="HpCardName" text="Clean" unlocalized="true" />
-                                        </Button>
-                                        <Button id="HpStyleThin" class="HpCard" onactivate="selectEnemyHpStyle('Thin')" hittestchildren="false">
-                                            <Label class="HpDemoNumber" text="1,250" unlocalized="true" />
-                                            <Panel class="HpDemoTrack">
-                                                <Panel class="HpDemoDamage" />
-                                                <Panel class="HpDemoFill" />
-                                            </Panel>
-                                            <Label class="HpCardName" text="Thin" unlocalized="true" />
+                                        </Panel>
+                                        <Button id="HpStyleButton" onactivate="toggleHpStyles()" hittestchildren="false">
+                                            <Label id="HpStyleName" text="Clean" unlocalized="true" />
                                         </Button>
                                     </Panel>
                                 </Panel>
@@ -232,14 +236,19 @@
                                     <Panel id="HideoutTestingToolsSetting" class="ToggleSetting">
                                         <ToggleButton id="HideoutTestingToolsToggle" enabled="false" class="SettingsToggle" text="#HeroTesting_TestTools" onactivate="setHideoutTestingToolsVisible()" />
                                     </Panel>
+                                    <Panel class="ToggleSetting">
+                                        <ToggleButton id="AutoPartyLaneToggle" class="SettingsToggle" text="auto lane with party" onactivate="saveAutoPartyLane()" />
+                                    </Panel>
                                 </Panel>
                             </Panel>
                             <Panel class="SettingsOptionGroup">
                                 <Panel class="SettingsOptionGroupHeading">
                                     <Label text="colors" class="SettingsOptionGroupTitle" />
                                 </Panel>
-                                <Panel class="SettingsOptionGroupContent">
-                                    <ToggleButton id="SharedColorToggle" class="SettingsToggle" text="sync all colors" onactivate="saveSharedColor()" />
+                                <Panel id="SharedColorToggleRow" class="SettingsOptionGroupContent">
+                                    <Panel class="ToggleSetting">
+                                        <ToggleButton id="SharedColorToggle" class="SettingsToggle" text="sync all colors" onactivate="saveSharedColor()" />
+                                    </Panel>
                                     <Button id="SharedColorPicker" enabled="false" onactivate="sharedColorEditor.toggleColorMenu()" hittestchildren="false">
                                         <Label id="SharedColorValue" text="green" hittest="false" />
                                     </Button>
@@ -347,24 +356,26 @@
                                     <Label text="hero icons" class="SettingsOptionGroupTitle" />
                                 </Panel>
                                 <Panel class="SettingsOptionGroupContent">
-                                    <Panel id="LocalIconSizeSetting" class="SettingsRowControl">
-                                        <Panel class="SettingInfo">
-                                            <Label text="your icon size" class="SettingName" />
-                                            <Label id="MinimapLocalIconSizeValue" class="SettingsSliderValue" />
+                                    <Panel class="SectionPair">
+                                        <Panel id="LocalIconSizeSetting" class="SettingsRowControl">
+                                            <Panel class="SettingInfo">
+                                                <Label text="your icon size" class="SettingName" />
+                                                <Label id="MinimapLocalIconSizeValue" class="SettingsSliderValue" />
+                                            </Panel>
+                                            <Panel class="SettingsSlider" hittest="true" hittestchildren="true">
+                                                <Panel id="MinimapLocalIconSizeTrack" class="SettingsSliderTrack" hittest="false" hittestchildren="false" />
+                                                <Slider id="MinimapLocalIconSize" class="HorizontalSlider" direction="horizontal" increment="0.1" hittest="true" />
+                                            </Panel>
                                         </Panel>
-                                        <Panel class="SettingsSlider" hittest="true" hittestchildren="true">
-                                            <Panel id="MinimapLocalIconSizeTrack" class="SettingsSliderTrack" hittest="false" hittestchildren="false" />
-                                            <Slider id="MinimapLocalIconSize" class="HorizontalSlider" direction="horizontal" increment="0.1" hittest="true" />
-                                        </Panel>
-                                    </Panel>
-                                    <Panel id="EnemyIconSizeSetting" class="SettingsRowControl">
-                                        <Panel class="SettingInfo">
-                                            <Label text="enemy icon size" class="SettingName" />
-                                            <Label id="MinimapEnemyIconSizeValue" class="SettingsSliderValue" />
-                                        </Panel>
-                                        <Panel class="SettingsSlider" hittest="true" hittestchildren="true">
-                                            <Panel id="MinimapEnemyIconSizeTrack" class="SettingsSliderTrack" hittest="false" hittestchildren="false" />
-                                            <Slider id="MinimapEnemyIconSize" class="HorizontalSlider" direction="horizontal" increment="0.1" hittest="true" />
+                                        <Panel id="EnemyIconSizeSetting" class="SettingsRowControl">
+                                            <Panel class="SettingInfo">
+                                                <Label text="enemy icon size" class="SettingName" />
+                                                <Label id="MinimapEnemyIconSizeValue" class="SettingsSliderValue" />
+                                            </Panel>
+                                            <Panel class="SettingsSlider" hittest="true" hittestchildren="true">
+                                                <Panel id="MinimapEnemyIconSizeTrack" class="SettingsSliderTrack" hittest="false" hittestchildren="false" />
+                                                <Slider id="MinimapEnemyIconSize" class="HorizontalSlider" direction="horizontal" increment="0.1" hittest="true" />
+                                            </Panel>
                                         </Panel>
                                     </Panel>
                                 </Panel>
@@ -420,11 +431,11 @@
                         </Panel>
                         <Panel class="SectionPage SectionActive" id="PageMarkers">
                             <Panel class="SettingsOptionGroup">
-                                <Panel class="SettingsOptionGroupHeading">
-                                    <Label text="hit markers" class="SettingsOptionGroupTitle" />
-                                </Panel>
-                                <Panel id="HitMarkerEditor" class="SettingsOptionGroupContent">
+                                <Panel id="HitMarkerEditor">
                                     <Panel id="HitMarkerControls">
+                                        <Panel class="SettingsOptionGroupHeading">
+                                            <Label text="hit markers" class="SettingsOptionGroupTitle" />
+                                        </Panel>
                                         <Panel class="SettingsRowControl">
                                             <Panel class="SettingInfo">
                                                 <Label text="offset x" class="SettingName" />
@@ -487,7 +498,7 @@
                                         </Panel>
                                     </Panel>
                                     <Panel id="HitMarkerPreviewColumn">
-                                        <Panel id="HitMarkerPreview" hittest="false" hittestchildren="false">
+                                        <Panel id="HitMarkerPreview" class="AlignedPreview" hittest="false" hittestchildren="false">
                                             <Panel id="HitPreviewStage">
                                                 <Citadel_AbilityHUDElement_Gun id="HitMarkerPreviewReticle" is_reticle_preview="true" />
                                                 <Panel id="HitMarkerSample">
@@ -512,6 +523,14 @@
                                     <Label text="reload indicator" class="SettingsOptionGroupTitle" />
                                 </Panel>
                                 <Panel class="SettingsOptionGroupContent">
+                                    <Panel id="ReloadColorToggleRow">
+                                        <Panel class="ToggleSetting">
+                                            <ToggleButton id="ReloadColorToggle" class="SettingsToggle" text="custom reload color" onactivate="saveReloadColor()" />
+                                        </Panel>
+                                        <Button id="ReloadColorPicker" enabled="false" onactivate="reloadColorEditor.toggleColorMenu()" hittestchildren="false">
+                                            <Label id="ReloadColorValue" text="default" unlocalized="true" hittest="false" />
+                                        </Button>
+                                    </Panel>
                                     <Panel class="ToggleSetting">
                                         <ToggleButton id="ReloadTimerToggle" class="SettingsToggle" text="show reload timer" onactivate="saveReloadAppearance(false)" />
                                     </Panel>
@@ -520,44 +539,31 @@
                                     </Panel>
                                 </Panel>
                             </Panel>
-                            <Panel class="SettingsOptionGroup">
-                                <Panel class="SettingsOptionGroupHeading">
-                                    <Label text="appearance" class="SettingsOptionGroupTitle" />
-                                </Panel>
-                                <Panel class="SettingsOptionGroupContent">
-                                    <Panel class="ToggleSetting">
-                                        <ToggleButton id="ReloadColorToggle" class="SettingsToggle" text="custom reload color" onactivate="saveReloadColor()" />
-                                    </Panel>
-                                    <Button id="ReloadColorPicker" enabled="false" onactivate="reloadColorEditor.toggleColorMenu()" hittestchildren="false">
-                                        <Label id="ReloadColorValue" text="default" unlocalized="true" hittest="false" />
-                                    </Button>
-                                </Panel>
-                            </Panel>
                         </Panel>
                         <Panel class="SectionPage" id="PageItems">
                             <Panel class="SettingsOptionGroup">
-                                <Panel class="SettingsOptionGroupHeading">
-                                    <Label text="status icons" class="SettingsOptionGroupTitle" />
-                                </Panel>
-                                <Panel class="SettingsOptionGroupContent">
-                                    <Panel class="ToggleSetting">
-                                        <ToggleButton id="StatusIconColorToggle" class="SettingsToggle" text="custom icon color" onactivate="saveStatusIconColor()" />
+                                <Panel class="PreviewLayout">
+                                    <Panel class="SectionPair">
+                                        <Panel id="CrosshairItemsRow" class="IndicatorOptions">
+                                            <Panel class="SettingsOptionGroupHeading">
+                                                <Label text="status icons" class="SettingsOptionGroupTitle" />
+                                            </Panel>
+                                            <ToggleButton id="StatusIconColorToggle" class="SettingsToggle" text="custom icon color" onactivate="saveStatusIconColor()" />
+                                            <ToggleButton id="ShowCrosshairPassiveItems" class="SettingsToggle" text="show passive items" onactivate="saveItemSettings('passives')" />
+                                            <ToggleButton id="ShowCrosshairActiveItems" class="SettingsToggle" text="show active items" onactivate="saveItemSettings('actives')" />
+                                        </Panel>
+                                        <Panel id="StatusPreview" class="IndicatorPreview AlignedPreview" hittest="false" hittestchildren="false">
+                                            <Panel id="PreviewParry" class="StatusPreviewIcon" />
+                                            <Panel id="PreviewMovement">
+                                                <Panel id="PreviewJump" class="StatusPreviewIcon" />
+                                                <Panel id="PreviewDash" class="StatusPreviewIcon" />
+                                            </Panel>
+                                        </Panel>
                                     </Panel>
-                                    <Button id="StatusIconColorPicker" enabled="false" onactivate="statusIconColorEditor.toggleColorMenu()" hittestchildren="false">
-                                        <Label id="StatusIconColorValue" text="default" unlocalized="true" hittest="false" />
-                                    </Button>
-                                </Panel>
-                            </Panel>
-                            <Panel class="SettingsOptionGroup">
-                                <Panel class="SettingsOptionGroupHeading">
-                                    <Label text="crosshair items" class="SettingsOptionGroupTitle" />
-                                </Panel>
-                                <Panel id="CrosshairItemsRow" class="SettingsOptionGroupContent">
-                                    <Panel class="ToggleSetting">
-                                        <ToggleButton id="ShowCrosshairPassiveItems" class="SettingsToggle" text="show passive items" onactivate="saveItemSettings('passives')" />
-                                    </Panel>
-                                    <Panel class="ToggleSetting">
-                                        <ToggleButton id="ShowCrosshairActiveItems" class="SettingsToggle" text="show active items" onactivate="saveItemSettings('actives')" />
+                                    <Panel id="StatusIconColorToggleRow" class="SectionPair">
+                                        <Button id="StatusIconColorPicker" enabled="false" onactivate="statusIconColorEditor.toggleColorMenu()" hittestchildren="false">
+                                            <Label id="StatusIconColorValue" text="default" unlocalized="true" hittest="false" />
+                                        </Button>
                                     </Panel>
                                 </Panel>
                             </Panel>
@@ -567,6 +573,24 @@
             </Panel>
             <CitadelSettingsSlider id="MenuAspectRatioMirror" class="SettingsMirror" convar="r_aspectratio" min="0" max="2.60" snap="0.05" percentage="false" displayprecision="2" textentry="true" updateonvaluechange="true" hittest="false" hittestchildren="false" />
             <CitadelSettingsSlider id="HeroFovMirror" class="SettingsMirror" convar="citadel_camera_hero_fov" min="75" max="90" snap="1" percentage="false" displayprecision="0" textentry="true" updateonvaluechange="true" hittest="false" hittestchildren="false" />
+            <Button id="SettingsPopupShade" onactivate="dismissActiveColorMenu()" hittestchildren="false" />
+        </Panel>
+        <Panel id="HpStyleList">
+            <Button id="HpStyleBlocks" class="HpOption" onactivate="selectEnemyHpStyle('Blocks')" hittestchildren="false">
+                <Label text="Blocks" unlocalized="true" />
+            </Button>
+            <Button id="HpStyleBars" class="HpOption" onactivate="selectEnemyHpStyle('Bars')" hittestchildren="false">
+                <Label text="Bars" unlocalized="true" />
+            </Button>
+            <Button id="HpStyleClean" class="HpOption" onactivate="selectEnemyHpStyle('Clean')" hittestchildren="false">
+                <Label text="Clean" unlocalized="true" />
+            </Button>
+            <Button id="HpStyleThin" class="HpOption" onactivate="selectEnemyHpStyle('Thin')" hittestchildren="false">
+                <Label text="Thin" unlocalized="true" />
+            </Button>
+            <Button id="HpStylePill" class="HpOption" onactivate="selectEnemyHpStyle('Pill')" hittestchildren="false">
+                <Label text="Pill" unlocalized="true" />
+            </Button>
         </Panel>
         <Panel id="KillStreakColorPickerMenu">
             <Panel id="KillStreakColorOptions" hittest="false" />

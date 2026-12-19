@@ -1,8 +1,17 @@
+.WindowRoot:not(.HemlockHpReady),
+.WindowRoot:not(.HemlockHpReady) #UnitStatus,
+.WindowRoot:not(.HemlockHpReady) #NeutralBounty {
+    opacity: 0;
+    transition-duration: 0s;
+}
+
 .HemlockStyledUnit .HemlockEnemyHPExtra,
 .HemlockStyledUnit #UnitHealthbar.HemlockSimpleEnemyHP #UnitHealthbarLines,
 .HemlockStyledUnit #UnitHealthbar.HemlockSimpleEnemyHP .healthbar_border {
     visibility: collapse;
     opacity: 0;
+    transition-duration: 0s;
+    transition-delay: 0s;
 }
 
 .HemlockStyledUnit #UnitStatus.HemlockSimpleEnemyHP {
@@ -25,6 +34,8 @@
 .HemlockStyledUnit #UnitHealthbarValue.HemlockSimpleEnemyHP {
     visibility: visible;
     opacity: 1;
+    transition-duration: 0s;
+    transition-delay: 0s;
     horizontal-align: center;
     vertical-align: top;
     text-align: center;
@@ -40,6 +51,8 @@
 
 .HemlockStyledUnit #UnitHealthbar.HemlockSimpleEnemyHP {
     opacity-mask: url("s2r://panorama/images/hemlock_health_rect.vsvg");
+    transition-duration: 0s;
+    transition-delay: 0s;
     width: 80px;
     height: 10px;
     margin-top: 27px;
@@ -92,8 +105,16 @@
 .HemlockStyledUnit #UnitHealthbar.HemlockSimpleEnemyHP.HpThin {
     width: 96px; height: 4px;
 }
-.HemlockStyledUnit #UnitHealthbar.HemlockSimpleEnemyHP.HpThin #unit_healthbar_lagging {
-    background-color: #ff6071;
+.HemlockStyledUnit #UnitHealthbar.HemlockSimpleEnemyHP.HpPill {
+    width: 88px; height: 10px;
+    border-radius: 5px;
+    opacity-mask: url("s2r://panorama/images/hemlock_health_pill.vsvg");
+    overflow: clip;
+}
+.HemlockStyledUnit #UnitHealthbar.HemlockSimpleEnemyHP.HpPill #UnitHealthbarInner {
+    border-radius: 5px;
+    opacity-mask: url("s2r://panorama/images/hemlock_health_pill.vsvg");
+    overflow: clip;
 }
 .HemlockStyledUnit #UnitStatus.HemlockSimpleEnemyHP.HpBlocks {
     width: 128px;
@@ -102,14 +123,31 @@
     width: 128px; height: 11px;
     background-color: transparent;
 }
-/* Towers scale UnitStatus to 180%. Fit the entire row inside the stock
-   100px slot without scaling the number or changing the native fill ratio. */
-.boss_tier1 #UnitHealthbar.HemlockSimpleEnemyHP.HpBlocks,
-.boss_tier2 #UnitHealthbar.HemlockSimpleEnemyHP.HpBlocks,
-.boss_barracks #UnitHealthbar.HemlockSimpleEnemyHP.HpBlocks,
-.building #UnitHealthbar.HemlockSimpleEnemyHP.HpBlocks {
-    ui-scale: 75%;
-    margin-top: 36px;
+.HemlockStyledUnit #UnitStatus.HemlockSimpleEnemyHP.HpBars {
+    width: 94px;
+}
+.HemlockStyledUnit #UnitHealthbar.HemlockSimpleEnemyHP.HpBars {
+    width: 94px; height: 11px;
+    background-color: #111111CC;
+    opacity-mask: url("s2r://panorama/images/hemlock_health_bars.vsvg");
+}
+.HemlockStyledUnit #UnitHealthbar.HemlockSimpleEnemyHP.HpBars #UnitHealthbarInner {
+    background-color: #111111CC;
+    opacity-mask: url("s2r://panorama/images/hemlock_health_bars.vsvg");
+}
+.HemlockStyledUnit #UnitHealthbar.HemlockSimpleEnemyHP.HpBars #unit_healthbar_lagging {
+    background-color: #ff431c;
+}
+/* Use hero geometry for custom tower bars and their numeric labels. */
+.boss_tier1 #UnitStatus.HemlockSimpleEnemyHP,
+.boss_tier2 #UnitStatus.HemlockSimpleEnemyHP,
+.boss_barracks #UnitStatus.HemlockSimpleEnemyHP,
+.building #UnitStatus.HemlockSimpleEnemyHP,
+.boss_tier1 #UnitHealthbarValue.HemlockSimpleEnemyHP,
+.boss_tier2 #UnitHealthbarValue.HemlockSimpleEnemyHP,
+.boss_barracks #UnitHealthbarValue.HemlockSimpleEnemyHP,
+.building #UnitHealthbarValue.HemlockSimpleEnemyHP {
+    ui-scale: 100%;
 }
 .HemlockStyledUnit #UnitHealthbar.HemlockSimpleEnemyHP.HpBlocks #UnitHealthbarInner,
 .HemlockStyledUnit #UnitHealthbar.HemlockSimpleEnemyHP.HpBlocks #UnitHealthbarInner .HealthAmount {
@@ -119,22 +157,23 @@
 }
 .HemlockBlockRow {
     width: 128px; height: 11px; align: left center;
+    opacity-mask: url("s2r://panorama/images/hemlock_health_blocks.vsvg");
+    background-color: #ff431c;
 }
-.HemlockHealthBlock {
-    width: 11px; height: 11px; align: left center;
-    background-color: #ff431c; border-radius: 3px;
-}
-.friend .HemlockHealthBlock { background-color: #ffefd7; }
-.team_neutral .HemlockHealthBlock { background-color: #5befb5; }
-#unit_healthbar_delta .HemlockHealthBlock { background-color: #ffda38; }
-.friend #unit_healthbar_delta .HemlockHealthBlock { background-color: #cc340a; }
-.HemlockEmptyRow { z-index: 0; }
-.HemlockBlockRow.HemlockEmptyRow .HemlockHealthBlock { background-color: #111111CC; }
+.friend .HemlockBlockRow { background-color: #ffefd7; }
+.team_neutral .HemlockBlockRow { background-color: #5befb5; }
+#unit_healthbar_delta .HemlockBlockRow { background-color: #ffda38; }
+.friend #unit_healthbar_delta .HemlockBlockRow { background-color: #cc340a; }
+.HemlockBlockRow.HemlockEmptyRow { z-index: 0; background-color: #111111CC; }
 
 /* Preserve Deadlock's warm ally color across all presets. */
 .friend #UnitHealthbar.HemlockSimpleEnemyHP #unit_healthbar_lagging,
-.friend #UnitHealthbar.HemlockSimpleEnemyHP.HpThin #unit_healthbar_lagging {
+.friend #UnitHealthbar.HemlockSimpleEnemyHP.HpThin #unit_healthbar_lagging,
+.friend #UnitHealthbar.HemlockSimpleEnemyHP.HpBars #unit_healthbar_lagging {
     background-color: #ffefd7;
+}
+.team_neutral #UnitHealthbar.HemlockSimpleEnemyHP.HpBars #unit_healthbar_lagging {
+    background-color: #5befb5;
 }
 .friend #UnitHealthbar.HemlockSimpleEnemyHP #unit_healthbar_delta {
     background-color: #cc340a;

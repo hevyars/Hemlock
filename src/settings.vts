@@ -247,6 +247,7 @@ var settingsStore = (function () {
 
 var hideoutTestingToolsKey = "hud.hideoutTestingTools";
 var alwaysShowPartyIconKey = "party.alwaysShowIcon";
+var autoPartyLaneKey = "party.autoWithParty";
 
 function applyHideoutTestingTools(hud) {
     if (hud && hud.IsValid()) {

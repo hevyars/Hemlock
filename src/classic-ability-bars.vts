@@ -103,7 +103,8 @@ function startClassicAbilityBars() {
             return null;
         }
         var cached = cachedBarParts(panel);
-        if (!cached || !cached.name.text) return null;
+        var name = cached && cached.name.text;
+        if (!name) return null;
         var progress = readProgress(cached.fill);
         if (!isFinite(progress)) return null;
         var charged = cached.channel && cached.channel.BHasClass("fully_charged")
@@ -115,7 +116,7 @@ function startClassicAbilityBars() {
             stacks = labels.map(function (label) { return label.text; }).join("");
         }
         return {
-            name: cached.name.text, status: charged ? charged.text : "", stacks: stacks, fill: cached.fill,
+            name: name, status: charged ? charged.text : "", stacks: stacks, fill: cached.fill,
             progress: Math.min(1, Math.max(0, progress))
         };
     }
@@ -215,7 +216,8 @@ function startClassicAbilityBars() {
         lastModifiers = modifiers;
 
         var previous = rows;
-        var previousLiveCount = previous.filter(function (row) { return !row.displaced; }).length;
+        var previousLiveCount = 0;
+        for (var i = 0; i < previous.length; i++) if (!previous[i].displaced) previousLiveCount++;
         var now = Date.now() / 1000;
         var startedTimer = false;
         rows = [];
@@ -257,7 +259,7 @@ function startClassicAbilityBars() {
             row.now = now;
             rows.push(row);
         });
-        rows.sort(function (a, b) { return a.expiry - b.expiry || a.order - b.order; });
+        if (rows.length > 1) rows.sort(function (a, b) { return a.expiry - b.expiry || a.order - b.order; });
 
         rows.forEach(drawRow);
         for (var index = rows.length; index < views.length; index++) {

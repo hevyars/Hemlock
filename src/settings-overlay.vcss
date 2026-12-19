@@ -189,6 +189,11 @@
     transition-duration: 0s;
     opacity: 0;
 }
+.HudSettingsRoot.SwapItemsAndMap #minimap_persp #minimap_location {
+    margin-left: 0px;
+    margin-right: 240px;
+    transform: rotateZ(30deg);
+}
 #minimap_persp.HemlockMapTargeting #minimap_location { visibility: collapse; }
 .HudSettingsRoot.HemlockTabZoom #minimap_persp.HemlockMapTargeting {
     align: center center;
@@ -393,6 +398,7 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
 /* Two equal columns share 640 - 36 outer inset - 123 sidebar - 11 divider gap - 16 column gap. */
 @define settingsHalfColumn: 227px;
 @define settingsTabSize: 17px;
+@define settingsSectionSize: 15px;
 @define settingsLabelSize: 13px;
 @define settingsRowHeight: 24px;
 @define settingsColumnGap: 16px;
@@ -427,6 +433,8 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
     font-family: sans; font-weight: bold; text-shadow: none; text-transform: uppercase;
 }
 #SettingsTitleBar {
+    /* Keep the native drag handle above the popup dismissal layer (100). */
+    z-index: 101;
     width: 100%; height: settingsTitleHeight; padding-right: settingsWindowInset;
     /* Leave 18px above the visible logo letters and 11px below. */
     margin-top: 10px;
@@ -560,7 +568,7 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
 #SettingsWindow #ReloadColorPicker Label,
 #SettingsWindow #StatusIconColorPicker Label,
 .PaletteAction Label { color: settingsTextColor; }
-.PaletteAction Label { font-size: settingsLabelSize; font-weight: bold; }
+.PaletteAction Label { font-size: settingsSectionSize; font-weight: bold; }
 .SectionButton {
     width: settingsTabWidth; height: 32px; margin-bottom: 4px; padding: 0px 3px 0px 6px;
     flow-children: none; background-color: transparent; border: 0px;
@@ -570,12 +578,11 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
 .SectionButton:last-child { margin-bottom: 0px; }
 .SectionButton Label {
     width: 100%; align: left center; text-align: left;
-    font-size: 15px; white-space: nowrap; color: settingsTextColor;
+    font-size: settingsSectionSize; white-space: nowrap; color: settingsTextColor;
 }
 .SectionButton:hover,
 .PaletteCell:disabled,
-.PaletteAction:hover,
-.PaletteAction:focus { background-color: #2B2B2B; }
+.PaletteAction:hover { background-color: #2B2B2B; }
 .SectionButton:hover Label { color: settingsTextColor; }
 .SectionButton.SectionActive Label { brightness: 1.15; }
 #SettingsGeneralPane .SectionButton.SectionActive {
@@ -602,7 +609,7 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
    empty space inside the final slider or checkbox hit area. */
 .SectionNav, .SectionPage { margin-bottom: settingsWindowInset; }
 #PageLayout { margin-bottom: 12px; }
-#PageHeroes, #PageEvents, #PageItems { margin-bottom: 13px; }
+#PageHeroes, #PageEvents { margin-bottom: 13px; }
 #PageMarkers { margin-bottom: 0px; }
 #HitMarkerControls { margin-bottom: 12px; }
 #HitMarkerPreviewColumn { margin-bottom: 9px; }
@@ -616,7 +623,7 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
 #SettingsWindow #HealthBarColorPicker,
 #SettingsWindow #AbilityIconColorPicker,
 #SettingsWindow #ReloadColorPicker,
-#SettingsWindow #StatusIconColorPicker { width: settingsHalfColumn; }
+#SettingsWindow #StatusIconColorPicker { width: settingsTabWidth; }
 .SettingsGeneralSelected #SettingsGeneralPane,
 .SettingsMinimapSelected #SettingsMinimapPane,
 .SettingsInterfaceSelected #SettingsInterfacePane { visibility: visible; }
@@ -635,9 +642,17 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
     width: 100%; height: fit-children; flow-children: down;
     padding-top: settingsControlGap;
 }
-#HealthBarColorToggle, #HealthBarFillToggle, #DisableKillStreakAnimations { margin-bottom: settingsControlGap; }
-#AbilityIconColorRow { width: 100%; flow-children: down; }
-#SharedColorToggle, #AbilityIconColorToggle { margin-bottom: settingsControlGap; }
+#KillStreakControls, #AbilityIconColorRow, #SharedColorToggleRow, #ReloadColorToggleRow,
+#HpColorOptionsRow, #EnemyHpOptionsRow {
+    width: 100%; flow-children: right;
+}
+#ReloadColorToggleRow { margin-bottom: settingsControlGap; }
+#KillStreakControls #KillStreakAnimationControl { width: settingsTabWidth; height: fit-children; vertical-align: center; }
+#KillStreakControls > .ToggleSetting, #AbilityIconColorRow > .ToggleSetting, #SharedColorToggleRow > .ToggleSetting,
+#ReloadColorToggleRow > .ToggleSetting, #HpColorOptions, #EnemyHpOptions {
+    width: fill-parent-flow(1); vertical-align: center; margin-bottom: 0px;
+}
+#HealthBarColorPicker { vertical-align: top; }
 .SettingsRowControl { width: settingsHalfColumn; flow-children: down; margin-bottom: settingsControlGap; }
 .SettingsRowControl:last-child { margin-bottom: 0px; }
 .SettingInfo { width: 100%; height: 18px; flow-children: right; }
@@ -667,7 +682,7 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
     background-color: settingsWindowBackground;
     overflow: noclip;
 }
-.SettingsSliderTrack.SettingsSliderTrackReady { visibility: visible; }
+.SettingsSliderTrack.SettingsSliderTrackReady.SegmentPositionsReady { visibility: visible; }
 .SettingsSliderCell { width: fill-parent-flow(1); height: 100%; margin-right: 3px; background-color: settingsInactiveButton; }
 .SettingsSliderCell.SettingsSliderCellLast { margin-right: 0px; }
 .SettingsSliderTrack.SegmentPositionsReady { flow-children: none; }
@@ -691,9 +706,9 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
 
 .ToggleSetting { width: 100%; flow-children: down; margin-bottom: settingsControlGap; }
 .ToggleSetting:last-child { margin-bottom: 0px; }
-.SettingsToggle { width: 100%; min-height: settingsRowHeight; flow-children: right; }
+.SettingsToggle { width: fit-children; max-width: 100%; padding: 0px; min-height: settingsRowHeight; flow-children: right; }
 .SettingsToggle Label {
-    width: fill-parent-flow(1); margin-left: 8px; color: settingsTextColor;
+    width: fit-children; margin-left: 8px; color: settingsTextColor;
     font-size: settingsLabelSize; vertical-align: center; white-space: nowrap;
 }
 .SettingsToggle:hover Label, .SettingsToggle:focus Label { brightness: 1.2; }
@@ -717,16 +732,25 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
     pre-transform-scale2d: 0.86;
     transition-duration: 0.04s;
 }
-#HideoutTestingToolsToggle:disabled,
-#HideoutTestingToolsToggle:disabled Label,
-#HideReloadRingToggle:disabled,
-#HideReloadRingToggle:disabled Label {
-    opacity: 1;
-    brightness: 1;
-    wash-color: none;
+/* Match the native disabled toggle used by Tint Health Bar Fill. */
+#SettingsWindow .SettingsToggle:disabled {
+    saturation: 0;
+    brightness: 0.1;
+    opacity: 0.35;
 }
-#HideoutTestingToolsToggle:disabled Label,
-#HideReloadRingToggle:disabled Label { color: #969289; }
+#HpStyleButton:disabled,
+#KillStreakColorPicker:disabled,
+#AbilityIconColorPicker:disabled,
+#StatusIconColorPicker:disabled,
+#SharedColorPicker:disabled,
+#HealthBarColorPicker:disabled,
+#ReloadColorPicker:disabled {
+    saturation: 0.5;
+    brightness: 1;
+    opacity: 0.5;
+}
+#HpStyleButton:disabled > Label { opacity: 0.5; }
+#HpStylePreview:disabled { saturation: 0.5; opacity: 0.35; }
 .SettingsToggle:disabled Label { color: settingsDescriptionColor; }
 .SettingsToggle:disabled .TickBox { opacity: 0.55; }
 .SettingsHint { color: settingsDescriptionColor; font-size: 11px; }
@@ -741,10 +765,11 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
 }
 #SettingsTitleCredit.LogoHovered { opacity: 1; }
 
+@define pickerBackground: #1A1A1A;
 #CustomReticleColorEditor {
     ignore-parent-flow: true;
     padding: 8px;
-    background-color: #212121;
+    background-color: pickerBackground;
     border-radius: 0px;
     visibility: collapse;
     z-index: 1;
@@ -758,7 +783,7 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
     margin-left: 32px;
     vertical-align: bottom;
     flow-children: right;
-    background-color: #212121;
+    background-color: pickerBackground;
     z-index: 1;
 }
 #HemlockHexRow Label {
@@ -804,16 +829,54 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
 
 #HitMarkerEditor { width: 100%; flow-children: right; }
 #HitMarkerControls { flow-children: down; }
+.PreviewLayout { width: 100%; height: fit-children; flow-children: down; }
+.PreviewLayout .SettingsOptionGroupHeading,
+#HitMarkerControls .SettingsOptionGroupHeading { margin-bottom: settingsControlGap; }
+.AlignedPreview { margin-top: 6px; margin-bottom: 5px; }
+.IndicatorOptions { width: fill-parent-flow(1); vertical-align: top; flow-children: down; }
+.IndicatorOptions > .SettingsToggle { margin-bottom: settingsControlGap; }
+.IndicatorOptions > .SettingsToggle:last-child { margin-bottom: 0px; }
+#StatusIconColorPicker { horizontal-align: right; }
+#StatusIconColorToggleRow { flow-children: none; }
+.IndicatorPreview {
+    width: settingsTabWidth;
+    height: settingsTabWidth;
+    background-color: settingsUnselectedBackground;
+}
+.StatusPreviewIcon {
+    background-size: contain;
+    background-repeat: no-repeat;
+    background-position: center;
+}
+#PreviewParry {
+    horizontal-align: center;
+    margin-top: 12px;
+    width: 38px;
+    height: 38px;
+    background-image: url("s2r://panorama/images/hud/modifiers/icon_parry.vsvg");
+    wash-color: #e75b5b;
+}
+#PreviewMovement {
+    align: center bottom;
+    margin-bottom: 18px;
+    flow-children: right;
+    wash-color: #FF410D;
+}
+#PreviewMovement .StatusPreviewIcon { width: 30px; height: 30px; }
+#PreviewJump {
+    margin-right: 15px;
+    background-image: url("s2r://panorama/images/icons/properties/move_double_jump.vsvg");
+}
+#PreviewDash { background-image: url("s2r://panorama/images/icons/properties/move_dash.vsvg"); }
 #HitMarkerPreviewColumn {
     width: fill-parent-flow(1); height: fit-children; vertical-align: top; flow-children: down;
 }
-@define hitPreviewGap: 6px;
 #HitMarkerPreview {
-    width: 100%; height: width-percentage(100%); margin-bottom: hitPreviewGap;
-    background-color: settingsSurface; overflow: clip;
+    width: 100%; height: width-percentage(100%);
+    background-color: settingsUnselectedBackground; overflow: clip;
 }
 #PreviewCriticalHitButton {
-    width: 100%; height: settingsRowHeight; margin-bottom: hitPreviewGap;
+    width: 100%; height: settingsRowHeight; margin-bottom: 14px;
     border: 0px; border-radius: 0px; box-shadow: none;
 }
 #PreviewCriticalHitButton Label { align: center center; font-size: settingsLabelSize; }
@@ -826,22 +889,20 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
 #HitPreviewStage {
     width: 500px;
     height: 500px;
-    horizontal-align: center_nopixelsnap;
-    vertical-align: center_nopixelsnap;
+    /* Snap the ammo text to pixels even when the preview width is odd. */
+    align: center center;
     overflow: noclip;
-    transform: scale3d(0.7, 0.7, 1);
 }
-#HitMarkerPreviewReticle,
 #HitMarkerSample,
 .HitPreviewLine { horizontal-align: center_nopixelsnap; vertical-align: center_nopixelsnap; }
 #HitMarkerPreviewReticle {
+    align: center center;
     width: 100%;
     height: 100%;
     visibility: visible;
     overflow: noclip;
 }
 #HitMarkerPreviewReticle #hit_markers,
-#HitMarkerPreviewReticle #ammo_panel,
 #HitMarkerPreviewReticle #clip_status,
 #HitMarkerPreviewReticle #reticle_status,
 #HitMarkerPreviewReticle #spinup_progress_bar,
@@ -1301,55 +1362,64 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
     margin-right: 20px;
 }
 
-/* Health style previews. */
-#EnemyHpOptions { margin-top: settingsControlGap; }
-#EnemyHpOptions > ToggleButton { width: fill-parent-flow(1); }
-#SimpleEnemyHealthbarToggle { margin-right: settingsControlGap; }
-.HpStyleRow { width: 100%; height: 68px; margin-top: settingsControlGap; flow-children: right; }
-.HpCard {
-    width: fill-parent-flow(1); height: 100%; margin-right: settingsControlGap;
-    background-color: settingsUnselectedBackground; background-image: none;
-    border: 0px; border-radius: 0px; box-shadow: none;
+/* Match the first label's baseline to the 18px slider heading.
+   The toggle row is 24px high, so its center needs 3px less padding. */
+#EnemyHpOptions { vertical-align: top; }
+#HpColorOptions, #EnemyHpOptions { flow-children: down; height: fit-children; }
+#HealthBarColorToggle, #SimpleEnemyHealthbarToggle { margin-bottom: settingsControlGap; }
+#HpStylePicker { width: settingsTabWidth; height: fit-children; flow-children: down; }
+#HpStyleButton, .HpOption {
+    width: 100%; height: 30px; background-color: settingsUnselectedBackground;
+    background-image: none; border: 0px; box-shadow: none; padding: 0px;
 }
-/* Leave 453px for three equal 151px cards after the two 8px gaps. */
-.HpCard:last-child { margin-right: 1px; }
-.HpCard:enabled:hover { background-color: #2B2B2B; }
-.HpCard.HpSelected { background-color: #1A2419; }
-.HpCard:disabled {
-    background-color: settingsUnselectedBackground;
-    opacity: 1; saturation: 1; wash-color: none;
+#HpStylePreview { width: 100%; height: 47px; background-color: settingsUnselectedBackground; }
+#HpStyleButton { height: 26px; flow-children: none; }
+#HpStyleButton:enabled:hover, .HpOption:enabled:hover { background-color: #2B2B2B; }
+#HpStyleList {
+    ignore-parent-flow: true; z-index: 1; flow-children: none; visibility: collapse;
+    padding: 0px; background-color: #1C1C1C;
 }
-#SettingsWindow .HpCard:disabled > Label,
-#SettingsWindow .HpCard:disabled .HpDemoTrack { opacity: 0.16; }
-#SettingsWindow .HpCard .HpDemoNumber {
-    horizontal-align: center; margin-top: 5px; font-size: 15px;
-    color: #ffa0a0; text-shadow: 0px 0px 0px 3.0 #000000;
+#SettingsOverlay.HpExpanded #SettingsShell { z-index: 1; }
+#SettingsOverlay.HpExpanded > #KillStreakColorDismiss { visibility: visible; }
+.HpExpanded #HpStyleList { visibility: visible; }
+#HpStyleList .HpOption { width: 50%; height: 34px; background-color: #1C1C1C; }
+#HpStyleList .HpOption:enabled:hover { background-color: #2B2B2B; }
+#HpStyleList .HpOption Label {
+    width: 100%; vertical-align: center; text-align: center; text-transform: uppercase;
+    font-family: sans; font-weight: bold; font-size: settingsSectionSize;
+    color: settingsTextColor; text-shadow: none; margin: 0px; padding: 0px;
+}
+#SettingsWindow #HpStyleName { color: settingsTextColor; align: center center; font-size: settingsSectionSize; }
+#SettingsWindow #HpStylePreview .HpDemoNumber {
+    align: center top; margin-top: 7px; font-size: 15px;
+    color: #ffa0a0; text-shadow: none;
 }
 .HpDemoTrack {
-    width: 80px; height: 10px; margin-top: 25px;
+    width: 99px; height: 10px; margin-top: 27px;
     horizontal-align: center; background-color: #000000;
 }
 .HpDemoDamage { width: 76%; height: 100%; background-color: #ffda38; }
 .HpDemoFill { width: 62.5%; height: 100%; background-color: #f43432; }
 #HpBlocksPreview {
-    width: 108px; background-color: transparent;
+    height: 9px;
+    opacity-mask: url("s2r://panorama/images/hemlock_health_blocks.vsvg");
+    background-color: gradient(linear, 0% 0%, 100% 0%, from(#ff431c), color-stop(0.625, #ff431c), color-stop(0.626, #ffda38), color-stop(0.76, #ffda38), color-stop(0.761, #111111), to(#111111));
 }
-#HpBlocksPreview .HemlockBlockRow { width: 108px; height: 10px; align: left center; }
-#HpBlocksPreview .HemlockHealthBlock {
-    width: 9px; height: 9px; align: left center;
-    background-color: #ff431c; border-radius: 3px;
+#HpBarsPreview {
+    width: 94px;
+    background-color: transparent;
 }
-#HpBlocksPreview .HemlockHealthBlock.HpDemoEmpty { background-color: #111111; }
-#HpBlocksPreview .HemlockHealthBlock.HpDemoPartial {
+#HpBarsPreview .HemlockBlockRow { width: 100%; height: 10px; align: left center; }
+#HpBarsPreview .HemlockHealthBlock {
+    width: 6px; height: 10px; align: left center;
+    background-color: #ff431c; border-radius: 0px;
+}
+#HpBarsPreview .HemlockHealthBlock.HpDemoEmpty { background-color: #111111; }
+#HpBarsPreview .HemlockHealthBlock.HpDemoPartial {
     background-color: gradient(linear, 0% 0%, 100% 0%, from(#ff431c), color-stop(0.25, #ff431c), color-stop(0.251, #ffda38), to(#ffda38));
 }
-#HpBlocksPreview .HemlockHealthBlock.HpDemoDamageTail {
+#HpBarsPreview .HemlockHealthBlock.HpDemoDamageTail {
     background-color: gradient(linear, 0% 0%, 100% 0%, from(#ffda38), color-stop(0.6, #ffda38), color-stop(0.601, #111111), to(#111111));
 }
-#HpStyleThin .HpDemoTrack { width: 96px; height: 4px; margin-top: 28px; }
-#HpStyleThin .HpDemoFill { background-color: #ff6071; }
-#SettingsWindow .HpCard .HpCardName {
-    horizontal-align: center; vertical-align: bottom; margin-bottom: 8px;
-    color: settingsTextColor; font-size: 12px;
-}
-#SettingsWindow .HpCard.HpSelected .HpCardName { color: settingsAccent; }
+#HpSolidPreview.HpThin { height: 4px; margin-top: 30px; }
+#HpSolidPreview.HpPill { border-radius: 5px; overflow: clip; }

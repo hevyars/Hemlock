@@ -1,3 +1,8 @@
+#HitMarkerPreviewReticle #ammo_panel {
+    visibility: collapse;
+    opacity: 0;
+}
+
 #HitMarkerPreviewReticle #parry_unavailable > #ParryImage,
 #HitMarkerPreviewReticle #parry_unavailable > #ParryCooldownBorder {
     opacity: 0;

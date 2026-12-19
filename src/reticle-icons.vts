@@ -203,17 +203,17 @@ function startReticleColors() {
             healthBacker = healthContainer && healthContainer.FindChildrenWithClassTraverse("healthBacker")[0] || null;
         }
         var frame = healthFrame && !healthFrameIsCritical(healthFrame) ? healthFrame : null;
-        if (frame && healthBarFillTint && (!healthFill || !healthFill.IsValid())) {
+        if (healthContainer && healthBarFillTint && (!healthFill || !healthFill.IsValid())) {
             var bar = healthContainer.FindChildTraverse("health_bar");
             healthFill = bar && bar.FindChildrenWithClassTraverse("ProgressBarLeft")[0];
         }
-        applyInlineStyle("healthFill", frame && healthFill || null, "washColor", healthBarFillTint, null);
+        applyInlineStyle("healthFill", healthBarFillTint && healthFill || null, "washColor", healthBarFillTint, null);
         applyInlineStyle("healthFrame", frame, "washColor", healthBarTint, null);
         applyInlineStyle("healthBacker", healthBacker, "washColor", healthBarBackerTint, null);
     }
 
     var abilityOverrides = false;
-    var abilitySignature, abilityRow;
+    var abilitySignature, abilityRow, abilityPoints;
     var suggestionLabels = {};
     function fitSuggestion(index, slot, scale, width, lift) {
         var label = slot && slot.FindChildrenWithClassTraverse("build_next")[0];
@@ -319,8 +319,10 @@ function startReticleColors() {
         var opacity = abilityOpacity, tint = abilityTint;
         var enabled = !!tint || scale !== 1 || opacity !== 1;
         if (!enabled && !abilityOverrides) return false;
-        hud.SetHasClass("HemlockCompactAbilities", scale < 1);
-        hud.SetHasClass("HemlockTintedAbilities", !!tint);
+        if (hud.BHasClass("HemlockCompactAbilities") !== (scale < 1))
+            hud.SetHasClass("HemlockCompactAbilities", scale < 1);
+        if (hud.BHasClass("HemlockTintedAbilities") !== !!tint)
+            hud.SetHasClass("HemlockTintedAbilities", !!tint);
         abilityOverrides = enabled;
         var signature = cachedNode(abilitySignature, hud, "hud_signature");
         if (signature !== abilitySignature) {
@@ -340,6 +342,10 @@ function startReticleColors() {
         // downsampling a composited button. Leave native transforms to the game.
         var iconScale = scale === 1 ? null : String(scale);
         var buttonScale = iconScale ? Math.round(scale * 10000) / 100 + "%" : null;
+        // Keep the AP diamond and its number or infinity glyph together.
+        abilityPoints = cachedNode(abilityPoints, hud, "APContainer");
+        var values = abilityPoints && abilityPart(abilityPoints, "APValues", true);
+        setAbilityGeometry("abilityPointsScale", values || null, "uiScale", buttonScale);
         // #abilities fits its children. Shrink the actual slot pitch so the Tab backdrop follows.
         var trim = Math.round(lostDiameter * 0.65);
         // The slot owns hover events. Keep its bounds within one pitch.
@@ -360,12 +366,14 @@ function startReticleColors() {
             setAbilityGeometry("buttonCenter" + i, button || null, "horizontalAlign", iconScale ? "center" : null);
             setAbilityGeometry("abilityScale" + i, button, "uiScale", buttonScale);
             // Scale the native arc with the discs. The shop owns its own layout.
-            var middle = i === 2 || i === 3;
+            var slot = button && button.GetParent();
+            var middle = slot && /^slot_signature_[1-4]$/.test(slot.id)
+                ? slot.id === "slot_signature_2" || slot.id === "slot_signature_3"
+                : i === 2 || i === 3;
             var lift = iconScale && middle && !shopOpen ? Math.round(20 * scale * 100) / 100 : 0;
             setAbilityGeometry("abilityBaseline" + i, button, "marginBottom", lift ? lift + "px" : null);
             var background = button && abilityPart(button, "ability_bg", true);
             var keyHint = button && abilityPart(button, "ability_key_container", true);
-            var slot = button && button.GetParent();
             if (opacity < 1 || tint) watchAbilitySlot(slot);
             var active = slot && (slot.BHasClass("active") || slot.BHasClass("channeling") ||
                 slot.BHasClass("toggled_on") || slot.BHasClass("is_trigger") || slot.BHasClass("mode_active"));
@@ -401,6 +409,14 @@ function startReticleColors() {
             // Tighten the gap on compact buttons, blending back to stock at 100%.
             var gap = 8 + 4 * Math.max(0, (scale - 0.8) / 0.2);
             var indicatorBottom = (103 + gap) * scale + lift;
+            // Once layout settles, use each disc's actual top. The native arc
+            // and shop can shift a button independently of its slot.
+            if (iconScale && slot && slot.actuallayoutheight > 0 &&
+                Math.abs(button.actuallayoutheight - 120 * scale * pixelScale) <= 1) {
+                var discTop = button.actualyoffset + 17 * scale * pixelScale;
+                indicatorBottom = Math.round(slot.actuallayoutheight - discTop +
+                    gap * scale * pixelScale) / pixelScale;
+            }
             setAbilityGeometry("chargesCenter" + i, charges || null, "horizontalAlign", iconScale ? "center" : null);
             setAbilityGeometry("chargeBaseline" + i, charges || null, "marginBottom",
                 charges ? indicatorBottom.toFixed(3) + "px" : null);

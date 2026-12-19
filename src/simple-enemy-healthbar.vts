@@ -3,25 +3,20 @@ var enemyCreepHpKey = "hud.enemyCreepHealthbar";
 var simpleEnemyHpEventPrefix = "hemlock:simpleHp:";
 
 var enemyHpStyleKey = "hud.enemyHpStyle";
-var enemyHpStyles = ["Blocks", "Clean", "Thin"];
+var defaultEnemyHpStyle = "Clean";
+var enemyHpStyles = ["Blocks", "Bars", "Clean", "Thin", "Pill"];
 
 function readEnemyHpStyle(panel) {
-    var style = settingsStore.get(panel, enemyHpStyleKey, "Blocks");
-    return enemyHpStyles.indexOf(style) >= 0 ? style : "Blocks";
+    var style = settingsStore.get(panel, enemyHpStyleKey, defaultEnemyHpStyle);
+    return enemyHpStyles.indexOf(style) >= 0 ? style : defaultEnemyHpStyle;
 }
 
 // Fixed geometry: the native fill clips the row instead of resizing its cells.
-function makeHealthBlockRow(parent, empty, pitch = 13) {
+function makeHealthBlockRow(parent, empty) {
     var row = $.CreatePanel("Panel", parent, "");
     row.hittest = false;
     row.AddClass("HemlockBlockRow");
     if (empty) row.AddClass("HemlockEmptyRow");
-    for (var i = 0; i < 10; i++) {
-        var cell = $.CreatePanel("Panel", row, "");
-        cell.hittest = false;
-        cell.AddClass("HemlockHealthBlock");
-        cell.style.marginLeft = (i * pitch) + "px";
-    }
     return row;
 }
 
@@ -42,18 +37,27 @@ function startSimpleEnemyHealthbarHud() {
         // Clear all existing overlays once on disable, then stop polling.
         message = simpleEnemyHpEventPrefix + style + (creeps ? ":1" : ":0");
         broadcast();
-        if (!enabled) message = null;
+        // Keep the disabled response available to reused overlays too.
         return enabled;
     }
-    // Respond on the next frame, outside the requesting event dispatch.
-    var pending = false;
+    // Reply immediately for the first query in a burst, then coalesce the rest.
+    var queryCooldown = false;
+    var queryQueued = false;
     $.RegisterForUnhandledEvent("ClientUI_FireOutput", function (event) {
-        if (event !== "hemlock:simpleHpQuery" || !message || pending || !hud.IsValid()) return;
-        pending = true;
-        $.Schedule(0, function () {
-            pending = false;
+        if (event !== "hemlock:simpleHpQuery" || !message || !hud.IsValid()) return;
+        if (!queryCooldown) {
+            queryCooldown = true;
             broadcast();
-        });
+            $.Schedule(0, function () {
+                queryCooldown = false;
+                if (queryQueued) {
+                    queryQueued = false;
+                    broadcast();
+                }
+            });
+            return;
+        }
+        queryQueued = true;
     });
     settingsStore.pollWhileEnabled(hud, [simpleEnemyHealthbarKey, enemyCreepHpKey, enemyHpStyleKey], 1, syncUnits);
 }
@@ -83,7 +87,7 @@ function startSimpleEnemyHealthbarUnit() {
             if (panel.BHasClass("neutral_vault") || panel.BHasClass("midboss") ||
                 panel.BHasClass("boss_tier3") || panel.BHasClass("sentry")) return false;
             tower = tower || panel.BHasClass("boss_tier1") || panel.BHasClass("boss_tier2") ||
-                panel.BHasClass("boss_barracks");
+                panel.BHasClass("boss_barracks") || panel.BHasClass("building");
             onTeam = onTeam || panel.BHasClass("enemy") || panel.BHasClass("friend");
             player = player || panel.BHasClass("player");
             minion = minion || panel.BHasClass("minion");
@@ -92,7 +96,9 @@ function startSimpleEnemyHealthbarUnit() {
         }
         // Jungle camps have their own team and need not carry the enemy class.
         if (neutral) return includeCreepsAndTowers;
-        return onTeam && (minion || tower ? includeCreepsAndTowers : player);
+        // null means the native panel does not yet have a team and unit type.
+        if (!onTeam || !(player || minion || tower)) return null;
+        return minion || tower ? includeCreepsAndTowers : true;
     }
 
     var activeStyle = null;
@@ -103,16 +109,17 @@ function startSimpleEnemyHealthbarUnit() {
     function apply(style) {
         var enabled = style !== "0";
         if (!root.IsValid()) return;
-        if (!enabled && !activeStyle) return;
+        if (!enabled && !activeStyle && !windowPanel.BHasClass("HemlockStyledUnit") &&
+            !status.BHasClass("HemlockSimpleEnemyHP") && !root.BHasClass("HemlockSimpleEnemyHP")) return;
         if (activeStyle === style && windowPanel.BHasClass("HemlockStyledUnit") &&
             status.BHasClass("HemlockSimpleEnemyHP") && root.BHasClass("HemlockSimpleEnemyHP") &&
             root.BHasClass("Hp" + style)) {
-            if (style === "Segmented") updateTicks();
             return;
         }
-        if (activeStyle && activeStyle !== style) root.SetHasClass("Hp" + activeStyle, false);
+        enemyHpStyles.forEach(function (name) {
+            root.SetHasClass("Hp" + name, style === name);
+        });
         activeStyle = enabled ? style : null;
-        if (enabled) root.SetHasClass("Hp" + style, true);
         windowPanel.SetHasClass("HemlockStyledUnit", enabled);
         status.SetHasClass("HemlockSimpleEnemyHP", enabled);
         root.SetHasClass("HemlockSimpleEnemyHP", enabled);
@@ -126,16 +133,87 @@ function startSimpleEnemyHealthbarUnit() {
             blockRows.push(makeHealthBlockRow(fill, false));
             if (damage && damage.IsValid()) blockRows.push(makeHealthBlockRow(damage, false));
         }
-        blockRows.forEach(function (row) { row.visible = style === "Blocks"; });
+        // Leave the native fill containers free of fixed-width custom children.
+        if (style !== "Blocks") {
+            blockRows.forEach(function (row) {
+                if (!row.IsValid()) return;
+                row.visible = false;
+                row.DeleteAsync(0);
+            });
+            blockRows = [];
+        }
     }
 
+    // Team and unit classes may arrive after onload or change on a pooled panel.
+    var requestedStyle = null;
+    var includeCreeps = false;
+    var applying = false;
+    var readyShown = false;
+    var pendingTimer = null;
+    var timedOut = false;
+    function revealReady(fallback) {
+        if (pendingTimer !== null) {
+            $.CancelScheduled(pendingTimer);
+            pendingTimer = null;
+        }
+        timedOut = fallback === true;
+        if (readyShown || !windowPanel.IsValid()) return;
+        readyShown = true;
+        windowPanel.AddClass("HemlockHpReady");
+    }
+    function hidePending() {
+        // Fall back to the native bar once per unresolved period, including pooled units.
+        if (timedOut) return;
+        if (pendingTimer === null) pendingTimer = $.Schedule(0.5, function () {
+            pendingTimer = null;
+            revealReady(true);
+        });
+        if (!readyShown || !windowPanel.IsValid()) return;
+        readyShown = false;
+        windowPanel.RemoveClass("HemlockHpReady");
+    }
+    function refreshStyle() {
+        if (applying || !requestedStyle || !root.IsValid() || !status.IsValid()) return;
+        if (requestedStyle === "0" && !activeStyle && !windowPanel.BHasClass("HemlockStyledUnit")) {
+            revealReady();
+            return;
+        }
+        applying = true;
+        try {
+            var accepted = requestedStyle === "0" ? false : acceptsStyle(includeCreeps);
+            apply(accepted ? requestedStyle : "0");
+            if (accepted !== null) revealReady();
+            else hidePending();
+        } finally {
+            applying = false;
+        }
+    }
     $.RegisterForUnhandledEvent("ClientUI_FireOutput", function (message) {
         if (typeof message !== "string" || message.indexOf(simpleEnemyHpEventPrefix) !== 0) return;
         if (!root.IsValid()) return;
         var parts = message.slice(simpleEnemyHpEventPrefix.length).split(":");
         if (parts[0] === "0" || enemyHpStyles.indexOf(parts[0]) >= 0) {
-            apply(parts[0] !== "0" && acceptsStyle(parts[1] === "1") ? parts[0] : "0");
+            requestedStyle = parts[0];
+            includeCreeps = parts[1] === "1";
+            refreshStyle();
         }
     });
+    for (var watched = status; watched && watched.IsValid(); watched = watched.GetParent()) {
+        $.RegisterEventHandler("StyleClassesChanged", watched, refreshStyle);
+    }
     $.DispatchEvent("ClientUI_FireOutput", "hemlock:simpleHpQuery");
+    // Retry once if the HUD was still loading or the event was deferred.
+    $.Schedule(0, function () {
+        if (!root.IsValid()) return;
+        if (requestedStyle === null) $.DispatchEvent("ClientUI_FireOutput", "hemlock:simpleHpQuery");
+        else refreshStyle();
+    });
+    // Never leave a unit healthbar hidden if the HUD never responds.
+    $.Schedule(0.5, function () {
+        if (!windowPanel.IsValid()) return;
+        if (requestedStyle === null) {
+            $.DispatchEvent("ClientUI_FireOutput", "hemlock:simpleHpQuery");
+            revealReady();
+        }
+    });
 }
