@@ -71,6 +71,26 @@
     border: 2px solid colorEnemy;
 }
 
+/* The native 32px badge has a fixed offset. Keep the 1.1x pulse inside
+   the portrait and counter-rotate the entire anchor on inverted maps. */
+#HemlockIdolAnchor {
+    width: 100%;
+    height: 100%;
+    align: center center;
+    z-index: 98;
+    overflow: noclip;
+}
+.invert_map #HemlockIdolAnchor { transform: rotateZ(180deg); }
+#HemlockIdolAnchor #HeldIdolImage {
+    width: 56%;
+    height: 56%;
+    align: right bottom;
+    margin-right: 4%;
+    margin-bottom: 4%;
+    transform: none;
+    background-size: 100% 100%;
+}
+
 /* Fit the native 24 x 26 skull inside the circular marker without cropping. */
 #hud_minimap .map_button.player.PlayerDead #DeathImage {
     align: center center;
@@ -1392,18 +1412,18 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
 #SettingsWindow #HpStyleName { color: settingsTextColor; align: center center; font-size: settingsSectionSize; }
 #SettingsWindow #HpStylePreview .HpDemoNumber {
     align: center top; margin-top: 7px; font-size: 15px;
-    color: #ffa0a0; text-shadow: none;
+    color: #ffefd7; text-shadow: none;
 }
 .HpDemoTrack {
     width: 99px; height: 10px; margin-top: 27px;
     horizontal-align: center; background-color: #000000;
 }
-.HpDemoDamage { width: 76%; height: 100%; background-color: #ffda38; }
-.HpDemoFill { width: 62.5%; height: 100%; background-color: #f43432; }
+.HpDemoDamage { width: 76%; height: 100%; background-color: #cc340a; }
+.HpDemoFill { width: 62.5%; height: 100%; background-color: #ffefd7; }
 #HpBlocksPreview {
     height: 9px;
     opacity-mask: url("s2r://panorama/images/hemlock_health_blocks.vsvg");
-    background-color: gradient(linear, 0% 0%, 100% 0%, from(#ff431c), color-stop(0.625, #ff431c), color-stop(0.626, #ffda38), color-stop(0.76, #ffda38), color-stop(0.761, #111111), to(#111111));
+    background-color: gradient(linear, 0% 0%, 100% 0%, from(#ffefd7), color-stop(0.625, #ffefd7), color-stop(0.626, #cc340a), color-stop(0.76, #cc340a), color-stop(0.761, #111111), to(#111111));
 }
 #HpBarsPreview {
     width: 94px;
@@ -1412,14 +1432,14 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
 #HpBarsPreview .HemlockBlockRow { width: 100%; height: 10px; align: left center; }
 #HpBarsPreview .HemlockHealthBlock {
     width: 6px; height: 10px; align: left center;
-    background-color: #ff431c; border-radius: 0px;
+    background-color: #ffefd7; border-radius: 0px;
 }
 #HpBarsPreview .HemlockHealthBlock.HpDemoEmpty { background-color: #111111; }
 #HpBarsPreview .HemlockHealthBlock.HpDemoPartial {
-    background-color: gradient(linear, 0% 0%, 100% 0%, from(#ff431c), color-stop(0.25, #ff431c), color-stop(0.251, #ffda38), to(#ffda38));
+    background-color: gradient(linear, 0% 0%, 100% 0%, from(#ffefd7), color-stop(0.25, #ffefd7), color-stop(0.251, #cc340a), to(#cc340a));
 }
 #HpBarsPreview .HemlockHealthBlock.HpDemoDamageTail {
-    background-color: gradient(linear, 0% 0%, 100% 0%, from(#ffda38), color-stop(0.6, #ffda38), color-stop(0.601, #111111), to(#111111));
+    background-color: gradient(linear, 0% 0%, 100% 0%, from(#cc340a), color-stop(0.6, #cc340a), color-stop(0.601, #111111), to(#111111));
 }
 #HpSolidPreview.HpThin { height: 4px; margin-top: 30px; }
 #HpSolidPreview.HpPill { border-radius: 5px; overflow: clip; }

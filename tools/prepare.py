@@ -267,6 +267,11 @@ def patch_classic_bar(layout, name):
 
 def patch_minimap(layout):
     layout = include_overlay_style(layout)
+    # Scale the carrier badge with the portrait without overriding its native pulse.
+    idol = '<Panel id="HeldIdolImage" class="held_idol_image" />'
+    layout = replace_once(layout, idol,
+                          '<Panel id="HemlockIdolAnchor" hittest="false" hittestchildren="false">'
+                          + idol + '</Panel>', 'minimap carrier badge')
     player = '<Panel id="LocalSpecularImage" />'
     layout = replace_once(layout, player, player + '\n' + fragment('enemy-health.xml'), 'minimap player ring')
     anchor = '<Panel class="HudMinimap" hittest="true">'

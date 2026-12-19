@@ -205,7 +205,7 @@ def compact_style(text):
     compact = '\n'.join(line.strip() for line in text.splitlines() if line.strip())
     compact = re.sub(r'^([a-z][a-z-]*:)[ \t]+([^\n]+;)$', r'\1\2', compact, flags=re.M)
     # Keep descendant selector spaces and quoted strings intact.
-    compact = re.sub(r'''("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|\s*([{},;>])\s*''',
+    compact = re.sub(r'''("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|\s*([{},;])\s*''',
                      lambda m: m[1] or m[2], compact)
     return re.sub(r'([;{][a-z][a-z-]*:) +', r'\1', compact)
 
@@ -665,6 +665,8 @@ def validate_layouts(layouts):
         (top_bar, './/Panel[@id="RejuvenatorTimer"]/Label[@id="MidbossTimerLabel"][@class="midbossTimerLabel"][@text="{s:midboss_timer}"]'),
         (top_bar_player, './CitadelHudTopBarPlayer[@class="HemlockKillStreakPlayer"]'),
         (top_bar_player, './/Panel[@id="HeroContents"]//Panel[@id="HealthBar"]/Panel[@id="HealthBar_Contents"]/Panel[@id="HealthBar_Fill"]'),
+        (minimap, './snippets/snippet[@name="MinimapPlayerSnippet"]/Panel[@class="map_button player"]'
+                  '/Panel[@id="HemlockIdolAnchor"]/Panel[@id="HeldIdolImage"][@class="held_idol_image"]'),
         (minimap, './snippets/snippet[@name="MinimapPlayerSnippet"]/Panel[@class="map_button player"]/Panel[@id="EnemyHealthRing"]/Panel[@id="EnemyHealthArc"]'),
         (top_bar_player, './/Panel[@id="KillStreakContainer"]/ParticleScenePanel[@id="KillStreakParticlePanel"]'),
         (top_bar_player, './/Panel[@id="StatusRow"]/Panel[@id="UltimateStatusSlot"]/Panel[@id="UltimateStatus"]/Panel[@id="UltimateAbilityIconMini"]'),
@@ -884,6 +886,9 @@ def main():
                             text = text.replace(f' class="{cls}"', f' class="{short}"')
                 elif name.endswith('.vcss'):
                     text = compact_style(text)
+                    # Panorama rejects child combinators glued to either selector.
+                    if re.search(r'\S>|>\S', text):
+                        raise ValueError(f'Panorama requires spaces around > in {name}')
             if not name.endswith('.svg'):
                 suffix = '.js' if is_script else '.css' if name.endswith('.vcss') else '.xml'
                 expected_text[Path(name).with_suffix(suffix)] = text

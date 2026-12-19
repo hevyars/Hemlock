@@ -217,7 +217,7 @@ var killStreakEditor = (function () {
         applyTextTint(player, hex);
     }
 
-    function syncPortraits(hud) {
+    function syncPortraits(hud, periodic) {
         if (!portraitTopBar || !portraitTopBar.IsValid()) {
             portraitTopBar = hud.FindChildTraverse("TopBar");
             cachedPlayers = [];
@@ -226,7 +226,7 @@ var killStreakEditor = (function () {
         if (!portraitTopBar || !portraitTopBar.IsValid()) return;
         var noneMode = hud.BHasClass("KillStreakAnim_none");
         var watchClasses = noneMode || !!activeCustomColor;
-        var stale = playerRescanTicks <= 0 || !cachedPlayers.length || cachedPlayers.some(function (p) { return !p.IsValid(); });
+        var stale = !periodic || !!activeCustomColor || playerRescanTicks <= 0 || !cachedPlayers.length || cachedPlayers.some(function (p) { return !p.IsValid(); });
         if (stale) {
             cachedPlayers = portraitTopBar.FindChildrenWithClassTraverse("HemlockKillStreakPlayer");
             playerRescanTicks = cachedPlayers.length >= 12 ? 5 : 2;
@@ -243,7 +243,9 @@ var killStreakEditor = (function () {
                 });
             }
             syncPortrait(hud, player);
-            syncCustomPlayerTint(player);
+            // Repaint rebuilt children even if the player itself kept its classes.
+            if (!periodic || !tintedPlayers.has(player) || player.BHasClass("KillStreak") ||
+                player.BHasClass("TriggerKillStreak")) syncCustomPlayerTint(player);
         });
     }
 
@@ -498,16 +500,17 @@ var killStreakEditor = (function () {
 
     function start() {
         var hud = $.GetContextPanel();
-        settingsStore.watch(hud, [syncKey, sharedKey, animKey, presetKey, "killstreak.colorMode", "killstreak.hue"], function () {
-            var settings = load(hud);
-            settings.preset = sharedPreset(hud) || settings.preset;
-            applyToHud(hud, settings);
-        });
-        // Existing players update on class changes. This scan catches rebuilt portraits and new players.
-        settingsStore.pollWhileEnabled(hud, [animKey], 1, function () {
-            if (!hud.BHasClass("KillStreakAnim_none")) return false;
-            syncPortraits(hud);
-            return true;
+        var keys = [syncKey, sharedKey, animKey, presetKey, "killstreak.colorMode", "killstreak.hue"];
+        settingsStore.pollWhileEnabled(hud, keys, 1, function (panel, changed) {
+            if (changed) {
+                var settings = load(panel);
+                settings.preset = sharedPreset(panel) || settings.preset;
+                applyToHud(panel, settings);
+            } else {
+                syncPortraits(panel, true);
+            }
+            // Presets follow CSS automatically. Custom HEX needs late player panels too.
+            return !!activeCustomColor || panel.BHasClass("KillStreakAnim_none");
         });
     }
 

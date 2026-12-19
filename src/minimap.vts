@@ -360,7 +360,7 @@ var minimapLayout = (function () {
     }
 
     var markerScales = new WeakMap();
-    var markerImages = ["MainImage", "BackgroundImage", "DeathImage", "FrogImage", "LocalSpecularImage", "EnemyHealthRing"];
+    var markerImages = ["MainImage", "BackgroundImage", "DeathImage", "FrogImage", "LocalSpecularImage", "EnemyHealthRing", "HemlockIdolAnchor"];
     function sizeHeroMarker(marker, scale) {
         if (!marker.BHasClass("map_button")) return;
         // Scale the HP artwork with the portrait, never the positioned marker.
