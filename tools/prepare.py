@@ -59,7 +59,7 @@ MENU_SCRIPTS = ('settings-launcher',)
 SCRIPTS = (*POPUP_SCRIPTS, *MENU_SCRIPTS, VIDEO_SETTINGS_SCRIPT, 'party-lane')
 UNIT_STATUS_LAYOUT = 'unit_status_overlay_v2'
 MOD_STYLES = ('settings-overlay', 'classic-ability-bars', 'reload-effect', 'reticle-icons', 'killstreak', 'farm-spawn-alerts',
-              'reticle-color-picker', 'aspect-hud', 'aspect-quickbuy', 'aspect-shop', 'party-lane', 'simple-enemy-healthbar')
+              'reticle-color-picker', 'aspect-hud', 'aspect-quickbuy', 'aspect-shop', 'party-lane', 'simple-enemy-healthbar', 'objective-protection')
 MOD_IMAGES = ('hemlock_health_ring.svg', 'hemlock_health_rect.svg', 'hemlock_health_bars.svg',
               'hemlock_health_blocks.svg', 'hemlock_health_pill.svg')
 RELOAD_EFFECT_STYLE = 's2r://panorama/styles/reload-effect.vcss'
@@ -176,6 +176,16 @@ def patch_gun(layout):
         'gun HUD root',
     )
 
+def patch_objective_health(layout):
+    root = ET.fromstring(layout)
+    panel = root.find('./Panel[@class="objective"]')
+    if panel is None or panel.find('./Panel[@id="BackdoorProtection"]') is None:
+        raise ValueError('Stock objective protection layout changed')
+    return replace_once(layout, '</styles>',
+                        '<include src="s2r://panorama/styles/objective-protection.vcss" />\n</styles>',
+                        'objective health styles')
+
+
 def patch_unit_status(layout):
     root = ET.fromstring(layout)
     if root.find('scripts') is not None:
@@ -267,13 +277,21 @@ def patch_classic_bar(layout, name):
 
 def patch_minimap(layout):
     layout = include_overlay_style(layout)
-    # Scale the carrier badge with the portrait without overriding its native pulse.
+    # Keep Tab compensation separate from the native urn animation.
     idol = '<Panel id="HeldIdolImage" class="held_idol_image" />'
     layout = replace_once(layout, idol,
                           '<Panel id="HemlockIdolAnchor" hittest="false" hittestchildren="false">'
                           + idol + '</Panel>', 'minimap carrier badge')
     player = '<Panel id="LocalSpecularImage" />'
     layout = replace_once(layout, player, player + '\n' + fragment('enemy-health.xml'), 'minimap player ring')
+    # Keep the marker and urn at native size. Only scale the portrait layers.
+    start = layout.index('<snippet name="MinimapPlayerSnippet">')
+    end = layout.index('</snippet>', start)
+    snippet = layout[start:end]
+    for layer in ('MainImage', 'BackgroundImage', 'DeathImage', 'FrogImage', 'LocalSpecularImage', 'EnemyHealthRing'):
+        token = f'id="{layer}"'
+        snippet = replace_once(snippet, token, token + ' class="HemlockPortrait"', layer)
+    layout = layout[:start] + snippet + layout[end:]
     anchor = '<Panel class="HudMinimap" hittest="true">'
     return replace_once(layout, anchor, anchor + '\n' + fragment('rune-timers.xml'), 'minimap root')
 
@@ -479,6 +497,9 @@ def main():
             SHOP_TOOLTIP_LAYOUT,
         ),
         'popups/popup_settings.xml': patch_settings(args.settings.read_text(encoding='utf-8-sig')),
+        'hud_objective_health.xml': patch_objective_health(
+            (args.classic_bars_stock / 'hud_objective_health.xml').read_text(encoding='utf-8-sig'),
+        ),
         f'{UNIT_STATUS_LAYOUT}.xml': patch_unit_status(
             (args.classic_bars_stock / f'{UNIT_STATUS_LAYOUT}.xml').read_text(encoding='utf-8-sig'),
         ),

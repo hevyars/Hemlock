@@ -71,24 +71,13 @@
     border: 2px solid colorEnemy;
 }
 
-/* The native 32px badge has a fixed offset. Keep the 1.1x pulse inside
-   the portrait and counter-rotate the entire anchor on inverted maps. */
+/* Let Deadlock position and rotate the urn inside the Tab scaling anchor. */
 #HemlockIdolAnchor {
     width: 100%;
     height: 100%;
     align: center center;
     z-index: 98;
     overflow: noclip;
-}
-.invert_map #HemlockIdolAnchor { transform: rotateZ(180deg); }
-#HemlockIdolAnchor #HeldIdolImage {
-    width: 56%;
-    height: 56%;
-    align: right bottom;
-    margin-right: 4%;
-    margin-bottom: 4%;
-    transform: none;
-    background-size: 100% 100%;
 }
 
 /* Fit the native 24 x 26 skull inside the circular marker without cropping. */
@@ -131,6 +120,11 @@
     opacity: 0;
     wash-color: #49f879;
     clip: radial(50% 50%, 0deg, 359.99deg);
+}
+
+.HudSettingsRoot.HemlockObjectiveTint #team_friendly_container .is_titan .patron_fake_1 {
+    background-color: black;
+    opacity: 1;
 }
 
 /* Vertical offsets are set directly on the native ability panels. */
@@ -290,16 +284,16 @@
 .LocalIconSize90 .map_button.player.localplayer { pre-transform-scale2d: 0.9; }
 .LocalIconSize95 .map_button.player.localplayer { pre-transform-scale2d: 0.95; }
 
-.EnemyIconSize105 .map_button.player.enemy:not(.localplayer) { pre-transform-scale2d: 1.05; }
-.EnemyIconSize110 .map_button.player.enemy:not(.localplayer) { pre-transform-scale2d: 1.1; }
-.EnemyIconSize115 .map_button.player.enemy:not(.localplayer) { pre-transform-scale2d: 1.15; }
-.EnemyIconSize120 .map_button.player.enemy:not(.localplayer) { pre-transform-scale2d: 1.2; }
-.EnemyIconSize125 .map_button.player.enemy:not(.localplayer) { pre-transform-scale2d: 1.25; }
-.EnemyIconSize130 .map_button.player.enemy:not(.localplayer) { pre-transform-scale2d: 1.3; }
-.EnemyIconSize135 .map_button.player.enemy:not(.localplayer) { pre-transform-scale2d: 1.35; }
-.EnemyIconSize140 .map_button.player.enemy:not(.localplayer) { pre-transform-scale2d: 1.4; }
-.EnemyIconSize145 .map_button.player.enemy:not(.localplayer) { pre-transform-scale2d: 1.45; }
-.EnemyIconSize150 .map_button.player.enemy:not(.localplayer) { pre-transform-scale2d: 1.5; }
+.EnemyIconSize105 .map_button.player.enemy:not(.localplayer) > .HemlockPortrait { pre-transform-scale2d: 1.05; }
+.EnemyIconSize110 .map_button.player.enemy:not(.localplayer) > .HemlockPortrait { pre-transform-scale2d: 1.1; }
+.EnemyIconSize115 .map_button.player.enemy:not(.localplayer) > .HemlockPortrait { pre-transform-scale2d: 1.15; }
+.EnemyIconSize120 .map_button.player.enemy:not(.localplayer) > .HemlockPortrait { pre-transform-scale2d: 1.2; }
+.EnemyIconSize125 .map_button.player.enemy:not(.localplayer) > .HemlockPortrait { pre-transform-scale2d: 1.25; }
+.EnemyIconSize130 .map_button.player.enemy:not(.localplayer) > .HemlockPortrait { pre-transform-scale2d: 1.3; }
+.EnemyIconSize135 .map_button.player.enemy:not(.localplayer) > .HemlockPortrait { pre-transform-scale2d: 1.35; }
+.EnemyIconSize140 .map_button.player.enemy:not(.localplayer) > .HemlockPortrait { pre-transform-scale2d: 1.4; }
+.EnemyIconSize145 .map_button.player.enemy:not(.localplayer) > .HemlockPortrait { pre-transform-scale2d: 1.45; }
+.EnemyIconSize150 .map_button.player.enemy:not(.localplayer) > .HemlockPortrait { pre-transform-scale2d: 1.5; }
 
 .ShowMinimapMidBossTimer .map_button.mid_boss #NextSpawnTimer .midboss_timer { opacity: 0; }
 .HudSettingsRoot #RejuvenatorCharges > #RejuvenatorTimer:not(.has_rejuv) { opacity: 0; }

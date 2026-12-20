@@ -32,7 +32,7 @@ PICKER_MARKERS = {
     'hemlock_hue_marker_png': (4, 12),
     'hemlock_shade_marker_png': (6, 6),
 }
-LAYOUTS = ('hud_escape_menu', 'hud', 'hud_minimap', TOP_BAR_LAYOUT, TOP_BAR_PLAYER_LAYOUT, HERO_BADGE_LAYOUT,
+LAYOUTS = ('hud_escape_menu', 'hud', 'hud_minimap', 'hud_objective_health', TOP_BAR_LAYOUT, TOP_BAR_PLAYER_LAYOUT, HERO_BADGE_LAYOUT,
            DATA_FEED_INFO_LAYOUT, GAME_ANNOUNCEMENTS_LAYOUT, COLOR_PICKER_LAYOUT, SHOP_LAYOUT,
            SHOP_FILTERED_LAYOUT, SHOP_RECOMMENDED_LAYOUT, SHOP_MOD_VIEW_LAYOUT, SHOP_TOOLTIP_LAYOUT,
            *ITEM_LAYOUTS, *SWAP_STYLE_LAYOUTS, 'citadel_party', 'popups/popup_join_or_create_party',
@@ -173,8 +173,24 @@ HUD_CLASSES = {
         'ShowRiftTimerToggle', 'HideItemGridToggle', 'AutoPartyLaneToggle', 'HideReloadRingToggle',
         'HpStyleButton', 'HpStyleName', 'HpStyleList', 'HpBarsPreview', 'HpBlocksPreview',
         'HpSolidPreview', 'SettingsTitleCredit', 'CustomReticleColorEditor',
+        'HemlockPortrait', 'HemlockIdolAnchor', 'HemlockObjectiveTint',
+        'EnemyHealthRing', 'EnemyHealthTrack', 'EnemyHealthArc',
+        'HideoutTestingToolsEnabled', 'SettingsResetButton', 'SettingsPopupShade',
+        'CrosshairItemRow', 'CrosshairPassiveItems', 'CrosshairActiveItems',
+        'HideCrosshairItemRow', 'HideCrosshairPassiveItems', 'HideCrosshairActiveItems',
+        'KillStreakColorDismiss', 'PreviewCriticalHitButton', 'KillStreakCustomColor',
     ))},
 }
+
+# Alias both the JS prefix and each matching CSS selector. Generated class
+# names must still resolve when Panorama appends the selected value at runtime.
+for prefix, alias in (
+    ('KillStreakColor_', 'hk_'), ('HemlockReloadColor_', 'hr_'),
+    ('HemlockStatusIconColor_', 'hs_'), ('LocalIconSize', 'hl_'), ('EnemyIconSize', 'he_'),
+):
+    HUD_CLASSES[prefix] = alias
+    for suffix in ('white', *range(0, 360, 5)):
+        HUD_CLASSES[f'{prefix}{suffix}'] = f'{alias}{suffix}'
 
 
 HUD_ORIGINAL = {short: name for name, short in HUD_CLASSES.items()}

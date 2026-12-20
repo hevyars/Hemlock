@@ -360,22 +360,34 @@ var minimapLayout = (function () {
     }
 
     var markerScales = new WeakMap();
+    var zoomedMarkers = new WeakSet();
+    var enemyPortraitScale = 1;
     var markerImages = ["MainImage", "BackgroundImage", "DeathImage", "FrogImage", "LocalSpecularImage", "EnemyHealthRing", "HemlockIdolAnchor"];
     function sizeHeroMarker(marker, scale) {
+        // At normal zoom only previously scaled markers need their layers reset.
+        var zoomed = scale && scale !== 1;
+        if (!zoomed && !zoomedMarkers.has(marker)) return;
         if (!marker.BHasClass("map_button")) return;
         // Scale the HP artwork with the portrait, never the positioned marker.
         // Deadlock counter-rotates .button_image via transform on inverted maps.
         // Keep Tab scaling independent and release the override at normal size.
-        var zoom = scale && scale !== 1 ? String(scale) : null;
+        var tabScale = zoomed ? String(scale) : null;
+        var portraitScale = zoomed && marker.BHasClass("enemy") && !marker.BHasClass("localplayer")
+            ? String(scale * enemyPortraitScale) : tabScale;
         markerImages.forEach(function (id) {
             var image = ringChild(marker, id);
             if (!image) return;
+            // Inline Tab compensation overrides the portrait CSS, so combine
+            // both scales here. The urn only follows the map's Tab zoom.
+            var zoom = id === "HemlockIdolAnchor" ? tabScale : portraitScale;
             // A marker can retain its identity while Panorama replaces its children.
             if ((markerScales.get(image) || null) === zoom) return;
             image.style.preTransformScale2d = zoom;
             if (zoom) markerScales.set(image, zoom);
             else markerScales.delete(image);
         });
+        if (zoomed) zoomedMarkers.add(marker);
+        else zoomedMarkers.delete(marker);
     }
 
     function syncHeroScale(hud, scale) {
@@ -388,9 +400,7 @@ var minimapLayout = (function () {
 
     var heroScale = 1;
     var hintHeights = new WeakMap();
-    // Keep the map laid out at the maximum supported size, independent of the Tab Zoom slider.
-    // Tab only changes the final visual scale (never above 1), so the native
-    // canvas and entity positions do not need a new layout on either key edge.
+    // Cache corner geometry across native scale changes and targeting.
     var highResGeometry = new WeakMap();
     var targetingViews = new WeakMap();
 
@@ -498,11 +508,7 @@ var minimapLayout = (function () {
         var open = scoreboardOpen(map);
         var tab = open && settings.tabZoomEnabled && settings.tabZoom > settings.size;
         var previous = map.GetAttributeString("MinimapLayoutScale", "100%");
-        // The slider must never resize the native canvas: even while Tab is
-        // closed this triggers a delayed native marker-coordinate update.
-        // Pre-render at the control maximum and only adjust the visual scale.
         var renderScale = maxTabZoom / 100;
-        var layout = (renderScale * 100).toFixed(3) + "%";
         var sx = (map.actualuiscale_x || px) / px;
         var sy = (map.actualuiscale_y || py) / py;
         var hints = open && cachedChild(hud, map, "minimap_hints");
@@ -534,12 +540,21 @@ var minimapLayout = (function () {
         }
         if (!g || g.key !== key) return;
         var target = tab ? g.zoom : g.normal;
-        var visualScale = Math.min(1, target.scale / renderScale);
+        // While drawing, scale the entire native layout together. Preserve
+        // the stock frame, padding and clipping bounds at every zoom level.
+        var layout = ((open ? target.scale : renderScale) * 100).toFixed(3) + "%";
+        var visualScale = open ? 1 : Math.min(1, target.scale / renderScale);
         var visual = visualScale.toFixed(6);
-        var left = g.x + g.w / 2 + (g.cx - g.w / 2) * visualScale;
-        var top = g.y + g.h / 2 + (g.cy - g.h / 2) * visualScale;
-        var translation = "translate3d(" + (Math.round(target.rect.left - left) / px).toFixed(3) +
-            "px, " + (Math.round(target.rect.top - top) / py).toFixed(3) + "px, 0px)";
+        var dx = target.x;
+        var dy = target.y;
+        if (!open) {
+            // The high-resolution preview scales around the panel center.
+            var left = g.x + g.w / 2 + (g.cx - g.w / 2) * visualScale;
+            var top = g.y + g.h / 2 + (g.cy - g.h / 2) * visualScale;
+            dx = Math.round(target.rect.left - left) / px;
+            dy = Math.round(target.rect.top - top) / py;
+        }
+        var translation = "translate3d(" + dx.toFixed(3) + "px, " + dy.toFixed(3) + "px, 0px)";
         if (measured && map.IsSizeValid() && container.IsSizeValid()) positionHints(map, container, hints, hintsSpace, target);
         applyHealthShift(hud, map, target.scale, target.rect, settings, swapped, false);
         var nextScale = tab ? Math.min(1, settings.size / (target.scale * 100)) : 1;
@@ -660,6 +675,7 @@ var minimapLayout = (function () {
         var midBossEnabled = midBossTimerEnabled(hud);
         applyIconSize(hud, "LocalIconSize", settings.localIconSize);
         applyIconSize(hud, "EnemyIconSize", settings.enemyIconSize);
+        enemyPortraitScale = settings.enemyIconSize / 100;
         var midBossChanged = hud.BHasClass("ShowMinimapMidBossTimer") !== midBossEnabled;
         if (midBossChanged) hud.SetHasClass("ShowMinimapMidBossTimer", midBossEnabled);
         var swapped = typeof swapItemsAndMap !== "undefined" && swapItemsAndMap.isEnabled(hud);

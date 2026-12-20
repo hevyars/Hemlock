@@ -1,0 +1,22 @@
+/* Position the shield inside the objective's own layout. Leave the Patron alone. */
+.objective.is_tier2 #BackdoorProtection {
+    vertical-align: top;
+    margin-top: 76px;
+}
+.objective.is_tier2.is_active {
+    height: 98px;
+}
+.objective.is_tier2 #unit_data {
+    height: 75px;
+}
+.objective.is_shield_generator.is_active,
+#shield_gen_container .objective.is_shield_generator.is_active {
+    height: 73px;
+}
+.objective.is_shield_generator #unit_data {
+    height: 50px;
+}
+.objective.is_shield_generator #BackdoorProtection {
+    vertical-align: top;
+    margin-top: 51px;
+}
