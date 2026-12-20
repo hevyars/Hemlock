@@ -84,7 +84,7 @@ function startSimpleEnemyHealthbarUnit() {
     function acceptsStyle(includeCreepsAndTowers) {
         var onTeam = false, player = false, minion = false, neutral = false, tower = false;
         for (var panel = status; panel && panel.IsValid(); panel = panel.GetParent()) {
-            if (panel.BHasClass("neutral_vault") || panel.BHasClass("midboss") ||
+            if (panel.BHasClass("neutral_vault") || panel.BHasClass("midboss") || panel.BHasClass("chesspiece") ||
                 panel.BHasClass("boss_tier3") || panel.BHasClass("sentry")) return false;
             tower = tower || panel.BHasClass("boss_tier1") || panel.BHasClass("boss_tier2") ||
                 panel.BHasClass("boss_barracks") || panel.BHasClass("building");
@@ -148,7 +148,6 @@ function startSimpleEnemyHealthbarUnit() {
     var requestedStyle = null;
     var includeCreeps = false;
     var applying = false;
-    var readyShown = false;
     var pendingTimer = null;
     var timedOut = false;
     function revealReady(fallback) {
@@ -157,33 +156,35 @@ function startSimpleEnemyHealthbarUnit() {
             pendingTimer = null;
         }
         timedOut = fallback === true;
-        if (readyShown || !windowPanel.IsValid()) return;
-        readyShown = true;
-        windowPanel.AddClass("HemlockHpReady");
+        if (windowPanel.IsValid() && !windowPanel.BHasClass("HemlockHpReady"))
+            windowPanel.AddClass("HemlockHpReady");
     }
-    function hidePending() {
-        // Fall back to the native bar once per unresolved period, including pooled units.
-        if (timedOut) return;
-        if (pendingTimer === null) pendingTimer = $.Schedule(0.5, function () {
+    function waitForUnit() {
+        // Hero-only mode still needs a team and unit type before styling.
+        if (pendingTimer !== null) return;
+        pendingTimer = $.Schedule(0.5, function () {
             pendingTimer = null;
-            revealReady(true);
+            timedOut = true;
+            refreshStyle();
         });
-        if (!readyShown || !windowPanel.IsValid()) return;
-        readyShown = false;
-        windowPanel.RemoveClass("HemlockHpReady");
+        if (windowPanel.IsValid() && windowPanel.BHasClass("HemlockHpReady"))
+            windowPanel.RemoveClass("HemlockHpReady");
     }
     function refreshStyle() {
         if (applying || !requestedStyle || !root.IsValid() || !status.IsValid()) return;
-        if (requestedStyle === "0" && !activeStyle && !windowPanel.BHasClass("HemlockStyledUnit")) {
-            revealReady();
-            return;
-        }
         applying = true;
         try {
             var accepted = requestedStyle === "0" ? false : acceptsStyle(includeCreeps);
+            // A pooled bar may sit unassigned for seconds before a camp appears.
+            // With creeps enabled, prepare it before its first visible frame.
+            // Explicit exclusions from acceptsStyle always take precedence.
+            if (accepted === null && includeCreeps) accepted = true;
+            if (accepted === null && !timedOut) {
+                waitForUnit();
+                return;
+            }
             apply(accepted ? requestedStyle : "0");
-            if (accepted !== null) revealReady();
-            else hidePending();
+            revealReady(accepted === null);
         } finally {
             applying = false;
         }
@@ -198,6 +199,8 @@ function startSimpleEnemyHealthbarUnit() {
             refreshStyle();
         }
     });
+    // The engine can reset the bar's classes independently of UnitStatus.
+    $.RegisterEventHandler("StyleClassesChanged", root, refreshStyle);
     for (var watched = status; watched && watched.IsValid(); watched = watched.GetParent()) {
         $.RegisterEventHandler("StyleClassesChanged", watched, refreshStyle);
     }
@@ -213,7 +216,7 @@ function startSimpleEnemyHealthbarUnit() {
         if (!windowPanel.IsValid()) return;
         if (requestedStyle === null) {
             $.DispatchEvent("ClientUI_FireOutput", "hemlock:simpleHpQuery");
-            revealReady();
+            if (requestedStyle === null) revealReady();
         }
     });
 }

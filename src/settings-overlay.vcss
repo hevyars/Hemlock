@@ -133,6 +133,11 @@
     clip: radial(50% 50%, 0deg, 359.99deg);
 }
 
+.HudSettingsRoot.HemlockObjectiveTint .is_titan .patron_fake_1 {
+    background-color: black;
+    opacity: 1;
+}
+
 /* Vertical offsets are set directly on the native ability panels. */
 .HudSettingsRoot.HemlockCompactAbilities #hud_signature .ability_container #button_container {
     horizontal-align: center;

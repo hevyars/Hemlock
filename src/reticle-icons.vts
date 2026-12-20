@@ -56,6 +56,8 @@ function startReticleColors() {
     var baseMap;
     var soulHud;
     var baseImages = [];
+    var objectiveHud;
+    var objectiveFills = [];
     var healthBarBackerTint;
     var healthBarFillTint;
     var healthFill;
@@ -496,6 +498,7 @@ function startReticleColors() {
     function readColors() {
         var shared = sharedReticleColor(hud);
         baseTint = shared && reticleFixedColor(shared);
+        hud.SetHasClass("HemlockObjectiveTint", !!baseTint);
         var nextStatus = settingsStore.get(hud, statusIconColorEnabledKey, false)
             ? settingsStore.get(hud, statusIconColorKey, "stock") : "stock";
         var nextReload = settingsStore.get(hud, reloadColorEnabledKey, false)
@@ -572,11 +575,42 @@ function startReticleColors() {
         baseImages = images;
     }
 
+    function repaintObjectiveHealth() {
+        var fills = [];
+        if (baseTint) {
+            objectiveHud = cachedNode(objectiveHud, hud, "objectives_health_friendly");
+            // Both teams and neutral objectives share this HUD. Each objective
+            // can also have a shield progress bar, which keeps its own color.
+            if (objectiveHud) {
+                objectiveHud.FindChildrenWithClassTraverse("objective").forEach(function (objective) {
+                    var bar = objective.FindChildTraverse("healthbar_progress");
+                    var fill = bar && bar.FindChildrenWithClassTraverse("ProgressBarLeft")[0];
+                    if (fill) fills.push(fill);
+                    // The Patron's other phase uses a textured panel, not a progress bar.
+                    if (objective.BHasClass("is_titan")) {
+                        objective.FindChildrenWithClassTraverse("fakeHealthbar").forEach(function (phase) {
+                            fills.push(phase);
+                        });
+                    }
+                });
+            }
+        }
+        objectiveFills.forEach(function (fill, index) {
+            if (fill !== fills[index])
+                applyInlineStyle("objectiveHealth" + index, null, "washColor", null, null);
+        });
+        fills.forEach(function (fill, index) {
+            applyInlineStyle("objectiveHealth" + index, fill, "washColor", baseTint, null);
+        });
+        objectiveFills = fills;
+    }
+
     function update(panel, settingsChanged) {
         if (settingsChanged) readColors();
         if (baseTint || settingsChanged) {
             repaintBaseMarkers();
             repaintSouls();
+            repaintObjectiveHealth();
         }
 
         if (statusTint || reloadTint) {

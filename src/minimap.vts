@@ -388,9 +388,7 @@ var minimapLayout = (function () {
 
     var heroScale = 1;
     var hintHeights = new WeakMap();
-    // Keep the map laid out at the maximum supported size, independent of the Tab Zoom slider.
-    // Tab only changes the final visual scale (never above 1), so the native
-    // canvas and entity positions do not need a new layout on either key edge.
+    // Cache corner geometry across native scale changes and targeting.
     var highResGeometry = new WeakMap();
     var targetingViews = new WeakMap();
 
@@ -498,11 +496,7 @@ var minimapLayout = (function () {
         var open = scoreboardOpen(map);
         var tab = open && settings.tabZoomEnabled && settings.tabZoom > settings.size;
         var previous = map.GetAttributeString("MinimapLayoutScale", "100%");
-        // The slider must never resize the native canvas: even while Tab is
-        // closed this triggers a delayed native marker-coordinate update.
-        // Pre-render at the control maximum and only adjust the visual scale.
         var renderScale = maxTabZoom / 100;
-        var layout = (renderScale * 100).toFixed(3) + "%";
         var sx = (map.actualuiscale_x || px) / px;
         var sy = (map.actualuiscale_y || py) / py;
         var hints = open && cachedChild(hud, map, "minimap_hints");
@@ -534,12 +528,21 @@ var minimapLayout = (function () {
         }
         if (!g || g.key !== key) return;
         var target = tab ? g.zoom : g.normal;
-        var visualScale = Math.min(1, target.scale / renderScale);
+        // While drawing, scale the entire native layout together. Preserve
+        // the stock frame, padding and clipping bounds at every zoom level.
+        var layout = ((open ? target.scale : renderScale) * 100).toFixed(3) + "%";
+        var visualScale = open ? 1 : Math.min(1, target.scale / renderScale);
         var visual = visualScale.toFixed(6);
-        var left = g.x + g.w / 2 + (g.cx - g.w / 2) * visualScale;
-        var top = g.y + g.h / 2 + (g.cy - g.h / 2) * visualScale;
-        var translation = "translate3d(" + (Math.round(target.rect.left - left) / px).toFixed(3) +
-            "px, " + (Math.round(target.rect.top - top) / py).toFixed(3) + "px, 0px)";
+        var dx = target.x;
+        var dy = target.y;
+        if (!open) {
+            // The high-resolution preview scales around the panel center.
+            var left = g.x + g.w / 2 + (g.cx - g.w / 2) * visualScale;
+            var top = g.y + g.h / 2 + (g.cy - g.h / 2) * visualScale;
+            dx = Math.round(target.rect.left - left) / px;
+            dy = Math.round(target.rect.top - top) / py;
+        }
+        var translation = "translate3d(" + dx.toFixed(3) + "px, " + dy.toFixed(3) + "px, 0px)";
         if (measured && map.IsSizeValid() && container.IsSizeValid()) positionHints(map, container, hints, hintsSpace, target);
         applyHealthShift(hud, map, target.scale, target.rect, settings, swapped, false);
         var nextScale = tab ? Math.min(1, settings.size / (target.scale * 100)) : 1;
