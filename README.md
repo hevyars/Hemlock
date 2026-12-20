@@ -42,7 +42,8 @@ For a smaller VPK, install Node.js and place the Terser browser bundle at `build
 
 Hemlock is an unofficial community mod. Deadlock and its original assets belong to Valve.
 
-- Thanks to Predi for the idea of bringing back classic ability progress bars. [Old Abilities Progress Bars (Legacy Durations)](https://gamebanana.com/mods/658996)
-- Thanks to Bezna for the 4:3 setting idea. [4:3/4x3 Ratio in Video Settings](https://gamebanana.com/mods/682834)
-- Thanks to bonclide for the Unstable Rift timer idea. [Top Bar Plus](https://gamebanana.com/mods/623518)
+- Thanks to Predi for implementing classic progress bars in the new game client. [Old Abilities Progress Bars (Legacy Durations)](https://gamebanana.com/mods/658996)
+- Thanks to Bezna for implementing the 4:3 option in the settings menu. [4:3/4x3 Ratio in Video Settings](https://gamebanana.com/mods/682834)
+- Thanks to Hanturaya for implementing active and passive items. [Always Show Passive Items and Actives Icons](https://gamebanana.com/mods/601444)
+- Thanks to bonclide for the Unstable Rift timer. [Top Bar Plus](https://gamebanana.com/mods/623518)
 - [Third-party notices](THIRD_PARTY_NOTICES.md)
