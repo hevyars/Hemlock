@@ -300,6 +300,7 @@ var killStreakEditor = (function () {
             var active = shared || list.indexOf(preset) !== -1 ? preset : "stock";
             var label = !shared && config.labelForValue && config.labelForValue(preset);
             $(config.valueId).text = shared ? "synced" : (label || colorNames[active]);
+            selected = label ? "custom" : active;
             if (!currentSwatch || !currentSwatch.IsValid()) {
                 var picker = $(config.pickerId);
                 currentSwatch = makeSwatch(picker);
@@ -309,7 +310,6 @@ var killStreakEditor = (function () {
                 arrow.hittest = false;
             }
             paintSwatch(currentSwatch, preset);
-            selected = label ? "custom" : active;
         }
 
         function closeMenu() {
@@ -365,7 +365,9 @@ var killStreakEditor = (function () {
 
         function placeMenu() {
             var picker = $(config.pickerId);
-            if (!placeSettingsPopup($(config.menuId), picker, menuHeight, 32)) return false;
+            var height = config.staticHeight || menuHeight;
+            if (!placeSettingsPopup($(config.menuId), picker, height, 32)) return false;
+            if (config.staticHeight) return true;
             buildOptions();
             if (config.hideDefault) return true;
             // Snap the start of DEFAULT to a physical pixel, even at fractional UI scales.

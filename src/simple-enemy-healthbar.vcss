@@ -116,28 +116,6 @@
     opacity-mask: url("s2r://panorama/images/hemlock_health_pill.vsvg");
     overflow: clip;
 }
-.HemlockStyledUnit #UnitStatus.HemlockSimpleEnemyHP.HpBlocks {
-    width: 128px;
-}
-.HemlockStyledUnit #UnitHealthbar.HemlockSimpleEnemyHP.HpBlocks {
-    width: 128px; height: 11px;
-    background-color: transparent;
-}
-.HemlockStyledUnit #UnitStatus.HemlockSimpleEnemyHP.HpBars {
-    width: 94px;
-}
-.HemlockStyledUnit #UnitHealthbar.HemlockSimpleEnemyHP.HpBars {
-    width: 94px; height: 11px;
-    background-color: #111111CC;
-    opacity-mask: url("s2r://panorama/images/hemlock_health_bars.vsvg");
-}
-.HemlockStyledUnit #UnitHealthbar.HemlockSimpleEnemyHP.HpBars #UnitHealthbarInner {
-    background-color: #111111CC;
-    opacity-mask: url("s2r://panorama/images/hemlock_health_bars.vsvg");
-}
-.HemlockStyledUnit #UnitHealthbar.HemlockSimpleEnemyHP.HpBars #unit_healthbar_lagging {
-    background-color: #ff431c;
-}
 /* Use hero geometry for custom tower bars and their numeric labels. */
 .boss_tier1 #UnitStatus.HemlockSimpleEnemyHP,
 .boss_tier2 #UnitStatus.HemlockSimpleEnemyHP,
@@ -149,31 +127,10 @@
 .building #UnitHealthbarValue.HemlockSimpleEnemyHP {
     ui-scale: 100%;
 }
-.HemlockStyledUnit #UnitHealthbar.HemlockSimpleEnemyHP.HpBlocks #UnitHealthbarInner,
-.HemlockStyledUnit #UnitHealthbar.HemlockSimpleEnemyHP.HpBlocks #UnitHealthbarInner .HealthAmount {
-    background-color: transparent;
-    background-image: none;
-    overflow: clip;
-}
-.HemlockBlockRow {
-    width: 128px; height: 11px; align: left center;
-    opacity-mask: url("s2r://panorama/images/hemlock_health_blocks.vsvg");
-    background-color: #ff431c;
-}
-.friend .HemlockBlockRow { background-color: #ffefd7; }
-.team_neutral .HemlockBlockRow { background-color: #5befb5; }
-#unit_healthbar_delta .HemlockBlockRow { background-color: #ffda38; }
-.friend #unit_healthbar_delta .HemlockBlockRow { background-color: #cc340a; }
-.HemlockBlockRow.HemlockEmptyRow { z-index: 0; background-color: #111111CC; }
-
 /* Preserve Deadlock's warm ally color across all presets. */
 .friend #UnitHealthbar.HemlockSimpleEnemyHP #unit_healthbar_lagging,
-.friend #UnitHealthbar.HemlockSimpleEnemyHP.HpThin #unit_healthbar_lagging,
-.friend #UnitHealthbar.HemlockSimpleEnemyHP.HpBars #unit_healthbar_lagging {
+.friend #UnitHealthbar.HemlockSimpleEnemyHP.HpThin #unit_healthbar_lagging {
     background-color: #ffefd7;
-}
-.team_neutral #UnitHealthbar.HemlockSimpleEnemyHP.HpBars #unit_healthbar_lagging {
-    background-color: #5befb5;
 }
 .friend #UnitHealthbar.HemlockSimpleEnemyHP #unit_healthbar_delta {
     background-color: #cc340a;

@@ -491,8 +491,7 @@ function selectSettingsSection(name) {
 }
 
 function updateSettingsPage(shell) {
-    if (currentSection(shell) === "Markers") hitMarkerEditor.anchorSample();
-    else hitMarkerEditor.setCriticalPreview(false);
+    if (currentSection(shell) !== "Markers") hitMarkerEditor.setCriticalPreview(false);
     clampWindowAfterLayout();
 }
 
@@ -788,14 +787,18 @@ function resetSettings() {
             break;
         case "Health":
             settingsStore.set(menu, {
-                [healthBarColorEnabledKey]: false, [healthBarFillKey]: false, [healthBarColorKey]: "stock"
+                [healthBarColorEnabledKey]: false, [healthBarFillKey]: false, [healthBarColorKey]: "stock",
+                [enemyHpColorEnabledKey]: false, [enemyHpColorKey]: "stock",
+                [simpleEnemyHealthbarKey]: false, [enemyCreepHpKey]: false, [enemyHpStyleKey]: defaultEnemyHpStyle
             });
             syncHealthBarColor(menu);
-            settingsStore.set(menu, { [simpleEnemyHealthbarKey]: false, [enemyCreepHpKey]: false, [enemyHpStyleKey]: defaultEnemyHpStyle });
             syncSimpleEnemyHealthbar();
             break;
         case "Camera":
             clearToggle("AutoPartyLaneToggle", saveAutoPartyLane);
+            $("#DisablePlayButtonToggle").checked = false;
+            $("#DisableWatchButtonToggle").checked = false;
+            saveEscapeButtons();
             if (inTestingHideout(menu)) clearToggle("HideoutTestingToolsToggle", setHideoutTestingToolsVisible);
             settingsStore.set(menu, { [killStreakEditor.syncKey]: false, [killStreakEditor.sharedKey]: "135" });
             refreshColorControls(menu);
@@ -882,6 +885,8 @@ function syncSettingsOverlay(menu) {
     $("#HideInvestmentBarsToggle").checked = settingsStore.get($.GetContextPanel(), hideInvestmentBarsKey, false);
     $("#AlwaysShowPartyIconToggle").checked = settingsStore.get(menu, alwaysShowPartyIconKey, false);
     $("#AutoPartyLaneToggle").checked = settingsStore.get(menu, autoPartyLaneKey, false);
+    $("#DisablePlayButtonToggle").checked = settingsStore.get(menu, disablePlayButtonKey, false);
+    $("#DisableWatchButtonToggle").checked = settingsStore.get(menu, disableWatchButtonKey, false);
     var tools = $("#HideoutTestingToolsToggle");
     tools.enabled = inTestingHideout(menu);
     tools.checked = tools.enabled && settingsStore.get(menu, hideoutTestingToolsKey, false);
@@ -1301,17 +1306,29 @@ var customReticleColorEditor = (function () {
 
 function createReticleColorEditor(prefix, enabledKey, colorKey) {
     var pickerId = "#" + prefix + "Picker";
+    var enemyHp = prefix === "EnemyHpColor";
 
     function refreshLabel() {
-        editor.syncLabel(settingsStore.get($.GetContextPanel(), colorKey, "stock"));
+        var menu = $.GetContextPanel();
+        var useDefault = enemyHp && !settingsStore.get(menu, enabledKey, false);
+        editor.syncLabel(useDefault ? "stock" : settingsStore.get(menu, colorKey, "stock"));
     }
 
     function saveColor(value) {
         var menu = $.GetContextPanel();
-        if (!settingsStore.get(menu, enabledKey, false) || settingsStore.get(menu, colorKey, "stock") === value) return;
+        var enabled = settingsStore.get(menu, enabledKey, false);
+        if (enemyHp && killStreakEditor.sharedPreset(menu)) return;
+        if (!enabled && !enemyHp) return;
+        if (enabled && settingsStore.get(menu, colorKey, "stock") === value) return;
         cancelPendingReset();
-        settingsStore.set(menu, { [colorKey]: value });
+        var changes = { [colorKey]: value };
+        if (enemyHp && !enabled && value !== "stock") {
+            changes[enabledKey] = true;
+            $("#EnemyHpColorToggle").checked = true;
+        }
+        settingsStore.set(menu, changes);
         if (prefix === "StatusIconColor") tintStatusPreview(menu);
+        if (enemyHp) tintEnemyHpPreview(menu);
     }
 
     var editor = killStreakEditor.createColorDropdown({
@@ -1384,6 +1401,7 @@ function refreshColorControls(menu) {
     syncAbilityIconColor(menu);
     syncStatusIconColor(menu);
     syncHealthBarColor(menu);
+    syncEnemyHpColor(menu);
     syncReloadAppearance(menu);
     killStreakEditor.openMenu();
 }
@@ -1403,23 +1421,26 @@ var abilityIconColorEditor = createReticleColorEditor("AbilityIconColor", abilit
 var statusIconColorEditor = createReticleColorEditor("StatusIconColor", statusIconColorEnabledKey, statusIconColorKey);
 var reloadColorEditor = createReticleColorEditor("ReloadColor", reloadColorEnabledKey, reloadColorKey);
 var healthBarColorEditor = createReticleColorEditor("HealthBarColor", healthBarColorEnabledKey, healthBarColorKey);
+var hpStyleEditor = killStreakEditor.createColorDropdown({
+    pickerId: "#HpStylePicker", menuId: "#HpStyleList",
+    openClass: "HpStyleMenuOpen", staticHeight: 2 * 34
+});
+var enemyHpColorEditor = createReticleColorEditor("EnemyHpColor", enemyHpColorEnabledKey, enemyHpColorKey);
 
 function repositionOpenColorPopups() {
-    if ($("#SettingsOverlay").BHasClass("HpExpanded"))
-        placeSettingsPopup($("#HpStyleList"), $("#HpStyleButton"), 68, 68);
-        layoutHpStyleGrid(readEnemyHpStyle($.GetContextPanel()));
     killStreakEditor.repositionColorMenus();
     customReticleColorEditor.reposition();
 }
 
 function closeAllColorMenus() {
-    $("#SettingsOverlay").RemoveClass("HpExpanded");
     var closed = customReticleColorEditor.close();
     closed = sharedColorEditor.closeColorMenu() || closed;
     closed = killStreakEditor.closeColorMenu() || closed;
     closed = abilityIconColorEditor.closeColorMenu() || closed;
     closed = statusIconColorEditor.closeColorMenu() || closed;
     closed = healthBarColorEditor.closeColorMenu() || closed;
+    closed = hpStyleEditor.closeColorMenu() || closed;
+    closed = enemyHpColorEditor.closeColorMenu() || closed;
     return reloadColorEditor.closeColorMenu() || closed;
 }
 
@@ -1460,89 +1481,57 @@ function syncHealthBarColor(menu) {
     fill.enabled = $("#HealthBarColorToggle").checked;
 }
 
-function layoutHpStyleGrid(selected) {
-    var scale = $("#SettingsOverlay").actualuiscale_x || 1;
-    var totalPx = colorPopupPixels(scale);
-    var leftPx = Math.floor(totalPx / 2);
-    var rightPx = totalPx - leftPx;
-    var visibleIndex = 0;
-    enemyHpStyles.forEach(function (name) {
-        if (selected === name) return;
-        var card = $("#HpStyle" + name);
-        var col = visibleIndex % 2;
-        var row = Math.floor(visibleIndex / 2);
-        card.style.width = ((col === 0 ? leftPx : rightPx) / scale).toFixed(4) + "px";
-        card.style.position = ((col === 0 ? 0 : leftPx) / scale).toFixed(4) + "px " + (row * 34) + "px 0px";
-        visibleIndex += 1;
-    });
+function tintEnemyHpPreview(menu) {
+    $("#HpDemoFill").style.backgroundColor = readEnemyHpColor(menu);
 }
 
-function makeHealthPreviewRow(parent, pitch, count) {
-    var row = $.CreatePanel("Panel", parent, "");
-    row.hittest = false;
-    row.AddClass("HemlockBlockRow");
-    for (var i = 0; i < count; i++) {
-        var cell = $.CreatePanel("Panel", row, "");
-        cell.hittest = false;
-        cell.AddClass("HemlockHealthBlock");
-        cell.style.marginLeft = (i * pitch) + "px";
-    }
-    return row;
+function syncEnemyHpColor(menu) {
+    var shared = killStreakEditor.sharedPreset(menu);
+    var enabled = settingsStore.get(menu, enemyHpColorEnabledKey, false);
+    var toggle = $("#EnemyHpColorToggle");
+    toggle.enabled = !shared;
+    toggle.checked = !!shared || enabled;
+    var picker = $("#EnemyHpColorPicker");
+    picker.enabled = !shared && (enabled || settingsStore.get(menu, simpleEnemyHealthbarKey, false));
+    if (!picker.enabled) enemyHpColorEditor.closeColorMenu();
+    if (!enabled || shared) customReticleColorEditor.close(false, picker);
+    var color = enabled ? settingsStore.get(menu, enemyHpColorKey, "stock") : "stock";
+    enemyHpColorEditor.syncLabel(shared || color, !!shared);
+    tintEnemyHpPreview(menu);
+}
+
+function saveEnemyHpColor() {
+    cancelPendingReset();
+    var menu = $.GetContextPanel();
+    settingsStore.set(menu, { [enemyHpColorEnabledKey]: $("#EnemyHpColorToggle").checked });
+    syncEnemyHpColor(menu);
 }
 
 function syncSimpleEnemyHealthbar() {
-    var preview = $("#HpBlocksPreview");
-    var barsPreview = $("#HpBarsPreview");
-    if (!barsPreview.GetChildCount()) {
-        // Twelve 6px bars with eleven 2px gaps fit inside the 94px track.
-        var barsRow = makeHealthPreviewRow(barsPreview, 8, 12);
-        barsRow.GetChild(7).AddClass("HpDemoPartial");
-        barsRow.GetChild(8).AddClass("HpDemoDamageTail");
-        for (var j = 9; j < 12; j++) barsRow.GetChild(j).AddClass("HpDemoEmpty");
-    }
     var menu = $.GetContextPanel();
+    syncEnemyHpColor(menu);
     var enabled = settingsStore.get(menu, simpleEnemyHealthbarKey, false);
     var selected = readEnemyHpStyle(menu);
     $("#SimpleEnemyHealthbarToggle").checked = enabled;
     var creeps = $("#EnemyCreepHealthbarToggle");
     creeps.checked = settingsStore.get(menu, enemyCreepHpKey, false);
     creeps.enabled = enabled;
-    $("#HpStyleButton").enabled = enabled;
-    $("#HpStylePreview").enabled = enabled;
-    $("#HpStyleName").text = selected;
-    preview.visible = selected === "Blocks";
-    barsPreview.visible = selected === "Bars";
-    $("#HpSolidPreview").visible = selected !== "Blocks" && selected !== "Bars";
-    $("#HpSolidPreview").SetHasClass("HpThin", selected === "Thin");
-    $("#HpSolidPreview").SetHasClass("HpPill", selected === "Pill");
-    if (!enabled) $("#SettingsOverlay").RemoveClass("HpExpanded");
+    $("#HpStylePicker").enabled = enabled;
+    if (!enabled) hpStyleEditor.closeColorMenu();
+    var preview = $("#HpDemoTrack");
     enemyHpStyles.forEach(function (name) {
+        preview.SetHasClass("Hp" + name, selected === name);
         var card = $("#HpStyle" + name);
         card.enabled = enabled && selected !== name;
         card.hittest = enabled && selected !== name;
-        card.visible = selected !== name;
     });
-    layoutHpStyleGrid(selected);
-}
-
-function toggleHpStyles() {
-    if (!$("#SimpleEnemyHealthbarToggle").checked) return;
-    triggerButtonPress($("#HpStyleButton"));
-    cancelPendingReset();
-    var overlay = $("#SettingsOverlay");
-    var open = !overlay.BHasClass("HpExpanded");
-    closeAllColorMenus();
-    if (open && placeSettingsPopup($("#HpStyleList"), $("#HpStyleButton"), 68, 68)) {
-        layoutHpStyleGrid(readEnemyHpStyle($.GetContextPanel()));
-        overlay.AddClass("HpExpanded");
-    }
+    hpStyleEditor.reposition();
 }
 
 function selectEnemyHpStyle(name) {
-    if (!$("#SimpleEnemyHealthbarToggle").checked || enemyHpStyles.indexOf(name) < 0) return;
+    if (!$("#HpStylePicker").enabled || enemyHpStyles.indexOf(name) < 0) return;
     if (name === readEnemyHpStyle($.GetContextPanel())) return;
-    $("#SettingsOverlay").RemoveClass("HpExpanded");
-    $("#HpStyleButton").SetFocus();
+    hpStyleEditor.dismissColorMenu();
     cancelPendingReset();
     settingsStore.set($.GetContextPanel(), { [enemyHpStyleKey]: name });
     syncSimpleEnemyHealthbar();
@@ -1654,6 +1643,14 @@ function handleEscapeMenuCancel() {
 function saveAutoPartyLane() {
     cancelPendingReset();
     settingsStore.set($.GetContextPanel(), { [autoPartyLaneKey]: $("#AutoPartyLaneToggle").checked });
+}
+
+function saveEscapeButtons() {
+    cancelPendingReset();
+    settingsStore.set($.GetContextPanel(), {
+        [disablePlayButtonKey]: $("#DisablePlayButtonToggle").checked,
+        [disableWatchButtonKey]: $("#DisableWatchButtonToggle").checked
+    });
 }
 
 function savePartyIconVisibility() {

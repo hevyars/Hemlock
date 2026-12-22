@@ -138,11 +138,20 @@ CitadelShopModsRecommended .tierRow.EModTier_2 .CostLabel
     margin-top: 20px;
 }
 
-/* Keep the same card size when switching shop tabs. */
-.HudCompactAspect #ShopModListsContainer CitadelShopMod
+/* Scale the build grid and its cards together. The game sizes the category
+   frames in grid units, including when a saved build opens in the editor. */
+.HudCompactAspect #ShopModsSelectedBuild,
+.HudCompactAspect #ShopModsFiltered CitadelShopMod,
+.HudCompactAspect #ShopModsRecommended CitadelShopMod
 {
-    margin: 3px;
     ui-scale: 82%;
+}
+
+/* Short saved categories still need a full row: 114px card, 6px margins,
+   8px padding, 4px border and 34px for the heading. */
+.HudCompactAspect CitadelShopModsBuildCategory
+{
+    min-height: 166px;
 }
 
 .HudCompactAspect .ShowingWeaponOnly CitadelShopModsFiltered #ModsContainer,
@@ -301,16 +310,8 @@ CitadelShopModsRecommended .tierRow.EModTier_2 .CostLabel
     margin-right: 0px;
 }
 
-/* The editor form ends at x = 520px. Keep the 1200px catalog grid intact
-   and scale the right-aligned panel to leave room for the form and tabs. */
-.HudCompactAspect CitadelHudHeroShop.gEditingBuilds #Shop > #MainPanel
-{
-    width: 1200px;
-    height: 960px;
-    margin-right: 16px;
-    ui-scale: 73%;
-}
-
+/* Only 5:4 needs a separate editor grid. On 4:3 every tab uses
+   the same panel, cards and tier positions as the regular shop. */
 .HudAspect5x4 CitadelHudHeroShop.gEditingBuilds #Shop > #MainPanel
 {
     width: 1200px;
@@ -319,76 +320,77 @@ CitadelShopModsRecommended .tierRow.EModTier_2 .CostLabel
     ui-scale: 65%;
 }
 
-.HudCompactAspect CitadelHudHeroShop.gEditingBuilds #ShopModListsContainer CitadelShopMod
+.HudAspect5x4 CitadelHudHeroShop.gEditingBuilds #ShopModsSelectedBuild,
+.HudAspect5x4 CitadelHudHeroShop.gEditingBuilds #ShopModsFiltered CitadelShopMod,
+.HudAspect5x4 CitadelHudHeroShop.gEditingBuilds #ShopModsRecommended CitadelShopMod
 {
-    margin: 3px;
     ui-scale: 100%;
 }
 
-.HudCompactAspect CitadelHudHeroShop.gEditingBuilds .ShowingWeaponOnly CitadelShopModsFiltered #ModsContainer,
-.HudCompactAspect CitadelHudHeroShop.gEditingBuilds .ShowingSpiritOnly CitadelShopModsFiltered #ModsContainer,
-.HudCompactAspect CitadelHudHeroShop.gEditingBuilds .ShowingVitalityOnly CitadelShopModsFiltered #ModsContainer
+.HudAspect5x4 CitadelHudHeroShop.gEditingBuilds .ShowingWeaponOnly CitadelShopModsFiltered #ModsContainer,
+.HudAspect5x4 CitadelHudHeroShop.gEditingBuilds .ShowingSpiritOnly CitadelShopModsFiltered #ModsContainer,
+.HudAspect5x4 CitadelHudHeroShop.gEditingBuilds .ShowingVitalityOnly CitadelShopModsFiltered #ModsContainer
 {
     overflow: squish scroll;
 }
 
-.HudCompactAspect CitadelHudHeroShop.gEditingBuilds CitadelShopModsFiltered #ModLists .ModList,
-.HudCompactAspect CitadelHudHeroShop.gEditingBuilds CitadelShopModsRecommended #ModLists .ModList
+.HudAspect5x4 CitadelHudHeroShop.gEditingBuilds CitadelShopModsFiltered #ModLists .ModList,
+.HudAspect5x4 CitadelHudHeroShop.gEditingBuilds CitadelShopModsRecommended #ModLists .ModList
 {
     padding: 6px 11px;
 }
 
-.HudCompactAspect CitadelHudHeroShop.gEditingBuilds .ShowingWeaponOnly CitadelShopModsFiltered #ModTiers,
-.HudCompactAspect CitadelHudHeroShop.gEditingBuilds .ShowingSpiritOnly CitadelShopModsFiltered #ModTiers,
-.HudCompactAspect CitadelHudHeroShop.gEditingBuilds .ShowingVitalityOnly CitadelShopModsFiltered #ModTiers
+.HudAspect5x4 CitadelHudHeroShop.gEditingBuilds .ShowingWeaponOnly CitadelShopModsFiltered #ModTiers,
+.HudAspect5x4 CitadelHudHeroShop.gEditingBuilds .ShowingSpiritOnly CitadelShopModsFiltered #ModTiers,
+.HudAspect5x4 CitadelHudHeroShop.gEditingBuilds .ShowingVitalityOnly CitadelShopModsFiltered #ModTiers
 {
     margin: 0px 12px;
 }
 
-.HudCompactAspect CitadelHudHeroShop.gEditingBuilds .ShowingWeaponOnly CitadelShopModsFiltered .tierRow.EModTier_1,
-.HudCompactAspect CitadelHudHeroShop.gEditingBuilds .ShowingSpiritOnly CitadelShopModsFiltered .tierRow.EModTier_1,
-.HudCompactAspect CitadelHudHeroShop.gEditingBuilds .ShowingVitalityOnly CitadelShopModsFiltered .tierRow.EModTier_1
+.HudAspect5x4 CitadelHudHeroShop.gEditingBuilds .ShowingWeaponOnly CitadelShopModsFiltered .tierRow.EModTier_1,
+.HudAspect5x4 CitadelHudHeroShop.gEditingBuilds .ShowingSpiritOnly CitadelShopModsFiltered .tierRow.EModTier_1,
+.HudAspect5x4 CitadelHudHeroShop.gEditingBuilds .ShowingVitalityOnly CitadelShopModsFiltered .tierRow.EModTier_1
 {
     width: 500px;
     x: 44px;
     y: 120px;
 }
 
-.HudCompactAspect CitadelHudHeroShop.gEditingBuilds .ShowingWeaponOnly CitadelShopModsFiltered .tierRow.EModTier_1 .CostLabel,
-.HudCompactAspect CitadelHudHeroShop.gEditingBuilds .ShowingSpiritOnly CitadelShopModsFiltered .tierRow.EModTier_1 .CostLabel,
-.HudCompactAspect CitadelHudHeroShop.gEditingBuilds .ShowingVitalityOnly CitadelShopModsFiltered .tierRow.EModTier_1 .CostLabel
+.HudAspect5x4 CitadelHudHeroShop.gEditingBuilds .ShowingWeaponOnly CitadelShopModsFiltered .tierRow.EModTier_1 .CostLabel,
+.HudAspect5x4 CitadelHudHeroShop.gEditingBuilds .ShowingSpiritOnly CitadelShopModsFiltered .tierRow.EModTier_1 .CostLabel,
+.HudAspect5x4 CitadelHudHeroShop.gEditingBuilds .ShowingVitalityOnly CitadelShopModsFiltered .tierRow.EModTier_1 .CostLabel
 {
     margin-left: -18px;
 }
 
-.HudCompactAspect CitadelHudHeroShop.gEditingBuilds .ShowingWeaponOnly CitadelShopModsFiltered .tierRow.EModTier_2 .CostLabel,
-.HudCompactAspect CitadelHudHeroShop.gEditingBuilds .ShowingSpiritOnly CitadelShopModsFiltered .tierRow.EModTier_2 .CostLabel,
-.HudCompactAspect CitadelHudHeroShop.gEditingBuilds .ShowingVitalityOnly CitadelShopModsFiltered .tierRow.EModTier_2 .CostLabel
+.HudAspect5x4 CitadelHudHeroShop.gEditingBuilds .ShowingWeaponOnly CitadelShopModsFiltered .tierRow.EModTier_2 .CostLabel,
+.HudAspect5x4 CitadelHudHeroShop.gEditingBuilds .ShowingSpiritOnly CitadelShopModsFiltered .tierRow.EModTier_2 .CostLabel,
+.HudAspect5x4 CitadelHudHeroShop.gEditingBuilds .ShowingVitalityOnly CitadelShopModsFiltered .tierRow.EModTier_2 .CostLabel
 {
     margin-left: 4px;
 }
 
-.HudCompactAspect CitadelHudHeroShop.gEditingBuilds .ShowingWeaponOnly CitadelShopModsFiltered .tierRow.EModTier_3 .CostLabel,
-.HudCompactAspect CitadelHudHeroShop.gEditingBuilds .ShowingSpiritOnly CitadelShopModsFiltered .tierRow.EModTier_3 .CostLabel,
-.HudCompactAspect CitadelHudHeroShop.gEditingBuilds .ShowingVitalityOnly CitadelShopModsFiltered .tierRow.EModTier_3 .CostLabel
+.HudAspect5x4 CitadelHudHeroShop.gEditingBuilds .ShowingWeaponOnly CitadelShopModsFiltered .tierRow.EModTier_3 .CostLabel,
+.HudAspect5x4 CitadelHudHeroShop.gEditingBuilds .ShowingSpiritOnly CitadelShopModsFiltered .tierRow.EModTier_3 .CostLabel,
+.HudAspect5x4 CitadelHudHeroShop.gEditingBuilds .ShowingVitalityOnly CitadelShopModsFiltered .tierRow.EModTier_3 .CostLabel
 {
     margin-left: 1px;
 }
 
-.HudCompactAspect CitadelHudHeroShop.gEditingBuilds .ShowingSpiritOnly CitadelShopModsFiltered .tierRow.EModTier_4 .CostLabel,
-.HudCompactAspect CitadelHudHeroShop.gEditingBuilds .ShowingVitalityOnly CitadelShopModsFiltered .tierRow.EModTier_4 .CostLabel
+.HudAspect5x4 CitadelHudHeroShop.gEditingBuilds .ShowingSpiritOnly CitadelShopModsFiltered .tierRow.EModTier_4 .CostLabel,
+.HudAspect5x4 CitadelHudHeroShop.gEditingBuilds .ShowingVitalityOnly CitadelShopModsFiltered .tierRow.EModTier_4 .CostLabel
 {
     margin-left: 17px;
 }
 
-.HudCompactAspect CitadelHudHeroShop.gEditingBuilds .ShowingWeaponOnly CitadelShopModsFiltered .tierRow.EModTier_4 .CostLabel
+.HudAspect5x4 CitadelHudHeroShop.gEditingBuilds .ShowingWeaponOnly CitadelShopModsFiltered .tierRow.EModTier_4 .CostLabel
 {
     margin-left: 37px;
 }
 
-.HudCompactAspect CitadelHudHeroShop.gEditingBuilds .ShowingWeaponOnly CitadelShopModsFiltered .tierRow.EModTier_2,
-.HudCompactAspect CitadelHudHeroShop.gEditingBuilds .ShowingSpiritOnly CitadelShopModsFiltered .tierRow.EModTier_2,
-.HudCompactAspect CitadelHudHeroShop.gEditingBuilds .ShowingVitalityOnly CitadelShopModsFiltered .tierRow.EModTier_2
+.HudAspect5x4 CitadelHudHeroShop.gEditingBuilds .ShowingWeaponOnly CitadelShopModsFiltered .tierRow.EModTier_2,
+.HudAspect5x4 CitadelHudHeroShop.gEditingBuilds .ShowingSpiritOnly CitadelShopModsFiltered .tierRow.EModTier_2,
+.HudAspect5x4 CitadelHudHeroShop.gEditingBuilds .ShowingVitalityOnly CitadelShopModsFiltered .tierRow.EModTier_2
 {
     width: 540px;
     x: 510px;
@@ -396,22 +398,22 @@ CitadelShopModsRecommended .tierRow.EModTier_2 .CostLabel
     y: 10px;
 }
 
-.HudCompactAspect CitadelHudHeroShop.gEditingBuilds .ShowingSpiritOnly CitadelShopModsFiltered .tierRow.EModTier_3,
-.HudCompactAspect CitadelHudHeroShop.gEditingBuilds .ShowingVitalityOnly CitadelShopModsFiltered .tierRow.EModTier_3
+.HudAspect5x4 CitadelHudHeroShop.gEditingBuilds .ShowingSpiritOnly CitadelShopModsFiltered .tierRow.EModTier_3,
+.HudAspect5x4 CitadelHudHeroShop.gEditingBuilds .ShowingVitalityOnly CitadelShopModsFiltered .tierRow.EModTier_3
 {
     width: 500px;
     x: 44px;
     y: 480px;
 }
 
-.HudCompactAspect CitadelHudHeroShop.gEditingBuilds .ShowingWeaponOnly CitadelShopModsFiltered .tierRow.EModTier_3
+.HudAspect5x4 CitadelHudHeroShop.gEditingBuilds .ShowingWeaponOnly CitadelShopModsFiltered .tierRow.EModTier_3
 {
     width: 600px;
     x: 44px;
     y: 480px;
 }
 
-.HudCompactAspect CitadelHudHeroShop.gEditingBuilds .ShowingVitalityOnly CitadelShopModsFiltered .tierRow.EModTier_4
+.HudAspect5x4 CitadelHudHeroShop.gEditingBuilds .ShowingVitalityOnly CitadelShopModsFiltered .tierRow.EModTier_4
 {
     width: 550px;
     x: 510px;
@@ -419,7 +421,7 @@ CitadelShopModsRecommended .tierRow.EModTier_2 .CostLabel
     y: 480px;
 }
 
-.HudCompactAspect CitadelHudHeroShop.gEditingBuilds .ShowingSpiritOnly CitadelShopModsFiltered .tierRow.EModTier_4
+.HudAspect5x4 CitadelHudHeroShop.gEditingBuilds .ShowingSpiritOnly CitadelShopModsFiltered .tierRow.EModTier_4
 {
     width: 560px;
     x: 510px;
@@ -427,7 +429,7 @@ CitadelShopModsRecommended .tierRow.EModTier_2 .CostLabel
     y: 480px;
 }
 
-.HudCompactAspect CitadelHudHeroShop.gEditingBuilds .ShowingWeaponOnly CitadelShopModsFiltered .tierRow.EModTier_4
+.HudAspect5x4 CitadelHudHeroShop.gEditingBuilds .ShowingWeaponOnly CitadelShopModsFiltered .tierRow.EModTier_4
 {
     width: 400px;
     x: 674px;

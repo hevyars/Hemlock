@@ -35,12 +35,14 @@ ASPECT_STYLES = {
     'hud': 'aspect-hud.vcss',
     'hud_quickbuy': 'aspect-quickbuy.vcss',
     'citadel_hud_hero_shop': 'aspect-shop.vcss',
+    'citadel_shop_mods_build_category': 'aspect-shop.vcss',
     'citadel_shop_mods_filtered': 'aspect-shop.vcss',
     'citadel_shop_mods_recommended': 'aspect-shop.vcss',
     'citadel_shop_mod_view': 'aspect-shop.vcss',
     'tooltips/citadel_tooltip_mod_details': 'aspect-shop.vcss',
 }
 SHOP_LAYOUT = 'citadel_hud_hero_shop'
+SHOP_BUILD_CATEGORY_LAYOUT = 'citadel_shop_mods_build_category'
 SHOP_FILTERED_LAYOUT = 'citadel_shop_mods_filtered'
 SHOP_RECOMMENDED_LAYOUT = 'citadel_shop_mods_recommended'
 SHOP_MOD_VIEW_LAYOUT = 'citadel_shop_mod_view'
@@ -58,10 +60,10 @@ GUN_ONLOAD = 'hitMarkerEditor.attachGun(); startReloadTimer()'
 MENU_SCRIPTS = ('settings-launcher',)
 SCRIPTS = (*POPUP_SCRIPTS, *MENU_SCRIPTS, VIDEO_SETTINGS_SCRIPT, 'party-lane')
 UNIT_STATUS_LAYOUT = 'unit_status_overlay_v2'
-MOD_STYLES = ('settings-overlay', 'classic-ability-bars', 'reload-effect', 'reticle-icons', 'killstreak', 'farm-spawn-alerts',
+MOD_STYLES = ('settings-overlay', 'crosshair-souls', 'classic-ability-bars', 'reload-effect', 'reticle-icons', 'killstreak', 'farm-spawn-alerts',
               'reticle-color-picker', 'aspect-hud', 'aspect-quickbuy', 'aspect-shop', 'party-lane', 'simple-enemy-healthbar', 'objective-protection')
-MOD_IMAGES = ('hemlock_health_ring.svg', 'hemlock_health_rect.svg', 'hemlock_health_bars.svg',
-              'hemlock_health_blocks.svg', 'hemlock_health_pill.svg')
+MOD_IMAGES = ('hemlock_health_ring.svg', 'hemlock_health_rect.svg',
+              'hemlock_health_pill.svg')
 RELOAD_EFFECT_STYLE = 's2r://panorama/styles/reload-effect.vcss'
 RETICLE_ICON_STYLE = 's2r://panorama/styles/reticle-icons.vcss'
 KILLSTREAK_STYLE = '<include src="s2r://panorama/styles/killstreak.vcss" />'
@@ -480,6 +482,10 @@ def main():
         f'{GAME_ANNOUNCEMENTS_LAYOUT}.xml': patch_game_announcements(args.game_announcements.read_text(encoding='utf-8-sig')),
         f'{COLOR_PICKER_LAYOUT}.xml': patch_color_picker(args.color_picker.read_text(encoding='utf-8-sig')),
         f'{SHOP_LAYOUT}.xml': include_aspect_style(args.shop.read_text(encoding='utf-8-sig'), SHOP_LAYOUT),
+        f'{SHOP_BUILD_CATEGORY_LAYOUT}.xml': include_aspect_style(
+            args.shop.with_name(f'{SHOP_BUILD_CATEGORY_LAYOUT}.xml').read_text(encoding='utf-8-sig'),
+            SHOP_BUILD_CATEGORY_LAYOUT,
+        ),
         f'{SHOP_FILTERED_LAYOUT}.xml': patch_shop_categories(
             (args.shop_filtered or args.shop.with_name(f'{SHOP_FILTERED_LAYOUT}.xml')).read_text(encoding='utf-8-sig'),
             SHOP_FILTERED_LAYOUT,
@@ -505,6 +511,11 @@ def main():
         ),
         f'{BUTTON_HINT_LAYOUT}.xml': include_overlay_style(
             (args.classic_bars_stock / f'{BUTTON_HINT_LAYOUT}.xml').read_text(encoding='utf-8-sig'),
+        ),
+        'hud_event_indicator.xml': replace_once(
+            (args.classic_bars_stock / 'hud_event_indicator.xml').read_text(encoding='utf-8-sig'),
+            '</styles>', '<include src="s2r://panorama/styles/crosshair-souls.vcss" /></styles>',
+            'soul pickup indicator styles',
         ),
         **{
             f'{name}.xml': (

@@ -578,6 +578,7 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
 #SettingsWindow #KillStreakColorPicker Label,
 #SettingsWindow #AbilityIconColorPicker Label,
 #SettingsWindow #HealthBarColorPicker Label,
+#SettingsWindow #EnemyHpColorPicker Label,
 #SettingsWindow #SharedColorPicker Label,
 #SettingsWindow #ReloadColorPicker Label,
 #SettingsWindow #StatusIconColorPicker Label,
@@ -596,6 +597,7 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
 }
 .SectionButton:hover,
 .PaletteCell:disabled,
+#HpStyleList .HpOption:disabled,
 .PaletteAction:hover { background-color: #2B2B2B; }
 .SectionButton:hover Label { color: settingsTextColor; }
 .SectionButton.SectionActive Label { brightness: 1.15; }
@@ -635,6 +637,7 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
 #SettingsWindow #KillStreakColorPicker,
 #SettingsWindow #SharedColorPicker,
 #SettingsWindow #HealthBarColorPicker,
+#SettingsWindow #EnemyHpColorPicker,
 #SettingsWindow #AbilityIconColorPicker,
 #SettingsWindow #ReloadColorPicker,
 #SettingsWindow #StatusIconColorPicker { width: settingsTabWidth; }
@@ -663,7 +666,7 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
 #ReloadColorToggleRow { margin-bottom: settingsControlGap; }
 #KillStreakControls #KillStreakAnimationControl { width: settingsTabWidth; height: fit-children; vertical-align: center; }
 #KillStreakControls > .ToggleSetting, #AbilityIconColorRow > .ToggleSetting, #SharedColorToggleRow > .ToggleSetting,
-#ReloadColorToggleRow > .ToggleSetting, #HpColorOptions, #EnemyHpOptions {
+#ReloadColorToggleRow > .ToggleSetting, #HpColorOptions {
     width: fill-parent-flow(1); vertical-align: center; margin-bottom: 0px;
 }
 #HealthBarColorPicker { vertical-align: top; }
@@ -752,19 +755,17 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
     brightness: 0.1;
     opacity: 0.35;
 }
-#HpStyleButton:disabled,
 #KillStreakColorPicker:disabled,
 #AbilityIconColorPicker:disabled,
 #StatusIconColorPicker:disabled,
 #SharedColorPicker:disabled,
 #HealthBarColorPicker:disabled,
+#EnemyHpColorPicker:disabled,
 #ReloadColorPicker:disabled {
     saturation: 0.5;
     brightness: 1;
     opacity: 0.5;
 }
-#HpStyleButton:disabled > Label { opacity: 0.5; }
-#HpStylePreview:disabled { saturation: 0.5; opacity: 0.35; }
 .SettingsToggle:disabled Label { color: settingsDescriptionColor; }
 .SettingsToggle:disabled .TickBox { opacity: 0.55; }
 .SettingsHint { color: settingsDescriptionColor; font-size: 11px; }
@@ -903,11 +904,10 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
 #HitPreviewStage {
     width: 500px;
     height: 500px;
-    /* Snap the ammo text to pixels even when the preview width is odd. */
+    /* Keep both preview layers on one pixel-aligned origin at odd widths. */
     align: center center;
     overflow: noclip;
 }
-#HitMarkerSample,
 .HitPreviewLine { horizontal-align: center_nopixelsnap; vertical-align: center_nopixelsnap; }
 #HitMarkerPreviewReticle {
     align: center center;
@@ -923,7 +923,7 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
 #HitMarkerPreviewReticle #auto_fire_indicator,
 #HitMarkerPreviewReticle #healing_mode_indicator,
 #HitMarkerPreviewReticle #obstructed_shot { visibility: collapse; }
-#HitMarkerSample { width: 200px; height: 200px; overflow: noclip; z-index: 1; }
+#HitMarkerSample { align: center center; width: 100%; height: 100%; overflow: noclip; z-index: 1; }
 .HitPreviewLine {
     height: 2px;
     background-color: white;
@@ -1143,7 +1143,12 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
     vertical-align: bottom;
     margin-bottom: 132px;
     flow-children: down;
+    /* ChangeHeroIntro scales Swap Hero to 110% beyond the first row. */
+    overflow: noclip;
 }
+
+.HemlockHidePlay #EscapePlayButton,
+.HemlockHideWatch #EscapeWatchButton { visibility: collapse; }
 
 #EscapeMenuActions #EscapePlayButton,
 #EscapeMenuActions #EscapeWatchButton,
@@ -1153,13 +1158,28 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
     vertical-align: top;
     margin: 0px;
     padding: 0px;
+}
+
+/* Keep the hit area fixed at the Watch / Swap Hero boundary. */
+#EscapeMenuActions #changehero {
+    pre-transform-rotate2d: -1.7deg;
+    opacity-mask: none;
+}
+
+.HemlockEscapeShortcuts #EscapeMenuActions #changehero {
     pre-transform-rotate2d: 0deg;
     animation-name: none;
 }
 
+/* Tilt only the labels, including their masks. Keep the native color fade. */
 #EscapeMenuActions #EscapePlayButton Label.menuButtonLabel,
 #EscapeMenuActions #EscapeWatchButton Label.menuButtonLabel,
-#EscapeMenuActions #changehero Label.menuButtonLabel { font-size: 60px; }
+#EscapeMenuActions #changehero Label.menuButtonLabel {
+    font-size: 60px;
+    transition-property: color;
+    opacity-mask: url("s2r://panorama/images/main_menu/text_speckle_mask_main_psd.vtex") 0.7;
+    opacity-mask-scale: 100% 200%;
+}
 
 #EscapeMenuActions #EscapePlayButton:hover Label.menuButtonLabel,
 #EscapeMenuActions #EscapeWatchButton:hover Label.menuButtonLabel,
@@ -1167,19 +1187,12 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
     transform: rotateZ(-1.5deg);
 }
 
-/* Match Swap Hero's speckled lettering using the game's existing mask. */
-#EscapeMenuActions #EscapePlayButton,
-#EscapeMenuActions #EscapeWatchButton {
-    opacity-mask: url("s2r://panorama/images/main_menu/text_speckle_mask_main_psd.vtex") 0.7;
-    opacity-mask-scale: 100% 200%;
-}
-
 #EscapeMenuActions #SubOptions {
     vertical-align: top;
     margin: 0px 0px 0px 8px;
 }
 
-#EscapeMenuActions .FeedbackRow { margin-top: 6px; }
+.HemlockEscapeShortcuts #EscapeMenuActions .FeedbackRow { margin-top: 6px; }
 
 /* Show the native panel below the Hideout party row and friends counter. */
 .connectedToHideout.HideoutTestingToolsEnabled #hud_hero_testing,
@@ -1376,64 +1389,38 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
     margin-right: 20px;
 }
 
-/* Match the first label's baseline to the 18px slider heading.
-   The toggle row is 24px high, so its center needs 3px less padding. */
-#EnemyHpOptions { vertical-align: top; }
-#HpColorOptions, #EnemyHpOptions { flow-children: down; height: fit-children; }
-#HealthBarColorToggle, #SimpleEnemyHealthbarToggle { margin-bottom: settingsControlGap; }
-#HpStylePicker { width: settingsTabWidth; height: fit-children; flow-children: down; }
-#HpStyleButton, .HpOption {
-    width: 100%; height: 30px; background-color: settingsUnselectedBackground;
+#HpColorOptions { flow-children: down; height: fit-children; }
+#HealthBarColorToggle { margin-bottom: settingsControlGap; }
+#EnemyHpPickers { width: settingsTabWidth; margin-top: 6px; flow-children: down; }
+#HpStylePicker {
+    width: 100%; height: 60px; margin-bottom: 5px;
+    background-color: settingsUnselectedBackground; background-image: none;
+    padding: 0px; border: 0px; box-shadow: none;
+}
+#HpStylePicker:enabled:hover { background-color: #2B2B2B; }
+#HpStylePreview { width: 100%; height: 100%; }
+#SettingsShell #HpStyleList { flow-children: down; }
+.HpStyleRow { width: 100%; height: 34px; flow-children: right; }
+#HpStyleList .HpStyleRow .HpOption { width: fill-parent-flow(1); }
+#HpStyleList .HpOption {
+    width: 100%; height: 34px; background-color: #1C1C1C;
     background-image: none; border: 0px; box-shadow: none; padding: 0px;
 }
-#HpStylePreview { width: 100%; height: 47px; background-color: settingsUnselectedBackground; }
-#HpStyleButton { height: 26px; flow-children: none; }
-#HpStyleButton:enabled:hover, .HpOption:enabled:hover { background-color: #2B2B2B; }
-#HpStyleList {
-    ignore-parent-flow: true; z-index: 1; flow-children: none; visibility: collapse;
-    padding: 0px; background-color: #1C1C1C;
-}
-#SettingsOverlay.HpExpanded #SettingsShell { z-index: 1; }
-#SettingsOverlay.HpExpanded > #KillStreakColorDismiss { visibility: visible; }
-.HpExpanded #HpStyleList { visibility: visible; }
-#HpStyleList .HpOption { width: 50%; height: 34px; background-color: #1C1C1C; }
 #HpStyleList .HpOption:enabled:hover { background-color: #2B2B2B; }
 #HpStyleList .HpOption Label {
     width: 100%; vertical-align: center; text-align: center; text-transform: uppercase;
     font-family: sans; font-weight: bold; font-size: settingsSectionSize;
     color: settingsTextColor; text-shadow: none; margin: 0px; padding: 0px;
 }
-#SettingsWindow #HpStyleName { color: settingsTextColor; align: center center; font-size: settingsSectionSize; }
 #SettingsWindow #HpStylePreview .HpDemoNumber {
-    align: center top; margin-top: 7px; font-size: 15px;
-    color: #ffefd7; text-shadow: none;
+    align: center top; margin-top: 12px; font-size: 15px;
+    color: #ffffff; text-shadow: none;
 }
-.HpDemoTrack {
-    width: 99px; height: 10px; margin-top: 27px;
+#HpDemoTrack {
+    width: 99px; height: 10px; margin-top: 32px;
     horizontal-align: center; background-color: #000000;
 }
-.HpDemoDamage { width: 76%; height: 100%; background-color: #cc340a; }
-.HpDemoFill { width: 62.5%; height: 100%; background-color: #ffefd7; }
-#HpBlocksPreview {
-    height: 9px;
-    opacity-mask: url("s2r://panorama/images/hemlock_health_blocks.vsvg");
-    background-color: gradient(linear, 0% 0%, 100% 0%, from(#ffefd7), color-stop(0.625, #ffefd7), color-stop(0.626, #cc340a), color-stop(0.76, #cc340a), color-stop(0.761, #111111), to(#111111));
-}
-#HpBarsPreview {
-    width: 94px;
-    background-color: transparent;
-}
-#HpBarsPreview .HemlockBlockRow { width: 100%; height: 10px; align: left center; }
-#HpBarsPreview .HemlockHealthBlock {
-    width: 6px; height: 10px; align: left center;
-    background-color: #ffefd7; border-radius: 0px;
-}
-#HpBarsPreview .HemlockHealthBlock.HpDemoEmpty { background-color: #111111; }
-#HpBarsPreview .HemlockHealthBlock.HpDemoPartial {
-    background-color: gradient(linear, 0% 0%, 100% 0%, from(#ffefd7), color-stop(0.25, #ffefd7), color-stop(0.251, #cc340a), to(#cc340a));
-}
-#HpBarsPreview .HemlockHealthBlock.HpDemoDamageTail {
-    background-color: gradient(linear, 0% 0%, 100% 0%, from(#cc340a), color-stop(0.6, #cc340a), color-stop(0.601, #111111), to(#111111));
-}
-#HpSolidPreview.HpThin { height: 4px; margin-top: 30px; }
-#HpSolidPreview.HpPill { border-radius: 5px; overflow: clip; }
+.HpDemoDamage { width: 76%; height: 100%; background-color: #ffda38; }
+#HpDemoFill { width: 62.5%; height: 100%; background-color: #f43432; }
+#HpDemoTrack.HpThin { height: 4px; margin-top: 35px; }
+#HpDemoTrack.HpPill { border-radius: 5px; overflow: clip; }

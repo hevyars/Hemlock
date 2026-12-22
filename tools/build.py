@@ -19,7 +19,7 @@ from prepare import (
     CLASSIC_PROGRESS_LAYOUTS, COLOR_PICKER_LAYOUT, DATA_FEED_INFO_LAYOUT, FARM_SPAWN_STYLE, GAME_ANNOUNCEMENTS_LAYOUT,
     GUN_LAYOUT, GUN_ONLOAD, GUN_SCRIPTS, HERO_BADGE_LAYOUT, HIT_MARKER_LINES,
     HUD_ONLOAD, HUD_SCRIPTS, ITEM_LAYOUTS, MENU_SCRIPTS, POPUP_SCRIPTS, MOD_IMAGES, MOD_STYLES, RELOAD_EFFECT_STYLE,
-    RETICLE_COLOR_PICKER_STYLE, RETICLE_ICON_STYLE, SCRIPTS, SHOP_FILTERED_LAYOUT, SHOP_LAYOUT, SHOP_MOD_VIEW_LAYOUT,
+    RETICLE_COLOR_PICKER_STYLE, RETICLE_ICON_STYLE, SCRIPTS, SHOP_BUILD_CATEGORY_LAYOUT, SHOP_FILTERED_LAYOUT, SHOP_LAYOUT, SHOP_MOD_VIEW_LAYOUT,
     SHOP_RECOMMENDED_LAYOUT, SHOP_TOOLTIP_LAYOUT, SWAP_STYLE_LAYOUTS, TOP_BAR_LAYOUT, TOP_BAR_PLAYER_LAYOUT, UNIT_STATUS_LAYOUT, VIDEO_SCRIPTS,
 )
 from vpk import directory as vpk_directory
@@ -32,9 +32,9 @@ PICKER_MARKERS = {
     'hemlock_hue_marker_png': (4, 12),
     'hemlock_shade_marker_png': (6, 6),
 }
-LAYOUTS = ('hud_escape_menu', 'hud', 'hud_minimap', 'hud_objective_health', TOP_BAR_LAYOUT, TOP_BAR_PLAYER_LAYOUT, HERO_BADGE_LAYOUT,
+LAYOUTS = ('hud_escape_menu', 'hud', 'hud_minimap', 'hud_objective_health', 'hud_event_indicator', TOP_BAR_LAYOUT, TOP_BAR_PLAYER_LAYOUT, HERO_BADGE_LAYOUT,
            DATA_FEED_INFO_LAYOUT, GAME_ANNOUNCEMENTS_LAYOUT, COLOR_PICKER_LAYOUT, SHOP_LAYOUT,
-           SHOP_FILTERED_LAYOUT, SHOP_RECOMMENDED_LAYOUT, SHOP_MOD_VIEW_LAYOUT, SHOP_TOOLTIP_LAYOUT,
+           SHOP_BUILD_CATEGORY_LAYOUT, SHOP_FILTERED_LAYOUT, SHOP_RECOMMENDED_LAYOUT, SHOP_MOD_VIEW_LAYOUT, SHOP_TOOLTIP_LAYOUT,
            *ITEM_LAYOUTS, *SWAP_STYLE_LAYOUTS, 'citadel_party', 'popups/popup_join_or_create_party',
            'popups/popup_settings', *CLASSIC_BAR_LAYOUTS, GUN_LAYOUT, BUTTON_HINT_LAYOUT, AIR_MOVE_LAYOUT, UNIT_STATUS_LAYOUT)
 
@@ -134,7 +134,6 @@ HUD_CLASSES = {
     'HemlockMapTargeting': 'hmT',
     'HemlockSimpleEnemyHP': 'hmE',
     'HemlockStyledUnit': 'hmU',
-    'HemlockBlockRow': 'hmB',
     'HemlockEnemyHPExtra': 'hmX',
     'KillStreakAnim_none': 'hmK',
     'HudAspect5x4': 'hmF',
@@ -157,13 +156,13 @@ HUD_CLASSES = {
         'HemlockShopTreeHeaderInset', 'HemlockRiftSpawnAlert', 'HemlockInlineColorReady',
         'HemlockTabZoom', 'HemlockMarkerReady', 'HemlockMapPreview', 'HemlockTargetLayoutPending',
         'HemlockNormalSwap', 'HemlockNormalReady', 'HemlockOpen', 'HemlockReloadColorInline',
-        'HemlockHexValue', 'HemlockHealthBlock', 'HemlockHpReady', 'HemlockAnnouncementTitle',
+        'HemlockHexValue', 'HemlockHpReady', 'HemlockAnnouncementTitle',
         'HemlockAnnouncementDescription', 'HemlockDuplicateItem', 'HemlockNormalHeroImage',
         'HemlockKillStreakPlayer', 'HemlockPendingDeath', 'HemlockReloadEffect',
         'HemlockHideReloadRing', 'HemlockStatusIconColorInline', 'HemlockSoulTint',
         'HemlockLaneMark', 'HemlockLaneStroke', 'HemlockHealthKnown', 'HemlockReloadTimed',
         'HemlockJarNeck', 'HemlockTopBarExtraRow', 'HemlockLaneIcon', 'HemlockLaneGlyph',
-        'HemlockGameAnnouncement', 'HemlockEmptyRow', 'HemlockWaitForHealth',
+        'HemlockGameAnnouncement', 'HemlockWaitForHealth',
         'HitMarkerPreviewReticle', 'HitMarkerPreview', 'HitMarkerControls', 'HitMarkerSample',
         'DisableKillStreakAnimations', 'ShowCrosshairPassiveItems', 'ShowCrosshairActiveItems',
         'SwapItemsAndMapToggle', 'SimpleEnemyHealthbarToggle', 'EnemyCreepHealthbarToggle',
@@ -171,14 +170,17 @@ HUD_CLASSES = {
         'AlwaysShowPartyIconToggle', 'HideInvestmentBarsToggle', 'ShowUltimateTimerToggle',
         'ShowTeamSoulsDiffToggle', 'ShowMidBossTimerToggle', 'ShowRuneTimersToggle',
         'ShowRiftTimerToggle', 'HideItemGridToggle', 'AutoPartyLaneToggle', 'HideReloadRingToggle',
-        'HpStyleButton', 'HpStyleName', 'HpStyleList', 'HpBarsPreview', 'HpBlocksPreview',
-        'HpSolidPreview', 'SettingsTitleCredit', 'CustomReticleColorEditor',
+        'HpStylePicker', 'HpStyleList', 'HpDemoTrack', 'HpDemoFill',
+        'SettingsTitleCredit', 'CustomReticleColorEditor',
         'HemlockPortrait', 'HemlockIdolAnchor', 'HemlockObjectiveTint',
         'EnemyHealthRing', 'EnemyHealthTrack', 'EnemyHealthArc',
         'HideoutTestingToolsEnabled', 'SettingsResetButton', 'SettingsPopupShade',
         'CrosshairItemRow', 'CrosshairPassiveItems', 'CrosshairActiveItems',
         'HideCrosshairItemRow', 'HideCrosshairPassiveItems', 'HideCrosshairActiveItems',
         'KillStreakColorDismiss', 'PreviewCriticalHitButton', 'KillStreakCustomColor',
+        'PaletteOpen', 'PaletteRow', 'PaletteCell', 'PaletteChip', 'PaletteAction',
+        'HpStyleMenuOpen', 'HpStyleRow', 'HpStylePreview', 'HpDemoNumber', 'HpDemoDamage',
+        'HpColorOptions', 'HpColorOptionsRow', 'EnemyHpPickers', 'EnemyHpOptionsRow',
     ))},
 }
 
@@ -510,6 +512,8 @@ def validate_layouts(layouts):
     button_hint = ET.parse(layouts / f'{BUTTON_HINT_LAYOUT}.xml').getroot()
     air_moves = ET.parse(layouts / f'{AIR_MOVE_LAYOUT}.xml').getroot()
     unit_status = ET.parse(layouts / f'{UNIT_STATUS_LAYOUT}.xml').getroot()
+    player_health = ET.parse(layouts / 'hud_health.xml').getroot()
+    indicator = ET.parse(layouts / 'hud_event_indicator.xml').getroot()
     preview_stage = './/Panel[@id="HitMarkerPreview"]/Panel[@id="HitPreviewStage"]'
     compact_buttons = settings.findall('.//Panel[@id="AspectRatioPanel"]'
                                        f'/RadioButton[@id="{COMPACT_ASPECT_BUTTON}"][@group="AspectRatioButtons"]')
@@ -644,12 +648,22 @@ def validate_layouts(layouts):
         (menu, './/ToggleButton[@id="ClassicAbilityBarsToggle"][@onactivate="saveClassicAbilityBars()"]'),
         (menu, './/ToggleButton[@id="SimpleEnemyHealthbarToggle"][@onactivate="saveSimpleEnemyHealthbar()"]'),
         (menu, './/Panel[@id="EnemyHpOptions"]/ToggleButton[@id="EnemyCreepHealthbarToggle"][@onactivate="saveSimpleEnemyHealthbar()"]'),
+        (menu, './/Button[@id="HpStylePicker"]/Panel[@id="HpStylePreview"]/Panel[@id="HpDemoTrack"]/Panel[@id="HpDemoFill"]'),
+        (menu, shell + '/Panel[@id="HpStyleList"]'),
+        (indicator, './styles/include[@src="s2r://panorama/styles/crosshair-souls.vcss"]'),
+        (indicator, './Panel[@class="WindowRoot"]/Panel[@class="HudIndicatorContainer"]/Label[@id="Value"]'),
+        (indicator, './Panel[@class="WindowRoot"]/Panel[@class="HudIndicatorContainer"]/Panel[@id="Image"]'),
+        (player_health, './/Panel[@class="health_bar_border"]/Panel[@id="health_bar_frame"]'),
+        *((player_health, f'.//Panel[@class="health_bar_border"]/ProgressBarWithMiddle[@id="{bar}"][@vertical="true"]')
+          for bar in ('health_bar', 'pending_incoming_damage', 'pending_incoming_heal', 'shield_bar_2', 'ratking_armor_bar')),
         (unit_status, './Panel[@class="WindowRoot"][@onload="startSimpleEnemyHealthbarUnit()"]'
                       '//Panel[@id="UnitHealthbar"]/Panel[@id="UnitHealthbarInner"]/Panel[@id="unit_healthbar_lagging"]'),
         (unit_status, './styles/include[@src="s2r://panorama/styles/simple-enemy-healthbar.vcss"]'),
         (unit_status, './scripts/include[@src="s2r://panorama/scripts/simple-enemy-healthbar.vts"]'),
         (menu, general + '//Panel[@id="HideoutTestingToolsSetting"]/ToggleButton[@id="HideoutTestingToolsToggle"]'
                           '[@class="SettingsToggle"][@text="#HeroTesting_TestTools"][@onactivate="setHideoutTestingToolsVisible()"]'),
+        (menu, general + '/Panel[@id="PageCamera"]//ToggleButton[@id="DisablePlayButtonToggle"][@onactivate="saveEscapeButtons()"]'),
+        (menu, general + '/Panel[@id="PageCamera"]//ToggleButton[@id="DisableWatchButtonToggle"][@onactivate="saveEscapeButtons()"]'),
         (hud, f'./CitadelHud[@onload="{HUD_ONLOAD}"]'),
         (hud, './CitadelHud/CitadelSettingsSlider[@id="HudAspectRatioMirror"][@convar="r_aspectratio"]'),
         (hud, './styles/include[@src="s2r://panorama/styles/classic-ability-bars.vcss"]'),
@@ -709,7 +723,8 @@ def validate_layouts(layouts):
         raise ValueError('Killstreak animation and colors must share a single picker')
     if len(menu.findall(picker)) != 1:
         raise ValueError('Expected one in-window killstreak color picker')
-    for prefix in ('KillStreakColor', 'AbilityIconColor', 'StatusIconColor', 'ReloadColor', 'HealthBarColor', 'SharedColor'):
+    for prefix in ('KillStreakColor', 'AbilityIconColor', 'StatusIconColor', 'ReloadColor',
+                   'HealthBarColor', 'EnemyHpColor', 'SharedColor'):
         popup = shell + f'/Panel[@id="{prefix}PickerMenu"]'
         options = menu.findall(popup + f'/Panel[@id="{prefix}Options"][@hittest="false"]')
         if len(options) != 1 or len(options[0]):
@@ -731,6 +746,7 @@ def validate_layouts(layouts):
         ('StatusIconColor', crosshair + '/Panel[@id="PageItems"]'),
         ('ReloadColor', crosshair + '/Panel[@id="PageReload"]'),
         ('HealthBarColor', health_bar + '/Panel[@class="SettingsOptionGroupContent"]'),
+        ('EnemyHpColor', general + '/Panel[@id="PageHealth"]/Panel[@id="EnemyHealthBarSettings"]'),
     ):
         picker = group + f'//Button[@id="{prefix}Picker"][@enabled="false"]/Label[@id="{prefix}Value"]'
         toggle = group + f'//ToggleButton[@id="{prefix}Toggle"]'
@@ -763,6 +779,14 @@ def validate_layouts(layouts):
         root = ET.parse(layouts / f'{name}.xml').getroot()
         if len(root.findall(f'./styles/include[@src="s2r://panorama/styles/{fragment}"]')) != 1:
             raise ValueError(f'Generated {name} is missing the {fragment} stylesheet include')
+        if name == SHOP_LAYOUT:
+            for tab in ('ShopModsSelectedBuild', 'ShopModsFiltered', 'ShopModsRecommended'):
+                if len(root.findall(f'.//Panel[@id="ShopModListsContainer"]/*[@id="{tab}"]')) != 1:
+                    raise ValueError(f'Missing shop tab for compact scaling: {tab}')
+        if name == SHOP_BUILD_CATEGORY_LAYOUT:
+            for panel in ('BuildCategoryHeader', 'ModsContainer'):
+                if len(root.findall(f'./CitadelShopModsBuildCategory/Panel[@id="{panel}"]')) != 1:
+                    raise ValueError(f'Missing build category panel: {panel}')
         if name in (SHOP_FILTERED_LAYOUT, SHOP_RECOMMENDED_LAYOUT):
             headers = root.findall('.//Panel[@id="TreeHeaders"]/Panel[@class="tree_header_all"]/Panel')
             expected = [

@@ -12,6 +12,14 @@ function escapeMenuVisible(menu) {
 
 function startSettingsOverlay() {
     var hud = $.GetContextPanel();
+    settingsStore.watch(hud, [disablePlayButtonKey, disableWatchButtonKey], function () {
+        var hidePlay = settingsStore.get(hud, disablePlayButtonKey, false);
+        var hideWatch = settingsStore.get(hud, disableWatchButtonKey, false);
+        hud.SetHasClass("HemlockHidePlay", hidePlay);
+        hud.SetHasClass("HemlockHideWatch", hideWatch);
+        hud.SetHasClass("HemlockEscapeShortcuts", !hidePlay || !hideWatch);
+    });
+
     $.RegisterForUnhandledEvent("ClientUI_FireOutput", function (message) {
         if (message !== "hemlock:open" || !hud.IsValid()) return;
         function afterResume(attempt) {

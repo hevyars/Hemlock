@@ -74,13 +74,6 @@ var hitMarkerEditor = (function () {
         applyGeometry(sample, settings);
     }
 
-    function anchorSample() {
-        if (!sample || !sample.IsValid()) sample = $("#HitMarkerSample");
-        var reticle = $("#HitMarkerPreviewReticle");
-        var canvas = reticle.FindChildTraverse("GunGrosshair");
-        if (canvas && sample.GetParent() !== canvas) sample.SetParent(canvas);
-    }
-
     function showValue(control, value, fromInput) {
         var count = (control.max - control.min) / control.step;
         var step = Math.round((value - control.min) / control.step);
@@ -102,7 +95,7 @@ var hitMarkerEditor = (function () {
 
     function openMenu() {
         var root = settingsStore.windowRoot($.GetContextPanel());
-        anchorSample();
+        sample = $("#HitMarkerSample");
         if (!bound) {
             controls.forEach(function (control) {
                 var count = (control.max - control.min) / control.step;
@@ -150,7 +143,7 @@ var hitMarkerEditor = (function () {
     }
 
     return {
-        attachGun: attachGun, refreshPanel: refreshPanel, openMenu: openMenu, anchorSample: anchorSample,
+        attachGun: attachGun, refreshPanel: refreshPanel, openMenu: openMenu,
         reset: reset, saveEnabled: saveEnabled, setCriticalPreview: setCriticalPreview
     };
 })();

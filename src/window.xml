@@ -174,25 +174,26 @@
                             </Panel>
                             <Panel id="EnemyHealthBarSettings" class="SettingsOptionGroup">
                                 <Panel id="EnemyHpOptionsRow" class="PreviewLayout">
-                                    <Panel class="SectionPair" id="EnemyHpOptions">
+                                    <Panel id="EnemyHpOptions" class="IndicatorOptions">
                                         <Panel class="SettingsOptionGroupHeading">
                                             <Label text="enemy health bars" class="SettingsOptionGroupTitle" />
                                         </Panel>
+                                        <ToggleButton id="EnemyHpColorToggle" class="SettingsToggle" text="custom color" onactivate="saveEnemyHpColor()" />
                                         <ToggleButton id="SimpleEnemyHealthbarToggle" class="SettingsToggle" text="hero health bars" onactivate="saveSimpleEnemyHealthbar()" />
-                                        <ToggleButton id="EnemyCreepHealthbarToggle" class="SettingsToggle" text="creeps, neutrals &amp; towers" enabled="false" onactivate="saveSimpleEnemyHealthbar()" />
+                                        <ToggleButton id="EnemyCreepHealthbarToggle" class="SettingsToggle" text="neutrals &amp; towers" enabled="false" onactivate="saveSimpleEnemyHealthbar()" />
                                     </Panel>
-                                    <Panel id="HpStylePicker">
-                                        <Panel id="HpStylePreview" class="AlignedPreview" hittest="false" hittestchildren="false">
-                                            <Label class="HpDemoNumber" text="1,250" unlocalized="true" />
-                                            <Panel id="HpBlocksPreview" class="HpDemoTrack" />
-                                            <Panel id="HpBarsPreview" class="HpDemoTrack" />
-                                            <Panel id="HpSolidPreview" class="HpDemoTrack">
-                                                <Panel class="HpDemoDamage" />
-                                                <Panel class="HpDemoFill" />
+                                    <Panel id="EnemyHpPickers">
+                                        <Button id="HpStylePicker" enabled="false" onactivate="hpStyleEditor.toggleColorMenu()" hittestchildren="false">
+                                            <Panel id="HpStylePreview" hittest="false" hittestchildren="false">
+                                                <Label class="HpDemoNumber" text="1,250" unlocalized="true" />
+                                                <Panel id="HpDemoTrack">
+                                                    <Panel class="HpDemoDamage" />
+                                                    <Panel id="HpDemoFill" />
+                                                </Panel>
                                             </Panel>
-                                        </Panel>
-                                        <Button id="HpStyleButton" onactivate="toggleHpStyles()" hittestchildren="false">
-                                            <Label id="HpStyleName" text="Clean" unlocalized="true" />
+                                        </Button>
+                                        <Button id="EnemyHpColorPicker" enabled="false" onactivate="enemyHpColorEditor.toggleColorMenu()" hittestchildren="false">
+                                            <Label id="EnemyHpColorValue" text="default" unlocalized="true" />
                                         </Button>
                                     </Panel>
                                 </Panel>
@@ -233,11 +234,23 @@
                                     <Label text="hideout" class="SettingsOptionGroupTitle" />
                                 </Panel>
                                 <Panel class="SettingsOptionGroupContent">
-                                    <Panel id="HideoutTestingToolsSetting" class="ToggleSetting">
-                                        <ToggleButton id="HideoutTestingToolsToggle" enabled="false" class="SettingsToggle" text="#HeroTesting_TestTools" onactivate="setHideoutTestingToolsVisible()" />
-                                    </Panel>
-                                    <Panel class="ToggleSetting">
-                                        <ToggleButton id="AutoPartyLaneToggle" class="SettingsToggle" text="auto lane with party" onactivate="saveAutoPartyLane()" />
+                                    <Panel class="SectionPair">
+                                        <Panel class="SettingsRowControl">
+                                            <Panel id="HideoutTestingToolsSetting" class="ToggleSetting">
+                                                <ToggleButton id="HideoutTestingToolsToggle" enabled="false" class="SettingsToggle" text="#HeroTesting_TestTools" onactivate="setHideoutTestingToolsVisible()" />
+                                            </Panel>
+                                            <Panel class="ToggleSetting">
+                                                <ToggleButton id="AutoPartyLaneToggle" class="SettingsToggle" text="auto lane with party" onactivate="saveAutoPartyLane()" />
+                                            </Panel>
+                                        </Panel>
+                                        <Panel class="SettingsRowControl">
+                                            <Panel class="ToggleSetting">
+                                                <ToggleButton id="DisablePlayButtonToggle" class="SettingsToggle" text="disable play button" onactivate="saveEscapeButtons()" />
+                                            </Panel>
+                                            <Panel class="ToggleSetting">
+                                                <ToggleButton id="DisableWatchButtonToggle" class="SettingsToggle" text="disable watch button" onactivate="saveEscapeButtons()" />
+                                            </Panel>
+                                        </Panel>
                                     </Panel>
                                 </Panel>
                             </Panel>
@@ -575,23 +588,6 @@
             <CitadelSettingsSlider id="HeroFovMirror" class="SettingsMirror" convar="citadel_camera_hero_fov" min="75" max="90" snap="1" percentage="false" displayprecision="0" textentry="true" updateonvaluechange="true" hittest="false" hittestchildren="false" />
             <Button id="SettingsPopupShade" onactivate="dismissActiveColorMenu()" hittestchildren="false" />
         </Panel>
-        <Panel id="HpStyleList">
-            <Button id="HpStyleBlocks" class="HpOption" onactivate="selectEnemyHpStyle('Blocks')" hittestchildren="false">
-                <Label text="Blocks" unlocalized="true" />
-            </Button>
-            <Button id="HpStyleBars" class="HpOption" onactivate="selectEnemyHpStyle('Bars')" hittestchildren="false">
-                <Label text="Bars" unlocalized="true" />
-            </Button>
-            <Button id="HpStyleClean" class="HpOption" onactivate="selectEnemyHpStyle('Clean')" hittestchildren="false">
-                <Label text="Clean" unlocalized="true" />
-            </Button>
-            <Button id="HpStyleThin" class="HpOption" onactivate="selectEnemyHpStyle('Thin')" hittestchildren="false">
-                <Label text="Thin" unlocalized="true" />
-            </Button>
-            <Button id="HpStylePill" class="HpOption" onactivate="selectEnemyHpStyle('Pill')" hittestchildren="false">
-                <Label text="Pill" unlocalized="true" />
-            </Button>
-        </Panel>
         <Panel id="KillStreakColorPickerMenu">
             <Panel id="KillStreakColorOptions" hittest="false" />
         </Panel>
@@ -609,6 +605,22 @@
         </Panel>
         <Panel id="HealthBarColorPickerMenu">
             <Panel id="HealthBarColorOptions" hittest="false" />
+        </Panel>
+        <Panel id="HpStyleList">
+            <Panel class="HpStyleRow">
+                <Button id="HpStyleClean" class="HpOption" onactivate="selectEnemyHpStyle('Clean')" hittestchildren="false">
+                    <Label text="Clean" unlocalized="true" />
+                </Button>
+                <Button id="HpStylePill" class="HpOption" onactivate="selectEnemyHpStyle('Pill')" hittestchildren="false">
+                    <Label text="Pill" unlocalized="true" />
+                </Button>
+            </Panel>
+            <Button id="HpStyleThin" class="HpOption" onactivate="selectEnemyHpStyle('Thin')" hittestchildren="false">
+                <Label text="Thin" unlocalized="true" />
+            </Button>
+        </Panel>
+        <Panel id="EnemyHpColorPickerMenu">
+            <Panel id="EnemyHpColorOptions" hittest="false" />
         </Panel>
         <Panel id="CustomReticleColorEditor" hittest="true" acceptsfocus="true">
             <CitadelColorPicker id="CustomReticleNativePicker" class="HemlockColorPicker" />

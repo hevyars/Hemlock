@@ -1,0 +1,28 @@
+/* Match the centered item row's 230px margin and 43px offset at 130%
+   scale, then leave 44px between the centers of the icons and the award. */
+.HudSettingsRoot:not(.HideCrosshairItemRow) .WindowRoot.gold,
+.HudSettingsRoot:not(.HideCrosshairItemRow) .WindowRoot.gold_small {
+    align: center center;
+    x: 0px;
+    y: 0px;
+    margin: 299px 0px 0px 0px;
+    transform: translateY(100px);
+    width: fit-children;
+    overflow: noclip;
+}
+
+/* Center the visible icon and amount as one unit, independent of digit count. */
+.HudSettingsRoot:not(.HideCrosshairItemRow) .gold .HudIndicatorContainer,
+.HudSettingsRoot:not(.HideCrosshairItemRow) .gold_small .HudIndicatorContainer {
+    align: center center;
+    width: fit-children;
+    overflow: noclip;
+}
+.HudSettingsRoot:not(.HideCrosshairItemRow) .gold #GoldPlusPrefix,
+.HudSettingsRoot:not(.HideCrosshairItemRow) .gold_small #GoldPlusPrefix {
+    visibility: collapse;
+}
+.HudSettingsRoot:not(.HideCrosshairItemRow) .gold #Value,
+.HudSettingsRoot:not(.HideCrosshairItemRow) .gold_small #Value {
+    padding: 0px;
+}

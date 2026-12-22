@@ -1,3 +1,7 @@
+#HitMarkerPreviewReticle #gun_data {
+    width: 100%; height: 100%; align: center center;
+}
+
 #HitMarkerPreviewReticle #ammo_panel {
     visibility: collapse;
     opacity: 0;

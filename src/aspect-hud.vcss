@@ -1,3 +1,10 @@
+/* The 4:3 build tab starts at x=493. Fit the 520px form and its left
+   margin beside it without moving the build when editing starts. */
+.HudCompactAspect:not(.HudAspect5x4) CitadelHudHeroBuilds.gEditingBuilds
+{
+    ui-scale: 88%;
+}
+
 /* Keep the death report above the expanded top bar. */
 #CitadelHudDamageReport
 {

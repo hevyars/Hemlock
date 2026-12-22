@@ -1,23 +1,23 @@
 var simpleEnemyHealthbarKey = "hud.simpleEnemyHealthbar";
 var enemyCreepHpKey = "hud.enemyCreepHealthbar";
+var enemyHpColorEnabledKey = "hud.enemyHpCustomColor";
+var enemyHpColorKey = "hud.enemyHpColor";
 var simpleEnemyHpEventPrefix = "hemlock:simpleHp:";
 
 var enemyHpStyleKey = "hud.enemyHpStyle";
 var defaultEnemyHpStyle = "Clean";
-var enemyHpStyles = ["Blocks", "Bars", "Clean", "Thin", "Pill"];
+var enemyHpStyles = ["Clean", "Thin", "Pill"];
 
 function readEnemyHpStyle(panel) {
     var style = settingsStore.get(panel, enemyHpStyleKey, defaultEnemyHpStyle);
     return enemyHpStyles.indexOf(style) >= 0 ? style : defaultEnemyHpStyle;
 }
 
-// Fixed geometry: the native fill clips the row instead of resizing its cells.
-function makeHealthBlockRow(parent, empty) {
-    var row = $.CreatePanel("Panel", parent, "");
-    row.hittest = false;
-    row.AddClass("HemlockBlockRow");
-    if (empty) row.AddClass("HemlockEmptyRow");
-    return row;
+function readEnemyHpColor(panel) {
+    var preset = killStreakEditor.sharedPreset(panel);
+    if (!preset && settingsStore.get(panel, enemyHpColorEnabledKey, false))
+        preset = settingsStore.get(panel, enemyHpColorKey, "stock");
+    return reticleFixedColor(preset);
 }
 
 function startSimpleEnemyHealthbarHud() {
@@ -34,11 +34,9 @@ function startSimpleEnemyHealthbarHud() {
         var enabled = settingsStore.get(hud, simpleEnemyHealthbarKey, false);
         var style = enabled ? readEnemyHpStyle(hud) : "0";
         var creeps = enabled && settingsStore.get(hud, enemyCreepHpKey, false);
-        // Clear all existing overlays once on disable, then stop polling.
-        message = simpleEnemyHpEventPrefix + style + (creeps ? ":1" : ":0");
+        var color = enabled && readEnemyHpColor(hud);
+        message = simpleEnemyHpEventPrefix + style + (creeps ? ":1:" : ":0:") + (color || "");
         broadcast();
-        // Keep the disabled response available to reused overlays too.
-        return enabled;
     }
     // Reply immediately for the first query in a burst, then coalesce the rest.
     var queryCooldown = false;
@@ -59,7 +57,10 @@ function startSimpleEnemyHealthbarHud() {
         }
         queryQueued = true;
     });
-    settingsStore.pollWhileEnabled(hud, [simpleEnemyHealthbarKey, enemyCreepHpKey, enemyHpStyleKey], 1, syncUnits);
+    settingsStore.watch(hud, [
+        simpleEnemyHealthbarKey, enemyCreepHpKey, enemyHpStyleKey, enemyHpColorEnabledKey, enemyHpColorKey,
+        killStreakEditor.syncKey, killStreakEditor.sharedKey
+    ], syncUnits);
 }
 
 function startSimpleEnemyHealthbarUnit() {
@@ -81,31 +82,38 @@ function startSimpleEnemyHealthbarUnit() {
     collectSiblings($("#UnitHealthbarsContainer"), "UnitHealthbar");
 
     // The game can reuse this layout for a different unit between HUD ticks.
-    function acceptsStyle(includeCreepsAndTowers) {
-        var onTeam = false, player = false, minion = false, neutral = false, tower = false;
+    function unitStyleTarget() {
+        var enemy = false, friend = false, player = false, neutral = false, tower = false;
         for (var panel = status; panel && panel.IsValid(); panel = panel.GetParent()) {
             if (panel.BHasClass("neutral_vault") || panel.BHasClass("midboss") || panel.BHasClass("chesspiece") ||
-                panel.BHasClass("boss_tier3") || panel.BHasClass("sentry")) return false;
+                panel.BHasClass("boss_tier3") || panel.BHasClass("sentry") ||
+                panel.BHasClass("CLASS_NECRO_HAUNTINGSKULL")) return false;
             tower = tower || panel.BHasClass("boss_tier1") || panel.BHasClass("boss_tier2") ||
                 panel.BHasClass("boss_barracks") || panel.BHasClass("building");
-            onTeam = onTeam || panel.BHasClass("enemy") || panel.BHasClass("friend");
+            enemy = enemy || panel.BHasClass("enemy");
+            friend = friend || panel.BHasClass("friend");
             player = player || panel.BHasClass("player");
-            minion = minion || panel.BHasClass("minion");
-            neutral = neutral || panel.BHasClass("team_neutral") || panel.BHasClass("neutral_weak") ||
+            neutral = neutral || panel.BHasClass("CLASS_TROOPER_NEUTRAL") || panel.BHasClass("team_neutral") || panel.BHasClass("neutral_weak") ||
                 panel.BHasClass("neutral_normal") || panel.BHasClass("neutral_strong");
         }
         // Jungle camps have their own team and need not carry the enemy class.
-        if (neutral) return includeCreepsAndTowers;
-        // null means the native panel does not yet have a team and unit type.
-        if (!onTeam || !(player || minion || tower)) return null;
-        return minion || tower ? includeCreepsAndTowers : true;
+        if (neutral) return includeCreepsAndTowers && "neutral";
+        // Leave other team units on their native bars.
+        if (!(enemy || friend)) return null;
+        if (tower && !includeCreepsAndTowers) return false;
+        if (!tower && !player) return false;
+        return friend ? "friend" : "enemy";
     }
 
     var activeStyle = null;
-    var track = $("#UnitHealthbarInner");
     var fill = $("#unit_healthbar_lagging");
-    var damage = $("#unit_healthbar_delta");
-    var blockRows = [];
+    var activeColor = null;
+    function tintFill(color) {
+        if (color === activeColor || !fill || !fill.IsValid()) return;
+        fill.style.backgroundColor = color || null;
+        activeColor = color;
+    }
+
     function apply(style) {
         var enabled = style !== "0";
         if (!root.IsValid()) return;
@@ -127,26 +135,12 @@ function startSimpleEnemyHealthbarUnit() {
         extras.forEach(function (panel) {
             if (panel.IsValid()) panel.SetHasClass("HemlockEnemyHPExtra", enabled);
         });
-        status.SetHasClass("HpBlocks", style === "Blocks");
-        if (style === "Blocks" && !blockRows.length) {
-            blockRows.push(makeHealthBlockRow(track, true));
-            blockRows.push(makeHealthBlockRow(fill, false));
-            if (damage && damage.IsValid()) blockRows.push(makeHealthBlockRow(damage, false));
-        }
-        // Leave the native fill containers free of fixed-width custom children.
-        if (style !== "Blocks") {
-            blockRows.forEach(function (row) {
-                if (!row.IsValid()) return;
-                row.visible = false;
-                row.DeleteAsync(0);
-            });
-            blockRows = [];
-        }
     }
 
     // Team and unit classes may arrive after onload or change on a pooled panel.
     var requestedStyle = null;
-    var includeCreeps = false;
+    var requestedColor = null;
+    var includeCreepsAndTowers = false;
     var applying = false;
     var pendingTimer = null;
     var timedOut = false;
@@ -160,7 +154,7 @@ function startSimpleEnemyHealthbarUnit() {
             windowPanel.AddClass("HemlockHpReady");
     }
     function waitForUnit() {
-        // Hero-only mode still needs a team and unit type before styling.
+        // Wait for a team and unit type before choosing a style.
         if (pendingTimer !== null) return;
         pendingTimer = $.Schedule(0.5, function () {
             pendingTimer = null;
@@ -174,17 +168,14 @@ function startSimpleEnemyHealthbarUnit() {
         if (applying || !requestedStyle || !root.IsValid() || !status.IsValid()) return;
         applying = true;
         try {
-            var accepted = requestedStyle === "0" ? false : acceptsStyle(includeCreeps);
-            // A pooled bar may sit unassigned for seconds before a camp appears.
-            // With creeps enabled, prepare it before its first visible frame.
-            // Explicit exclusions from acceptsStyle always take precedence.
-            if (accepted === null && includeCreeps) accepted = true;
-            if (accepted === null && !timedOut) {
+            var target = requestedStyle === "0" ? false : unitStyleTarget();
+            if (target === null && !timedOut) {
                 waitForUnit();
                 return;
             }
-            apply(accepted ? requestedStyle : "0");
-            revealReady(accepted === null);
+            apply(target ? requestedStyle : "0");
+            tintFill(target === "enemy" ? requestedColor : null);
+            revealReady(target === null);
         } finally {
             applying = false;
         }
@@ -195,7 +186,8 @@ function startSimpleEnemyHealthbarUnit() {
         var parts = message.slice(simpleEnemyHpEventPrefix.length).split(":");
         if (parts[0] === "0" || enemyHpStyles.indexOf(parts[0]) >= 0) {
             requestedStyle = parts[0];
-            includeCreeps = parts[1] === "1";
+            includeCreepsAndTowers = parts[1] === "1";
+            requestedColor = /^#[0-9a-f]{6}$/i.test(parts[2]) ? parts[2] : null;
             refreshStyle();
         }
     });
