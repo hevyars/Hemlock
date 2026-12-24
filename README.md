@@ -1,6 +1,4 @@
-Hemlock adds an in-game settings menu for Deadlock’s HUD, camera controls, and other quality-of-life features. You can switch to classic ability bars, change health bar colors and killstreak effects, and show the soul difference between teams and the Unstable Rift timer in the top bar. You can also adjust the minimap’s position, size, and opacity and customize hit markers, reload indicators, and status icon colors. Hemlock is designed to have minimal impact on FPS.
-
-Hemlock adds support for 4:3 resolutions and automatically adjusts the HUD and in-game shop when you switch resolutions in-game.
+Hemlock adds an in-game settings menu for Deadlock’s HUD, camera controls, and other quality-of-life features.
 
 Open **Esc → HEMLOCK** to adjust settings over the live HUD. Choose **General**, **Minimap**, or **Crosshair**, then select a section on the left. Each tab remembers its last section while the menu is open. Close the window with **×** or **Esc** to return directly to gameplay.
 
@@ -33,8 +31,6 @@ python tools\build.py --viewer "C:\Tools\Source2Viewer\Source2Viewer-CLI.exe"
 ```
 
 Run from the repository root. For a custom Steam library, add `--game "D:\SteamLibrary\steamapps\common\Deadlock\game"`. The build produces `build\pak01_dir.vpk`.
-
-For a smaller VPK, install Node.js and place the Terser browser bundle at `build\terser.mjs`, or pass its path with `--terser`. The build uses the local bundle automatically when Node.js is available. Use `--no-minify` for debugging. With Node.js installed, the build also checks the syntax of every script extracted from the candidate VPK.
 
 ## Credits
 
