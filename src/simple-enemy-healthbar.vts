@@ -24,43 +24,43 @@ function startSimpleEnemyHealthbarHud() {
     var hud = $.GetContextPanel();
     if (!hud || !hud.IsValid()) return;
 
-    var message = null;
-    function broadcast() {
-        if (message && hud.IsValid()) $.DispatchEvent("ClientUI_FireOutput", message);
-    }
-
+    // The HUD can start before saved settings are available. Always answer
+    // spawn queries from the current settings, including after a map change.
     function syncUnits() {
         if (!hud.IsValid()) return;
         var enabled = settingsStore.get(hud, simpleEnemyHealthbarKey, false);
         var style = enabled ? readEnemyHpStyle(hud) : "0";
         var creeps = enabled && settingsStore.get(hud, enemyCreepHpKey, false);
-        var color = enabled && readEnemyHpColor(hud);
-        message = simpleEnemyHpEventPrefix + style + (creeps ? ":1:" : ":0:") + (color || "");
-        broadcast();
+        var color = readEnemyHpColor(hud);
+        var message = simpleEnemyHpEventPrefix + style + (creeps ? ":1:" : ":0:") + (color || "");
+        $.DispatchEvent("ClientUI_FireOutput", message);
+        return !!color;
     }
     // Reply immediately for the first query in a burst, then coalesce the rest.
     var queryCooldown = false;
     var queryQueued = false;
     $.RegisterForUnhandledEvent("ClientUI_FireOutput", function (event) {
-        if (event !== "hemlock:simpleHpQuery" || !message || !hud.IsValid()) return;
+        if (event !== "hemlock:simpleHpQuery" || !hud.IsValid()) return;
         if (!queryCooldown) {
             queryCooldown = true;
-            broadcast();
+            syncUnits();
             $.Schedule(0, function () {
                 queryCooldown = false;
                 if (queryQueued) {
                     queryQueued = false;
-                    broadcast();
+                    syncUnits();
                 }
             });
             return;
         }
         queryQueued = true;
     });
-    settingsStore.watch(hud, [
+    // One HUD timer covers overlays that missed their initial reply or were
+    // reassigned silently. Stop it when there is no custom tint to maintain.
+    settingsStore.pollWhileEnabled(hud, [
         simpleEnemyHealthbarKey, enemyCreepHpKey, enemyHpStyleKey, enemyHpColorEnabledKey, enemyHpColorKey,
         killStreakEditor.syncKey, killStreakEditor.sharedKey
-    ], syncUnits);
+    ], 1, syncUnits);
 }
 
 function startSimpleEnemyHealthbarUnit() {
@@ -107,11 +107,29 @@ function startSimpleEnemyHealthbarUnit() {
 
     var activeStyle = null;
     var fill = $("#unit_healthbar_lagging");
-    var activeColor = null;
+    var ultIcon = $("#unit_ult_ready_icon");
+    // Compare Panorama's own serialization so a native reset is detectable
+    // even when the requested HEX color hasn't changed.
+    function tintProperty(panel, property) {
+        var active = null;
+        var inline;
+        return function (color) {
+            if (!panel || !panel.IsValid()) return;
+            if (color === active && (!color || String(panel.style[property]) === inline)) return;
+            panel.style[property] = color;
+            active = color;
+            inline = color && String(panel.style[property]);
+        };
+    }
+    var tintTexture = tintProperty(fill, "washColor");
+    var tintIcon = tintProperty(ultIcon, "washColor");
+    var tintBackground = tintProperty(fill, "backgroundColor");
     function tintFill(color) {
-        if (color === activeColor || !fill || !fill.IsValid()) return;
-        fill.style.backgroundColor = color || null;
-        activeColor = color;
+        // Stock bars tint a texture, while simplified bars use a solid fill.
+        var wash = activeStyle ? null : color;
+        tintTexture(wash);
+        tintIcon(wash);
+        tintBackground(activeStyle ? color : null);
     }
 
     function apply(style) {
@@ -168,8 +186,9 @@ function startSimpleEnemyHealthbarUnit() {
         if (applying || !requestedStyle || !root.IsValid() || !status.IsValid()) return;
         applying = true;
         try {
-            var target = requestedStyle === "0" ? false : unitStyleTarget();
-            if (target === null && !timedOut) {
+            var simplified = requestedStyle !== "0";
+            var target = simplified || requestedColor ? unitStyleTarget() : false;
+            if (simplified && target === null && !timedOut) {
                 waitForUnit();
                 return;
             }
@@ -193,11 +212,12 @@ function startSimpleEnemyHealthbarUnit() {
     });
     // The engine can reset the bar's classes independently of UnitStatus.
     $.RegisterEventHandler("StyleClassesChanged", root, refreshStyle);
+    if (fill) $.RegisterEventHandler("StyleClassesChanged", fill, refreshStyle);
     for (var watched = status; watched && watched.IsValid(); watched = watched.GetParent()) {
         $.RegisterEventHandler("StyleClassesChanged", watched, refreshStyle);
     }
     $.DispatchEvent("ClientUI_FireOutput", "hemlock:simpleHpQuery");
-    // Retry once if the HUD was still loading or the event was deferred.
+    // Native setup can reset inline colors on the first frame.
     $.Schedule(0, function () {
         if (!root.IsValid()) return;
         if (requestedStyle === null) $.DispatchEvent("ClientUI_FireOutput", "hemlock:simpleHpQuery");
@@ -209,6 +229,9 @@ function startSimpleEnemyHealthbarUnit() {
         if (requestedStyle === null) {
             $.DispatchEvent("ClientUI_FireOutput", "hemlock:simpleHpQuery");
             if (requestedStyle === null) revealReady();
+        } else if (requestedColor) {
+            // Catch late team/player assignment even without a class change event.
+            refreshStyle();
         }
     });
 }

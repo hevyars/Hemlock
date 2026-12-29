@@ -129,7 +129,7 @@ var minimapLayout = (function () {
         }
     }
 
-    function mapTransform(map, container, settings, tabZoom, appliedScale, hintsSpace, swapped) {
+    function mapTransform(map, container, settings, size, appliedScale, swapped) {
         var bounds = map.GetParent();
         var parentScaleX = bounds.actualuiscale_x || 1;
         var parentScaleY = bounds.actualuiscale_y || 1;
@@ -168,12 +168,7 @@ var minimapLayout = (function () {
         var availableWidth = anchorRight - anchorLeft;
         if (!(availableWidth > 0)) return null;
         var widthLimit = availableWidth / width;
-        var scale = Math.min(settings.size / 100, widthLimit, anchorBottom / height);
-        if (tabZoom) {
-            // Reserve room for scoreboard hints when fitting the extra zoom.
-            var zoomLimit = anchorBottom / (height + hintsSpace * parentScaleY);
-            scale = Math.max(scale, Math.min(settings.tabZoom / 100, widthLimit, zoomLimit));
-        }
+        var scale = Math.min(size / 100, widthLimit, anchorBottom / height);
         var scaledLeft = swapped ? map.actualxoffset + horizontalInset * scale : right - horizontalInset * scale;
         var horizontal = settings.horizontal / 100;
         var targetLeft = anchorLeft + (availableWidth - width * scale) * (swapped ? horizontal : 1 - horizontal);
@@ -181,7 +176,7 @@ var minimapLayout = (function () {
         var targetTop = (anchorBottom - height * scale) * (1 - settings.vertical / 100);
         var offsetX = targetLeft - scaledLeft;
         var offsetY = targetTop - scaledTop;
-        if (!tabZoom && scale > 1) {
+        if (scale > 1) {
             // Fractional translations resample the already scaled minimap between screen pixels.
             offsetX = Math.round(offsetX);
             offsetY = Math.round(offsetY);
@@ -399,7 +394,6 @@ var minimapLayout = (function () {
     }
 
     var heroScale = 1;
-    var hintHeights = new WeakMap();
     // Cache corner geometry across native scale changes and targeting.
     var highResGeometry = new WeakMap();
     var targetingViews = new WeakMap();
@@ -490,9 +484,7 @@ var minimapLayout = (function () {
         } else {
             targetingViews.delete(map);
             map.RemoveClass("HemlockTargetLayoutPending");
-            // Restore the cached corner geometry before the next layout pass.
-            map.style.uiScale = maxTabZoom + "%";
-            map.SetAttributeString("MinimapLayoutScale", maxTabZoom + "%");
+            // applyPlacement restores the corner layout in this same pass.
         }
     }
 
@@ -506,25 +498,24 @@ var minimapLayout = (function () {
         var px = bounds.actualuiscale_x || 1;
         var py = bounds.actualuiscale_y || 1;
         var open = scoreboardOpen(map);
-        var tab = open && settings.tabZoomEnabled && settings.tabZoom > settings.size;
+        var zoomEnabled = settings.tabZoomEnabled && settings.tabZoom > settings.size;
+        var tab = open && zoomEnabled;
         var previous = map.GetAttributeString("MinimapLayoutScale", "100%");
-        var renderScale = maxTabZoom / 100;
+        // Keep the native canvas at its drawing size. Changing ui-scale on Tab
+        // makes Deadlock reproject lines and markers a frame after the map.
+        var renderSize = zoomEnabled ? settings.tabZoom : settings.size;
+        var renderScale = renderSize / 100;
         var sx = (map.actualuiscale_x || px) / px;
         var sy = (map.actualuiscale_y || py) / py;
         var hints = open && cachedChild(hud, map, "minimap_hints");
         var measured = hints && hints.IsSizeValid() && hints.actuallayoutheight > 0;
-        var hintsSpace = hintHeights.get(map) || 164;
-        if (measured) {
-            hintsSpace = hints.actuallayoutheight / (map.actualuiscale_y || 1) + 14;
-            hintHeights.set(map, hintsSpace);
-        }
-        var key = [settings.size, settings.tabZoom, settings.horizontal, settings.vertical, swapped,
+        var key = [settings.size, renderSize, settings.horizontal, settings.vertical, swapped,
             bounds.actuallayoutwidth, bounds.actuallayoutheight, px, py].join("|");
         var g = highResGeometry.get(map);
         if (!leaving && Math.abs(sx - parseFloat(previous) / 100) < 0.0005 &&
             Math.abs(sy - parseFloat(previous) / 100) < 0.0005) {
-            var normal = mapTransform(map, container, settings, false, sx, 0, swapped);
-            var zoom = mapTransform(map, container, settings, true, sx, hintsSpace, swapped);
+            var normal = mapTransform(map, container, settings, settings.size, sx, swapped);
+            var zoom = zoomEnabled ? mapTransform(map, container, settings, renderSize, sx, swapped) : normal;
             if (normal && zoom) {
                 // Predict the untransformed high-resolution geometry from the
                 // measured layout, retaining the native bottom/side alignment.
@@ -540,22 +531,24 @@ var minimapLayout = (function () {
         }
         if (!g || g.key !== key) return;
         var target = tab ? g.zoom : g.normal;
-        // While drawing, scale the entire native layout together. Preserve
-        // the stock frame, padding and clipping bounds at every zoom level.
-        var layout = ((open ? target.scale : renderScale) * 100).toFixed(3) + "%";
-        var visualScale = open ? 1 : Math.min(1, target.scale / renderScale);
+        var layout = renderSize + "%";
+        var visualScale = Math.min(1, target.scale / renderScale);
         var visual = visualScale.toFixed(6);
         var dx = target.x;
         var dy = target.y;
-        if (!open) {
-            // The high-resolution preview scales around the panel center.
+        if (visualScale < 1) {
+            // Shrink the whole map around its center only for the smaller view.
             var left = g.x + g.w / 2 + (g.cx - g.w / 2) * visualScale;
             var top = g.y + g.h / 2 + (g.cy - g.h / 2) * visualScale;
             dx = Math.round(target.rect.left - left) / px;
             dy = Math.round(target.rect.top - top) / py;
         }
         var translation = "translate3d(" + dx.toFixed(3) + "px, " + dy.toFixed(3) + "px, 0px)";
-        if (measured && map.IsSizeValid() && container.IsSizeValid()) positionHints(map, container, hints, hintsSpace, target);
+        // Hints appear after Tab. Their first measurement must never resize the map.
+        if (measured && map.IsSizeValid() && container.IsSizeValid()) {
+            var hintsSpace = hints.actuallayoutheight / (map.actualuiscale_y || 1) + 14;
+            positionHints(map, container, hints, hintsSpace, target);
+        }
         applyHealthShift(hud, map, target.scale, target.rect, settings, swapped, false);
         var nextScale = tab ? Math.min(1, settings.size / (target.scale * 100)) : 1;
         if (heroScale !== nextScale) {

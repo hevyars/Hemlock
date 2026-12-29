@@ -18,7 +18,7 @@ from prepare import (
     AIR_MOVE_LAYOUT, ASPECT_STYLES, BUTTON_HINT_LAYOUT, CENTER_MODIFIER_LAYOUT, CLASSIC_BAR_LAYOUTS, COMPACT_ASPECT_BUTTON,
     CLASSIC_PROGRESS_LAYOUTS, COLOR_PICKER_LAYOUT, DATA_FEED_INFO_LAYOUT, FARM_SPAWN_STYLE, GAME_ANNOUNCEMENTS_LAYOUT,
     GUN_LAYOUT, GUN_ONLOAD, GUN_SCRIPTS, HERO_BADGE_LAYOUT, HIT_MARKER_LINES,
-    HUD_ONLOAD, HUD_SCRIPTS, ITEM_LAYOUTS, MENU_SCRIPTS, POPUP_SCRIPTS, MOD_IMAGES, MOD_STYLES, RELOAD_EFFECT_STYLE,
+    HUD_ONLOAD, HUD_SCRIPTS, ITEM_DRAFT_LAYOUT, ITEM_LAYOUTS, MENU_SCRIPTS, POPUP_SCRIPTS, MOD_IMAGES, MOD_STYLES, RELOAD_EFFECT_STYLE,
     RETICLE_COLOR_PICKER_STYLE, RETICLE_ICON_STYLE, SCRIPTS, SHOP_BUILD_CATEGORY_LAYOUT, SHOP_FILTERED_LAYOUT, SHOP_LAYOUT, SHOP_MOD_VIEW_LAYOUT,
     SHOP_RECOMMENDED_LAYOUT, SHOP_TOOLTIP_LAYOUT, SWAP_STYLE_LAYOUTS, TOP_BAR_LAYOUT, TOP_BAR_PLAYER_LAYOUT, UNIT_STATUS_LAYOUT, VIDEO_SCRIPTS,
 )
@@ -211,6 +211,13 @@ for prefix, alias in (
     for suffix in ('white', *range(0, 360, 5)):
         HUD_CLASSES[f'{prefix}{suffix}'] = f'{alias}{suffix}'
 
+
+# Terser reserves XML handlers. Shorten the private popup entry points in
+# both XML and JS using the same reversible table as the HUD selectors.
+popup_hooks = sorted(set(re.findall(
+    r'\bon\w+="([a-z]\w{7,})(?=[.(])', (ROOT / 'src/window.xml').read_text(encoding='utf-8-sig')
+)))
+HUD_CLASSES.update({name: f'hp{i:x}' for i, name in enumerate(popup_hooks)})
 
 HUD_ORIGINAL = {short: name for name, short in HUD_CLASSES.items()}
 HUD_TOKEN = re.compile(r'\b(?:' + '|'.join((*HUD_CLASSES, *HUD_ORIGINAL)) + r')\b')
@@ -514,6 +521,17 @@ def prepare_scripts(source, names, terser=None, minify=True):
     return json.loads(result.stdout)
 
 
+def validate_stock_draft(layouts):
+    draft = ET.parse(layouts / f'{ITEM_DRAFT_LAYOUT}.xml').getroot()
+    logo = draft.find('.//Panel[@id="LogoContainer"]/Panel[@id="NameContainer"]')
+    if logo is None or any('style' in node.attrib for node in logo.iter()):
+        raise ValueError('Street Brawl logo must not override stock positions inline')
+    for part in (1, 2):
+        word = logo.find(f'Label[@class="logo pt{part}"][@text="#Citadel_Play_Street_Brawl_Logo_Part{part}"]')
+        if word is None:
+            raise ValueError(f'Missing Street Brawl intro word {part}')
+
+
 def validate_layouts(layouts):
     escape = ET.parse(layouts / 'hud_escape_menu.xml').getroot()
     hud = ET.parse(layouts / 'hud.xml').getroot()
@@ -564,9 +582,10 @@ def validate_layouts(layouts):
             or [(node.tag, node.get('id'), node.get('hittest')) for node in title[0]]
             != [('Label', 'SettingsTitleHem', 'false'), ('Panel', 'SettingsTitleLock', 'false')]
             or title[0].find('./Label[@id="SettingsTitleHem"][@text="HEM"][@class="SettingsTitleText"]') is None
-            or title[0].find('./Panel[@id="SettingsTitleLock"][@hittestchildren="false"]'
-                             '/Label[@id="SettingsTitleLockText"][@text="LOCK"][@hittest="false"]'
-                             '[@class="SettingsTitleText SettingsTitleLockText"]') is None):
+            or [part.get('text') for part in title[0].findall(
+                './Panel[@id="SettingsTitleLock"][@hittestchildren="false"]'
+                '/Panel[@id="SettingsTitleLockText"][@class="SettingsTitleLockText"][@hittest="false"]'
+                '/Label[@hittest="false"]')] != ['L', 'O', 'C', 'K']):
         raise ValueError('Expected HEM text and a clipped LOCK text container in the draggable title bar')
     body = window + '/Panel[@id="SettingsWindowBody"]'
     content = body + '/Panel[@id="SettingsContent"]'
@@ -675,6 +694,7 @@ def validate_layouts(layouts):
           for bar in ('health_bar', 'pending_incoming_damage', 'pending_incoming_heal', 'shield_bar_2', 'ratking_armor_bar')),
         (unit_status, './Panel[@class="WindowRoot"][@onload="startSimpleEnemyHealthbarUnit()"]'
                       '//Panel[@id="UnitHealthbar"]/Panel[@id="UnitHealthbarInner"]/Panel[@id="unit_healthbar_lagging"]'),
+        (unit_status, './/Panel[@id="unit_info_bg"]/Image[@id="unit_ult_ready_icon"]'),
         (unit_status, './styles/include[@src="s2r://panorama/styles/simple-enemy-healthbar.vcss"]'),
         (unit_status, './scripts/include[@src="s2r://panorama/scripts/simple-enemy-healthbar.vts"]'),
         (menu, general + '//Panel[@id="HideoutTestingToolsSetting"]/ToggleButton[@id="HideoutTestingToolsToggle"]'
@@ -682,6 +702,8 @@ def validate_layouts(layouts):
         (menu, general + '/Panel[@id="PageCamera"]//ToggleButton[@id="DisablePlayButtonToggle"][@onactivate="saveEscapeButtons()"]'),
         (menu, general + '/Panel[@id="PageCamera"]//ToggleButton[@id="DisableWatchButtonToggle"][@onactivate="saveEscapeButtons()"]'),
         (hud, f'./CitadelHud[@onload="{HUD_ONLOAD}"]'),
+        (hud, './/CitadelItemDraftPanel[@id="ItemDraft"]'),
+        (hud, './styles/include[@src="s2r://panorama/styles/aspect-item-draft.vcss"]'),
         (hud, './CitadelHud/CitadelSettingsSlider[@id="HudAspectRatioMirror"][@convar="r_aspectratio"]'),
         (hud, './styles/include[@src="s2r://panorama/styles/classic-ability-bars.vcss"]'),
         (hud, f'./styles/include[@src="{FARM_SPAWN_STYLE}"]'),
@@ -881,10 +903,11 @@ def main():
     with tempfile.TemporaryDirectory(prefix='panorama-build-', dir=output.parent) as temp:
         temp = Path(temp)
         stock = temp / 'stock'
-        filters = ','.join([*(f'panorama/layout/{name}.vxml_c' for name in LAYOUTS),
+        filters = ','.join([*(f'panorama/layout/{name}.vxml_c' for name in (*LAYOUTS, ITEM_DRAFT_LAYOUT)),
                             *(f'panorama/styles/{name}.vcss_c' for name in ASPECT_STYLES)])
         run([viewer, '-i', gamepak, '-f', filters, '-d', '-o', stock, '--quiet'])
         layouts = stock / 'panorama/layout'
+        validate_stock_draft(layouts)
         for layout in layouts.rglob('*.xml'):
             conflict = HUD_TOKEN.search(layout.read_text(encoding='utf-8-sig'))
             if conflict:
@@ -997,10 +1020,14 @@ def main():
             png = (readback / 'panorama/images' / f'{name}.png').read_bytes()
             if struct.unpack('>II', png[16:24]) != size:
                 raise ValueError(f'{name} changed size during packaging')
-        for layout, fragment in ASPECT_STYLES.items():
+        for layout, fragment in (*ASPECT_STYLES.items(), (ITEM_DRAFT_LAYOUT, 'aspect-item-draft.vcss')):
             css = (readback / 'panorama/styles' / fragment.replace('.vcss', '.css')).read_text(encoding='utf-8-sig')
             if '.' + HUD_CLASSES['HudCompactAspect'] not in css:
                 raise ValueError(f'Missing 4:3 rules in {fragment} stylesheet')
+            if layout == ITEM_DRAFT_LAYOUT:
+                scope = f".{HUD_CLASSES['HudCompactAspect']}:not(.{HUD_CLASSES['HudAspect5x4']}) "
+                if any(not selector.strip().startswith(scope) for selector in re.findall(r'([^{}]+){', css)):
+                    raise ValueError('Street Brawl logo styles must only apply to 4:3')
             if layout == SHOP_LAYOUT and '.HudAspect16x10 #Shop' not in css:
                 raise ValueError(f'Missing 16:10 rules in {fragment} stylesheet')
         size = candidate.stat().st_size

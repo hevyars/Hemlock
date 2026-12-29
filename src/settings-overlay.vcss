@@ -10,6 +10,8 @@
     background-color: #0000;
 }
 .HemlockPopup.HemlockOpen > #SettingsOverlay { visibility: visible; }
+/* Keep the first layout measurable while the columns and position settle. */
+#SettingsShell.SettingsMeasuring { clip: rect( 0px, 0px, 0px, 0px ); }
 
 /* Keep the stroke inside the native marker even when its bounds are clipped. */
 #EnemyHealthRing {
@@ -20,7 +22,10 @@
     z-index: 3;
 }
 .ShowEnemyHealthRings .player.enemy:not(.PlayerDead) #EnemyHealthRing { opacity: 1; }
-/* Cancel both native Tab scales (including enlarge_entry) on hero markers only. */
+/* Stock Tab separately scales portraits to 130% (150% on hover). Keep
+   the regular map at its chosen scale even without custom health rings. */
+.HemlockTabZoom #minimap_persp.gScoreboardOpen #hud_minimap .map_button.player,
+.HemlockTabZoom #hud_minimap.gScoreboardOpen .map_button.player,
 .ShowEnemyHealthRings #hud_minimap .map_button.player {
     transform: scaleY(1) scaleX(1);
     transition-property: opacity;
@@ -465,7 +470,8 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
     /* Align the first painted edge of the H with the tabs. */
     margin-left: -1px;
 }
-#SettingsWindow .SettingsTitleText {
+#SettingsWindow .SettingsTitleText,
+#SettingsWindow .SettingsTitleLockText > Label {
     font-family: block;
     font-size: 26px;
     vertical-align: center;
@@ -473,17 +479,20 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
 #SettingsTitleHem {
     color: settingsTextColor;
 }
-#SettingsTitleLock {
+#SettingsTitleLock,
+.SettingsTitleLockText {
     width: fit-children;
     height: fit-children;
     flow-children: none;
     vertical-align: center;
 }
-.SettingsTitleLockText {
-    color: settingsAccent;
-}
-.SettingsTitleLockText.TitleLockMinimap { color: minimapAccent; }
-.SettingsTitleLockText.TitleLockInterface { color: crosshairAccent; }
+/* Optical spacing for 26px VALVEPulp. Tighten both sides of the round O. */
+.SettingsTitleLockText > Label:nth-child(2) { margin-left: 16px; }
+.SettingsTitleLockText > Label:nth-child(3) { margin-left: 36px; }
+.SettingsTitleLockText > Label:nth-child(4) { margin-left: 54px; }
+.SettingsTitleLockText > Label { color: settingsAccent; }
+.SettingsTitleLockText.TitleLockMinimap > Label { color: minimapAccent; }
+.SettingsTitleLockText.TitleLockInterface > Label { color: crosshairAccent; }
 .SettingsTitleLockSlice { opacity: 0; }
 #SettingsTitleLock.TitleLockWaveActive > #SettingsTitleLockText { opacity: 0; }
 #SettingsTitleLock.TitleLockWaveActive > .SettingsTitleLockSlice.TitleLockSliceVisible { opacity: 1; }
@@ -699,7 +708,8 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
     background-color: settingsWindowBackground;
     overflow: noclip;
 }
-.SettingsSliderTrack.SettingsSliderTrackReady.SegmentPositionsReady { visibility: visible; }
+/* Use normal flow until pixel-aligned positions are available, even if measurement times out. */
+.SettingsSliderTrack.SettingsSliderTrackReady { visibility: visible; }
 .SettingsSliderCell { width: fill-parent-flow(1); height: 100%; margin-right: 3px; background-color: settingsInactiveButton; }
 .SettingsSliderCell.SettingsSliderCellLast { margin-right: 0px; }
 .SettingsSliderTrack.SegmentPositionsReady { flow-children: none; }
@@ -760,6 +770,7 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
 #StatusIconColorPicker:disabled,
 #SharedColorPicker:disabled,
 #HealthBarColorPicker:disabled,
+#HpStylePicker:disabled,
 #EnemyHpColorPicker:disabled,
 #ReloadColorPicker:disabled {
     saturation: 0.5;
@@ -858,6 +869,8 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
     height: settingsTabWidth;
     background-color: settingsUnselectedBackground;
 }
+/* Match the disabled picker's 50% background without fading the icons. */
+#StatusPreview.StockIconBackground { background-color: #21212180; }
 .StatusPreviewIcon {
     background-size: contain;
     background-repeat: no-repeat;

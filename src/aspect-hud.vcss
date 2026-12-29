@@ -11,8 +11,19 @@
     z-index: 10000;
 }
 
+/* The lower-left item and stats panels use z-index 100. The ability
+   container itself ignores hits, leaving only its controls interactive. */
+.gamemode_streetbrawl #AbilitiesContainer:not(.gShopOpen)
+{
+    z-index: 101;
+}
+
 /* On 4:3 the first slot lacks room for the 560px tooltip on its left.
    Hover and detail view also expose the upgrade targets without Tab. */
+.gamemode_streetbrawl #hud_signature #slot_signature_1,
+.gamemode_streetbrawl #hud_signature #slot_signature_1 #button_container,
+.gamemode_streetbrawl #hud_signature #slot_signature_1 #ability_image,
+.gamemode_streetbrawl #hud_signature #slot_signature_1 #AbilityUpgradePips,
 .HudCompactAspect:not(.HudAspect5x4) #hud_signature #abilities > .ability_container:nth-child(1),
 .HudCompactAspect:not(.HudAspect5x4) #hud_signature #abilities > .ability_container:nth-child(1) #button_container,
 .HudCompactAspect:not(.HudAspect5x4) #hud_signature #abilities > .ability_container:nth-child(1) #ability_image,
@@ -21,6 +32,13 @@
 .HudCompactAspect:not(.HudAspect5x4) #hud_signature #abilities > .ability_container:nth-child(1) .abilityUpgradeContainer
 {
     tooltip-position: right top;
+}
+
+/* The 320px stat list sits at z-index 100 and its empty columns intercept
+   ability hovers on 4:3. Keep the shop and damage report independent. */
+.HudCompactAspect:not(.HudAspect5x4) #TopBar.gScoreboardOpen:not(.gShopOpen)
+{
+    z-index: 101;
 }
 
 /* Match the top bar's alignment order. Team numbers place spectators'

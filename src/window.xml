@@ -7,7 +7,12 @@
                     <Panel id="SettingsTitleLogo" draggable="true" hittest="true" hittestchildren="false">
                         <Label id="SettingsTitleHem" class="SettingsTitleText" text="HEM" hittest="false" />
                         <Panel id="SettingsTitleLock" hittest="false" hittestchildren="false">
-                            <Label id="SettingsTitleLockText" class="SettingsTitleText SettingsTitleLockText" text="LOCK" hittest="false" />
+                            <Panel id="SettingsTitleLockText" class="SettingsTitleLockText" hittest="false">
+                                <Label text="L" hittest="false" />
+                                <Label text="O" hittest="false" />
+                                <Label text="C" hittest="false" />
+                                <Label text="K" hittest="false" />
+                            </Panel>
                         </Panel>
                     </Panel>
                     <Label id="SettingsTitleCredit" class="SettingsHint" text="by hevyars" hittest="false" />
@@ -179,7 +184,7 @@
                                             <Label text="enemy health bars" class="SettingsOptionGroupTitle" />
                                         </Panel>
                                         <ToggleButton id="EnemyHpColorToggle" class="SettingsToggle" text="custom color" onactivate="saveEnemyHpColor()" />
-                                        <ToggleButton id="SimpleEnemyHealthbarToggle" class="SettingsToggle" text="hero health bars" onactivate="saveSimpleEnemyHealthbar()" />
+                                        <ToggleButton id="SimpleEnemyHealthbarToggle" class="SettingsToggle" text="custom hero health bars" onactivate="saveSimpleEnemyHealthbar()" />
                                         <ToggleButton id="EnemyCreepHealthbarToggle" class="SettingsToggle" text="neutrals &amp; towers" enabled="false" onactivate="saveSimpleEnemyHealthbar()" />
                                     </Panel>
                                     <Panel id="EnemyHpPickers">

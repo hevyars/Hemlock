@@ -1,13 +1,8 @@
 function launchHemlock() {
-    $.DispatchEvent("CitadelResumePlaying", $.GetContextPanel());
-    $.DispatchEvent("ClientUI_FireOutput", "hemlock:open");
-}
-
-function escapeMenuVisible(menu) {
-    for (var panel = menu; panel && panel.IsValid(); panel = panel.GetParent()) {
-        if (panel.BHasClass("ShowEscapeMenu")) return true;
-    }
-    return false;
+    var escapeMenu = $.GetContextPanel();
+    // Let the popup take input before Esc releases the cursor to gameplay.
+    $.DispatchEvent("UIShowCustomLayoutPopup", "HemlockSettings", "file://{resources}/layout/popups/hemlock.xml");
+    $.DispatchEvent("CitadelResumePlaying", escapeMenu);
 }
 
 function startSettingsOverlay() {
@@ -18,18 +13,5 @@ function startSettingsOverlay() {
         hud.SetHasClass("HemlockHidePlay", hidePlay);
         hud.SetHasClass("HemlockHideWatch", hideWatch);
         hud.SetHasClass("HemlockEscapeShortcuts", !hidePlay || !hideWatch);
-    });
-
-    $.RegisterForUnhandledEvent("ClientUI_FireOutput", function (message) {
-        if (message !== "hemlock:open" || !hud.IsValid()) return;
-        function afterResume(attempt) {
-            if (!hud.IsValid()) return;
-            if (!escapeMenuVisible(hud)) {
-                $.DispatchEvent("UIShowCustomLayoutPopup", "HemlockSettings", "file://{resources}/layout/popups/hemlock.xml");
-            } else if (attempt < 60) {
-                $.Schedule(0.016, function () { afterResume(attempt + 1); });
-            }
-        }
-        $.Schedule(0, function () { afterResume(0); });
     });
 }

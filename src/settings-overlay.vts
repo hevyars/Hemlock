@@ -146,6 +146,7 @@ function clampWindowAfterLayout() {
         }
         stopWindowClamp();
         moveWindow(shell, windowOffset.x, windowOffset.y);
+        shell.RemoveClass("SettingsMeasuring");
     }
     windowClampTimer = $.Schedule(0.0, step);
 }
@@ -180,7 +181,7 @@ function trackWindowDrag(shell, drag) {
 function bindWindowDrag() {
     var shell = $("#SettingsShell");
     function start(_, callbacks) {
-        if (!isSettingsOverlayOpen()) return false;
+        if (!isSettingsOverlayOpen() || shell.BHasClass("SettingsMeasuring")) return false;
         stopWindowClamp();
 
         var proxy = $.CreatePanel("Panel", shell.GetParent(), "", { hittest: false });
@@ -302,19 +303,20 @@ var titleLogoWave = (function () {
         }
     }
 
-    function makeSlice(lock, text) {
-        var label = $.CreatePanel("Label", lock, "", { hittest: false });
-        label.AddClass("SettingsTitleLockSlice");
-        label.AddClass("SettingsTitleText");
-        label.AddClass("SettingsTitleLockText");
-        label.text = text;
-        return label;
+    function makeSlice(lock, parts) {
+        var slice = $.CreatePanel("Panel", lock, "", { hittest: false });
+        slice.AddClass("SettingsTitleLockSlice");
+        slice.AddClass("SettingsTitleLockText");
+        parts.forEach(function (part) {
+            $.CreatePanel("Label", slice, "", { hittest: false }).text = part.text;
+        });
+        return slice;
     }
 
-    function prepareSlices(lock, text, count, fromTab, toTab) {
+    function prepareSlices(lock, parts, count, fromTab, toTab) {
         if (sliceRows.length && !sliceRows[0].changed.IsValid()) sliceRows = [];
         while (sliceRows.length < count) {
-            sliceRows.push({ before: makeSlice(lock, text), changed: makeSlice(lock, text), after: makeSlice(lock, text) });
+            sliceRows.push({ before: makeSlice(lock, parts), changed: makeSlice(lock, parts), after: makeSlice(lock, parts) });
         }
         for (var i = 0; i < count; i++) {
             var row = sliceRows[i];
@@ -437,7 +439,7 @@ var titleLogoWave = (function () {
             return;
         }
         var lock = text.GetParent();
-        prepareSlices(lock, text.text, geometry.rows.length, currentTab, targetTab);
+        prepareSlices(lock, text.Children(), geometry.rows.length, currentTab, targetTab);
         // Lay out the clipped text during the approach, with the solid label still visible.
         paintRadius(geometry, -Infinity);
         active = { text: text, lock: lock, toTab: targetTab, startTime: Date.now(), geometry: geometry, timer: null };
@@ -1310,23 +1312,16 @@ function createReticleColorEditor(prefix, enabledKey, colorKey) {
 
     function refreshLabel() {
         var menu = $.GetContextPanel();
-        var useDefault = enemyHp && !settingsStore.get(menu, enabledKey, false);
-        editor.syncLabel(useDefault ? "stock" : settingsStore.get(menu, colorKey, "stock"));
+        editor.syncLabel(settingsStore.get(menu, colorKey, "stock"));
     }
 
     function saveColor(value) {
         var menu = $.GetContextPanel();
-        var enabled = settingsStore.get(menu, enabledKey, false);
+        if (!settingsStore.get(menu, enabledKey, false)) return;
         if (enemyHp && killStreakEditor.sharedPreset(menu)) return;
-        if (!enabled && !enemyHp) return;
-        if (enabled && settingsStore.get(menu, colorKey, "stock") === value) return;
+        if (settingsStore.get(menu, colorKey, "stock") === value) return;
         cancelPendingReset();
-        var changes = { [colorKey]: value };
-        if (enemyHp && !enabled && value !== "stock") {
-            changes[enabledKey] = true;
-            $("#EnemyHpColorToggle").checked = true;
-        }
-        settingsStore.set(menu, changes);
+        settingsStore.set(menu, { [colorKey]: value });
         if (prefix === "StatusIconColor") tintStatusPreview(menu);
         if (enemyHp) tintEnemyHpPreview(menu);
     }
@@ -1472,6 +1467,7 @@ function syncAbilityIconColor(menu) {
 function syncStatusIconColor(menu) {
     tintStatusPreview(menu);
     syncReticleColorPicker(menu, "StatusIconColor", statusIconColorEditor, statusIconColorEnabledKey, statusIconColorKey);
+    $("#StatusPreview").SetHasClass("StockIconBackground", !$("#StatusIconColorToggle").checked);
 }
 
 function syncHealthBarColor(menu) {
@@ -1486,17 +1482,7 @@ function tintEnemyHpPreview(menu) {
 }
 
 function syncEnemyHpColor(menu) {
-    var shared = killStreakEditor.sharedPreset(menu);
-    var enabled = settingsStore.get(menu, enemyHpColorEnabledKey, false);
-    var toggle = $("#EnemyHpColorToggle");
-    toggle.enabled = !shared;
-    toggle.checked = !!shared || enabled;
-    var picker = $("#EnemyHpColorPicker");
-    picker.enabled = !shared && (enabled || settingsStore.get(menu, simpleEnemyHealthbarKey, false));
-    if (!picker.enabled) enemyHpColorEditor.closeColorMenu();
-    if (!enabled || shared) customReticleColorEditor.close(false, picker);
-    var color = enabled ? settingsStore.get(menu, enemyHpColorKey, "stock") : "stock";
-    enemyHpColorEditor.syncLabel(shared || color, !!shared);
+    syncReticleColorPicker(menu, "EnemyHpColor", enemyHpColorEditor, enemyHpColorEnabledKey, enemyHpColorKey);
     tintEnemyHpPreview(menu);
 }
 
@@ -1584,11 +1570,30 @@ function setMinimapPreview(menu, enabled) {
     if (enabled) minimapLayout.apply(hud, minimapLayout.load(hud));
 }
 
+function focusSettingsAfterResume(menu) {
+    // Esc can reclaim keyboard focus as it closes. Wait for that handoff
+    // without delaying the popup or repeatedly focusing it during input.
+    var hud = minimapLayout.findHud(menu);
+    var retries = 12;
+    function focus() {
+        if (!menu.IsValid() || !menu.BHasClass("HemlockOpen")) return;
+        for (var panel = hud; panel && panel.IsValid(); panel = panel.GetParent()) {
+            if (panel.BHasClass("ShowEscapeMenu") && retries-- > 0) {
+                $.Schedule(0.016, focus);
+                return;
+            }
+        }
+        $("#SettingsOverlay").SetFocus();
+    }
+    $.Schedule(0.016, focus);
+}
+
 function openSettingsOverlay() {
     if (isSettingsOverlayOpen()) return;
     var menu = $.GetContextPanel();
     restoreWindowPosition(menu);
     restoreSettingsNavigation(menu);
+    $("#SettingsShell").AddClass("SettingsMeasuring");
     menu.AddClass("HemlockOpen");
     setMinimapPreview(menu, true);
     if (!windowDragBound) {
@@ -1602,9 +1607,6 @@ function openSettingsOverlay() {
             updateSettingsPage($("#SettingsShell"));
         });
     }
-    $.Schedule(0.016, function () {
-        if (menu.IsValid() && isSettingsOverlayOpen()) $("#SettingsOverlay").SetFocus();
-    });
     if (!minimapSlidersBound) {
         bindMinimapSliders();
         bindAbilitySlider(menu, "AbilityIconSize", abilityIconSizeKey, 50);
@@ -1615,6 +1617,7 @@ function openSettingsOverlay() {
     watchAspectRatio();
     watchFov();
     updateSettingsPage($("#SettingsShell"));
+    focusSettingsAfterResume(menu);
 }
 function closeSettingsOverlay() {
     if (!isSettingsOverlayOpen()) return;
