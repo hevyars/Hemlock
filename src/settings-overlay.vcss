@@ -406,15 +406,15 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
     color: white;
 }
 
-@define settingsWindowWidth: 640px;
+@define settingsWindowWidth: 628px;
 /* Measure row padding directly from the window edge. */
-@define settingsWindowInset: 18px;
+@define settingsWindowInset: 12px;
 @define settingsTabWidth: 111px;
 @define settingsTabHeight: 26px;
 /* One tab plus the divider gap and 1px rule. */
 @define settingsSidebarWidth: 123px;
 @define settingsDividerGap: 11px;
-/* Two equal columns share 640 - 36 outer inset - 123 sidebar - 11 divider gap - 16 column gap. */
+/* Two equal columns share 628 - 24 outer inset - 123 sidebar - 11 divider gap - 16 column gap. */
 @define settingsHalfColumn: 227px;
 @define settingsTabSize: 17px;
 @define settingsSectionSize: 15px;
@@ -422,7 +422,7 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
 @define settingsRowHeight: 24px;
 @define settingsColumnGap: 16px;
 @define settingsControlGap: 8px;
-@define settingsTitleHeight: 36px;
+@define settingsTitleHeight: 34px;
 @define settingsCheckboxSize: 15px;
 @define settingsSliderHeight: 22px;
 @define settingsSliderTrackHeight: 10px;
@@ -455,8 +455,8 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
     /* Keep the native drag handle above the popup dismissal layer (100). */
     z-index: 101;
     width: 100%; height: settingsTitleHeight; padding-right: settingsWindowInset;
-    /* Leave 18px above the visible logo letters and 11px below. */
-    margin-top: 10px;
+    margin-top: 6px;
+    margin-bottom: 2px;
     flow-children: right;
 }
 #SettingsDragHandle {
@@ -467,34 +467,27 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
     width: fit-children; height: fit-children;
     flow-children: right;
     vertical-align: center;
-    /* Align the first painted edge of the H with the tabs. */
-    margin-left: -1px;
 }
-#SettingsWindow .SettingsTitleText,
-#SettingsWindow .SettingsTitleLockText > Label {
-    font-family: block;
-    font-size: 26px;
-    vertical-align: center;
-}
+/* Use the SVG alpha only so the title colors do not depend on the SVG tint. */
 #SettingsTitleHem {
-    color: settingsTextColor;
+    width: 60px;
+    height: 22px;
+    background-color: settingsTextColor;
+    opacity-mask: url("s2r://panorama/images/hemlock_title_hem.vsvg");
 }
 #SettingsTitleLock,
 .SettingsTitleLockText {
-    width: fit-children;
-    height: fit-children;
-    flow-children: none;
-    vertical-align: center;
+    width: 69px;
+    height: 22px;
 }
-/* Optical spacing for 26px VALVEPulp. Tighten both sides of the round O. */
-.SettingsTitleLockText > Label:nth-child(2) { margin-left: 16px; }
-.SettingsTitleLockText > Label:nth-child(3) { margin-left: 36px; }
-.SettingsTitleLockText > Label:nth-child(4) { margin-left: 54px; }
-.SettingsTitleLockText > Label { color: settingsAccent; }
-.SettingsTitleLockText.TitleLockMinimap > Label { color: minimapAccent; }
-.SettingsTitleLockText.TitleLockInterface > Label { color: crosshairAccent; }
+/* Composite the opaque wave over the base before antialiasing the outline once. */
+#SettingsTitleLock {
+    opacity-mask: url("s2r://panorama/images/hemlock_title_lock.vsvg");
+}
+.SettingsTitleLockText { background-color: settingsAccent; }
+.SettingsTitleLockText.TitleLockMinimap { background-color: minimapAccent; }
+.SettingsTitleLockText.TitleLockInterface { background-color: crosshairAccent; }
 .SettingsTitleLockSlice { opacity: 0; }
-#SettingsTitleLock.TitleLockWaveActive > #SettingsTitleLockText { opacity: 0; }
 #SettingsTitleLock.TitleLockWaveActive > .SettingsTitleLockSlice.TitleLockSliceVisible { opacity: 1; }
 #SettingsWindow { overflow: clip; }
 #SettingsTitleBar, #SettingsDragHandle { overflow: noclip; }
@@ -630,14 +623,14 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
     flow-children: down; visibility: collapse;
 }
 .SectionPage.SectionActive { visibility: visible; }
-/* Leave 18px below the visible edge of either column, including the
+/* Leave 12px below the visible edge of either column, including the
    empty space inside the final slider or checkbox hit area. */
 .SectionNav, .SectionPage { margin-bottom: settingsWindowInset; }
-#PageLayout { margin-bottom: 12px; }
-#PageHeroes, #PageEvents { margin-bottom: 13px; }
+#PageLayout { margin-bottom: 6px; }
+#PageHeroes, #PageEvents { margin-bottom: 7px; }
 #PageMarkers { margin-bottom: 0px; }
-#HitMarkerControls { margin-bottom: 12px; }
-#HitMarkerPreviewColumn { margin-bottom: 9px; }
+#HitMarkerControls { margin-bottom: 6px; }
+#HitMarkerPreviewColumn { margin-bottom: 3px; }
 .SectionPage > .SettingsOptionGroup:first-child { border-top: 0px; padding-top: 0px; }
 .SectionPair { width: 100%; height: fit-children; flow-children: right; }
 .SectionPair > .SettingsRowControl { margin-bottom: 0px; }
@@ -782,7 +775,7 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
 .SettingsHint { color: settingsDescriptionColor; font-size: 11px; }
 #SettingsTitleCredit {
     vertical-align: center;
-    transform: translateY(3px);
+    transform: translateY(6px);
     margin-left: settingsControlGap;
     opacity: 0;
     transition-property: opacity;

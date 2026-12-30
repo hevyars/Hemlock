@@ -5,14 +5,9 @@
             <Panel id="SettingsTitleBar">
                 <Panel id="SettingsDragHandle" draggable="true" hittest="true">
                     <Panel id="SettingsTitleLogo" draggable="true" hittest="true" hittestchildren="false">
-                        <Label id="SettingsTitleHem" class="SettingsTitleText" text="HEM" hittest="false" />
+                        <Panel id="SettingsTitleHem" hittest="false" />
                         <Panel id="SettingsTitleLock" hittest="false" hittestchildren="false">
-                            <Panel id="SettingsTitleLockText" class="SettingsTitleLockText" hittest="false">
-                                <Label text="L" hittest="false" />
-                                <Label text="O" hittest="false" />
-                                <Label text="C" hittest="false" />
-                                <Label text="K" hittest="false" />
-                            </Panel>
+                            <Panel id="SettingsTitleLockText" class="SettingsTitleLockText" hittest="false" />
                         </Panel>
                     </Panel>
                     <Label id="SettingsTitleCredit" class="SettingsHint" text="by hevyars" hittest="false" />

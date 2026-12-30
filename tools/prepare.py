@@ -13,7 +13,6 @@ TOP_BAR_PLAYER_LAYOUT = 'citadel_hud_top_bar_player'
 HERO_BADGE_LAYOUT = 'hero_badge'
 DATA_FEED_INFO_LAYOUT = 'citadel_hud_data_feed_info'
 GAME_ANNOUNCEMENTS_LAYOUT = 'citadel_hud_game_announcements'
-ITEM_DRAFT_LAYOUT = 'citadel_item_draft_panel'
 COLOR_PICKER_LAYOUT = 'citadel_ui_color_picker'
 SETTINGS_SCRIPT = 'settings'
 VIDEO_SETTINGS_SCRIPT = 'video-settings'
@@ -27,7 +26,7 @@ SIMPLE_ENEMY_HEALTHBAR_SCRIPT = 'simple-enemy-healthbar'
 SHARED_SCRIPTS = (SETTINGS_SCRIPT, 'swap-hud', 'minimap', 'item-bindings', 'rune-timers', FARM_SPAWN_SCRIPT, 'ultimate-timer',
                'team-souls-diff', 'rift-timer', 'classic-ability-bars', 'killstreak', 'reticle-icons',
                HIT_MARKERS_SCRIPT, SIMPLE_ENEMY_HEALTHBAR_SCRIPT)
-HUD_SCRIPTS = (*SHARED_SCRIPTS, 'settings-launcher', 'item-draft-intro')
+HUD_SCRIPTS = (*SHARED_SCRIPTS, 'settings-launcher')
 POPUP_SCRIPTS = (*SHARED_SCRIPTS, RELOAD_TIMER_SCRIPT, 'settings-overlay')
 GUN_LAYOUT = 'ability_hud_elements/element_gun'
 BUTTON_HINT_LAYOUT = 'ability_hud_elements/element_button_hint'
@@ -59,12 +58,12 @@ SWAP_STYLE_LAYOUTS = (
 HIT_MARKER_LINES = ('TopLeftHitMarker', 'TopRightHitMarker', 'BottomLeftHitMarker', 'BottomRightHitMarker')
 GUN_ONLOAD = 'hitMarkerEditor.attachGun(); startReloadTimer()'
 MENU_SCRIPTS = ('settings-launcher',)
-SCRIPTS = (*POPUP_SCRIPTS, *MENU_SCRIPTS, VIDEO_SETTINGS_SCRIPT, 'party-lane', 'item-draft-intro')
+SCRIPTS = (*POPUP_SCRIPTS, *MENU_SCRIPTS, VIDEO_SETTINGS_SCRIPT, 'party-lane')
 UNIT_STATUS_LAYOUT = 'unit_status_overlay_v2'
 MOD_STYLES = ('settings-overlay', 'crosshair-souls', 'classic-ability-bars', 'reload-effect', 'reticle-icons', 'killstreak', 'farm-spawn-alerts',
-              'reticle-color-picker', 'aspect-hud', 'aspect-item-draft', 'aspect-quickbuy', 'aspect-shop', 'party-lane', 'simple-enemy-healthbar', 'objective-protection')
+              'reticle-color-picker', 'aspect-hud', 'aspect-quickbuy', 'aspect-shop', 'party-lane', 'simple-enemy-healthbar', 'objective-protection')
 MOD_IMAGES = ('hemlock_health_ring.svg', 'hemlock_health_rect.svg',
-              'hemlock_health_pill.svg')
+              'hemlock_health_pill.svg', 'hemlock_title_hem.svg', 'hemlock_title_lock.svg')
 RELOAD_EFFECT_STYLE = 's2r://panorama/styles/reload-effect.vcss'
 RETICLE_ICON_STYLE = 's2r://panorama/styles/reticle-icons.vcss'
 KILLSTREAK_STYLE = '<include src="s2r://panorama/styles/killstreak.vcss" />'
@@ -85,7 +84,7 @@ SIMPLE_ENEMY_HEALTHBAR_STYLE = 's2r://panorama/styles/simple-enemy-healthbar.vcs
 HUD_ONLOAD = (
     'swapItemsAndMap.start(); startMinimapLayout(); startItemBindings(); runeTimers.start(); farmSpawnAlerts.start(); '
     'ultimateTimer.start(); teamSoulsDiff.start(); riftTimer.start(); startClassicAbilityBars(); killStreakEditor.start(); '
-    'startReticleColors(); startSettingsOverlay(); startSettingsStorage(); startSimpleEnemyHealthbarHud(); watchDraftIntro()'
+    'startReticleColors(); startSettingsOverlay(); startSettingsStorage(); startSimpleEnemyHealthbarHud()'
 )
 
 def fragment(name):
@@ -225,8 +224,7 @@ def patch_hud(layout, scripts, onload):
     layout = include_aspect_style(layout, 'hud')
     layout = replace_once(
         layout, '</styles>', f'\t{CLASSIC_BARS_STYLE}\n\t{KILLSTREAK_STYLE}\n\t'
-        f'<include src="{FARM_SPAWN_STYLE}" />\n\t'
-        '<include src="s2r://panorama/styles/aspect-item-draft.vcss" />\n\t</styles>', 'HUD styles closing tag',
+        f'<include src="{FARM_SPAWN_STYLE}" />\n\t</styles>', 'HUD styles closing tag',
     )
     announcements = '<CitadelHudGameAnnouncements id="CitadelHudGameAnnouncements" />'
     layout = replace_once(layout, announcements, announcements + '\n' + fragment('farm-spawn-alerts.xml'),

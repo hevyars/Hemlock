@@ -18,7 +18,6 @@ function currentSection(shell) {
 }
 var titleWaveDurationMs = 500;
 var titleWaveApproachShare = 0.16;
-var titlePixelSize = 3;
 var aspectSteps = 17;
 var fovMin = 75;
 var fovRange = 15;
@@ -303,27 +302,22 @@ var titleLogoWave = (function () {
         }
     }
 
-    function makeSlice(lock, parts) {
+    function makeSlice(lock) {
         var slice = $.CreatePanel("Panel", lock, "", { hittest: false });
         slice.AddClass("SettingsTitleLockSlice");
         slice.AddClass("SettingsTitleLockText");
-        parts.forEach(function (part) {
-            $.CreatePanel("Label", slice, "", { hittest: false }).text = part.text;
-        });
         return slice;
     }
 
-    function prepareSlices(lock, parts, count, fromTab, toTab) {
-        if (sliceRows.length && !sliceRows[0].changed.IsValid()) sliceRows = [];
+    function prepareSlices(lock, count, toTab) {
+        if (sliceRows.length && !sliceRows[0].IsValid()) sliceRows = [];
         while (sliceRows.length < count) {
-            sliceRows.push({ before: makeSlice(lock, parts), changed: makeSlice(lock, parts), after: makeSlice(lock, parts) });
+            sliceRows.push(makeSlice(lock));
         }
-        for (var i = 0; i < count; i++) {
-            var row = sliceRows[i];
-            setTabColor(row.before, fromTab);
-            setTabColor(row.changed, toTab);
-            setTabColor(row.after, fromTab);
-        }
+        sliceRows.forEach(function (slice) {
+            slice.RemoveClass("TitleLockSliceVisible");
+            setTabColor(slice, toTab);
+        });
     }
 
     function measureGeometry(text, targetTab) {
@@ -345,30 +339,22 @@ var titleLogoWave = (function () {
         var originX = (tabOffset.x + tabButton.actuallayoutwidth / 2 - textOffset.x) / scaleX;
         var originY = (tabOffset.y + tabButton.actuallayoutheight / 2 - textOffset.y) / scaleY;
         var rows = [];
+        var nearX = Math.max(0, -originX, originX - width);
+        var farX = Math.max(Math.abs(originX), Math.abs(width - originX));
         var minDistance = Infinity;
         var maxDistance = 0;
-        for (var top = 0; top < height; top += titlePixelSize) {
-            var bottom = Math.min(top + titlePixelSize, height);
+        for (var top = 0; top < height; top++) {
+            var bottom = Math.min(top + 1, height);
             var dy = (top + bottom) / 2 - originY;
-            var distances = [];
-            for (var left = 0; left < width; left += titlePixelSize) {
-                var right = Math.min(left + titlePixelSize, width);
-                var dx = (left + right) / 2 - originX;
-                var distance = Math.sqrt(dx * dx + dy * dy);
-                distances.push(distance);
-                minDistance = Math.min(minDistance, distance);
-                maxDistance = Math.max(maxDistance, distance);
-            }
-            rows.push({ top: top, bottom: bottom, distances: distances, first: null, last: null });
+            minDistance = Math.min(minDistance, Math.sqrt(nearX * nearX + dy * dy));
+            maxDistance = Math.max(maxDistance, Math.sqrt(farX * farX + dy * dy));
+            rows.push({ top: top, bottom: bottom, dySquared: dy * dy });
         }
-        return { width: width, height: height, rows: rows, minDistance: minDistance, maxDistance: maxDistance };
+        return { width: width, height: height, originX: originX, rows: rows,
+            minDistance: minDistance, maxDistance: maxDistance };
     }
 
     function clipSlice(label, row, left, right, geometry) {
-        if (right <= left) {
-            label.RemoveClass("TitleLockSliceVisible");
-            return;
-        }
         var rightEdge = right === geometry.width ? "100%" : right + "px";
         var bottomEdge = row.bottom === geometry.height ? "100%" : row.bottom + "px";
         label.style.clip = "rect( " + row.top + "px, " + rightEdge + ", " + bottomEdge + ", " + left + "px )";
@@ -378,20 +364,17 @@ var titleLogoWave = (function () {
     function paintRadius(geometry, radius) {
         for (var i = 0; i < geometry.rows.length; i++) {
             var row = geometry.rows[i];
-            var first = row.distances.findIndex(function (distance) { return distance <= radius; });
-            var last = first;
-            // A circle covers one contiguous span per row. The three clips never overlap.
-            while (last >= 0 && row.distances[last + 1] <= radius) last += 1;
-            if (first === row.first && last === row.last) continue;
-            row.first = first;
-            row.last = last;
-
-            var left = first < 0 ? geometry.width : first * titlePixelSize;
-            var right = last < 0 ? geometry.width : Math.min((last + 1) * titlePixelSize, geometry.width);
-            var slices = sliceRows[i];
-            clipSlice(slices.before, row, 0, left, geometry);
-            clipSlice(slices.changed, row, left, right, geometry);
-            clipSlice(slices.after, row, right, geometry.width, geometry);
+            // Reveal only the new color. The complete old word stays underneath.
+            var span = radius * radius - row.dySquared;
+            if (span <= 0 || row.full) continue;
+            var dx = Math.sqrt(span);
+            var left = Math.max(0, Math.round(geometry.originX - dx));
+            var right = Math.min(geometry.width, Math.round(geometry.originX + dx));
+            if (right <= left || (left === row.left && right === row.right)) continue;
+            row.left = left;
+            row.right = right;
+            row.full = left === 0 && right === geometry.width;
+            clipSlice(sliceRows[i], row, left, right, geometry);
         }
     }
 
@@ -410,6 +393,21 @@ var titleLogoWave = (function () {
             return;
         }
 
+        // A tab click can invalidate layout until the next Panorama frame.
+        // Keep the last solid color instead of skipping the wave in that frame.
+        if (!active.geometry) {
+            active.geometry = measureGeometry(active.text, active.toTab);
+            if (!active.geometry) {
+                if (Date.now() - active.requestedAt >= titleWaveDurationMs) {
+                    sync(queuedTab || active.toTab);
+                    return;
+                }
+                active.timer = $.Schedule(0.016, step);
+                return;
+            }
+            prepareSlices(active.lock, active.geometry.rows.length, active.toTab);
+            active.startTime = Date.now();
+        }
         var elapsed = Date.now() - active.startTime;
         var progress = Math.max(0, Math.min(1, elapsed / titleWaveDurationMs));
         if (progress === 1) {
@@ -417,13 +415,13 @@ var titleLogoWave = (function () {
             active = null;
             var nextTab = queuedTab;
             queuedTab = null;
-            if (nextTab && nextTab !== currentTab) startWave(nextTab);
+            if (nextTab && nextTab !== currentTab) startWave(nextTab, true);
             return;
         }
 
-        if (progress >= titleWaveApproachShare) {
+        if (progress >= active.approach) {
             var geometry = active.geometry;
-            var revealProgress = (progress - titleWaveApproachShare) / (1 - titleWaveApproachShare);
+            var revealProgress = (progress - active.approach) / (1 - active.approach);
             var radius = geometry.minDistance + (geometry.maxDistance - geometry.minDistance) * revealProgress;
             paintRadius(geometry, radius);
             if (!active.lock.BHasClass("TitleLockWaveActive")) active.lock.AddClass("TitleLockWaveActive");
@@ -431,18 +429,11 @@ var titleLogoWave = (function () {
         active.timer = $.Schedule(Math.min(16, titleWaveDurationMs - elapsed) / 1000, step);
     }
 
-    function startWave(targetTab) {
+    function startWave(targetTab, chained) {
         var text = $("#SettingsTitleLockText");
-        var geometry = measureGeometry(text, targetTab);
-        if (!geometry) {
-            showSolid(targetTab);
-            return;
-        }
-        var lock = text.GetParent();
-        prepareSlices(lock, text.Children(), geometry.rows.length, currentTab, targetTab);
-        // Lay out the clipped text during the approach, with the solid label still visible.
-        paintRadius(geometry, -Infinity);
-        active = { text: text, lock: lock, toTab: targetTab, startTime: Date.now(), geometry: geometry, timer: null };
+        if (!text || !text.IsValid()) return;
+        active = { text: text, lock: text.GetParent(), toTab: targetTab, requestedAt: Date.now(),
+            approach: chained ? 0 : titleWaveApproachShare, geometry: null, timer: null };
         step();
     }
 
