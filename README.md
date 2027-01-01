@@ -6,6 +6,8 @@ Open **Esc → HEMLOCK** to adjust settings over the live HUD. Choose **General*
 
 - **General.** Classic ability bars, ultimate cooldown timers, team soul difference and the Unstable Rift timer in the top bar, killstreak effects, hideout testing tools, and camera controls (`aspect ratio` and `hero FOV`), plus an option to sync all custom HUD colors together. In **Health Bar**, you can customize the frame and number-plate colors and enable simplified hero health bars with five styles (`Blocks`, `Bars`, `Clean`, `Thin`, and `Pill`) and an option for creeps, neutrals, and towers.
 
+- **HUD color synchronization.** In **General → Tools**, check **Enable**, choose **All heroes** or your current hero, and pick a color. Uncheck **Enable** to edit each element’s color separately. Both menus stay disabled until you turn synchronization back on, which restores the last shared color for that profile.
+
 - **Minimap.** Position, size, opacity, Tab zoom, rune and mid-boss timers, and map spawn alerts. You can also swap the positions of the minimap and the item panel.
 
 - **Crosshair.** Hit markers with a live preview, a reload timer (with an option to hide the stock reload ring), custom reload and status icon colors with HEX support, and item icons near the crosshair.
@@ -14,7 +16,7 @@ Open **Esc → HEMLOCK** to adjust settings over the live HUD. Choose **General*
 
 ## Install
 
-1. Close Deadlock and download `pak01_dir.vpk`. [Releases](https://github.com/hevyars/hemlock/releases)
+1. Close Deadlock and download `pak01_dir.vpk`. [Releases](https://github.com/hevyars/hemlock/releases) · [GameBanana](https://gamebanana.com/mods/750355)
 2. Import the VPK into your mod manager and enable Hemlock. [Deadlock Mod Manager](https://deadlockmods.app/download) · [Grimoire](https://grimoiremods.com/download)
 3. Launch Deadlock and open **Esc → HEMLOCK**.
 
