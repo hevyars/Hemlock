@@ -164,7 +164,7 @@ HUD_CLASSES = {
         'HemlockTabZoom', 'HemlockMarkerReady', 'HemlockMapPreview', 'HemlockTargetLayoutPending',
         'HemlockNormalSwap', 'HemlockNormalReady', 'HemlockOpen', 'HemlockReloadColorInline',
         'HemlockHexValue', 'HemlockHpReady', 'HemlockAnnouncementTitle',
-        'HemlockAnnouncementDescription', 'HemlockDuplicateItem', 'HemlockNormalHeroImage',
+        'HemlockAnnouncementDescription', 'HemlockHiddenItem', 'HemlockNormalHeroImage',
         'HemlockKillStreakPlayer', 'HemlockPendingDeath', 'HemlockReloadEffect',
         'HemlockHideReloadRing', 'HemlockStatusIconColorInline', 'HemlockSoulTint',
         'HemlockLaneMark', 'HemlockLaneStroke', 'HemlockHealthKnown', 'HemlockReloadTimed',
@@ -206,8 +206,21 @@ HUD_CLASSES = {
         'UltimateCountdown', 'HideUltimateTimers', 'FarmSpawnAlerts', 'FarmSpawnAlert',
         'FarmSpawnItems', 'FarmSpawnItem', 'FarmSpawnIcon', 'FarmSpawnTitle', 'FarmMapIcon',
         'FarmCrateIcon', 'FarmSmallCampIcon', 'FarmMediumCampIcon', 'FarmLargeCampIcon',
+        'HeroColorPicker', 'HeroColorList', 'HeroColorRow', 'HeroColorValue', 'HeroColorLabel',
+        'HeroColorOption', 'GlobalColorOption', 'HeroColorMenuOpen', 'SharedColorToggle',
+        'SharedColorContent', 'SharedColorValue', 'SharedColorSwatch',
+        'TitleLockWaveActive', 'TitleLockSliceVisible', 'TitleLockMinimap', 'TitleLockInterface',
+        'SettingsTitleLockSlice', 'StatusPreview', 'StatusIconsSynced', 'StockIconBackground',
+        'HideMinimapLocation', 'HideMinimapLocationToggle', 'PreviewHeld', 'PreviewParry',
     ))},
 }
+
+# Color editors concatenate their prefix and suffix at runtime. Keep those
+# suffixes intact in XML, style rules, and literal script references.
+for index, prefix in enumerate(('AbilityIconColor', 'StatusIconColor', 'HealthBarColor',
+                                'EnemyHpColor', 'ReloadColor')):
+    for suffix in ('', 'Picker', 'PickerMenu', 'Options', 'Value', 'Toggle', 'MenuOpen'):
+        HUD_CLASSES[prefix + suffix] = f'hc{index}{suffix}'
 
 # Alias both the JS prefix and each matching CSS selector. Generated class
 # names must still resolve when Panorama appends the selected value at runtime.
@@ -589,6 +602,7 @@ def validate_layouts(layouts):
     general = content + '/Panel[@id="SettingsGeneralPane"]'
     bottom_bar = general + '/Panel[@id="PageBottomBar"]'
     camera = general + '/Panel[@id="PageCamera"]/Panel[@id="CameraSettings"]'
+    hud_colors = general + '/Panel[@id="PageCamera"]//Panel[@id="HeroColorRow"]'
     health_bar = general + '/Panel[@id="PageHealth"]/Panel[@id="HealthBarSettings"]'
     map_pane = content + '/Panel[@id="SettingsMinimapPane"]'
     crosshair = content + '/Panel[@id="SettingsInterfacePane"]'
@@ -698,6 +712,14 @@ def validate_layouts(layouts):
                           '[@class="SettingsToggle"][@text="#HeroTesting_TestTools"][@onactivate="setHideoutTestingToolsVisible()"]'),
         (menu, general + '/Panel[@id="PageCamera"]//ToggleButton[@id="DisablePlayButtonToggle"][@onactivate="saveEscapeButtons()"]'),
         (menu, general + '/Panel[@id="PageCamera"]//ToggleButton[@id="DisableWatchButtonToggle"][@onactivate="saveEscapeButtons()"]'),
+        (menu, general + '/Panel[@id="PageCamera"]//Label[@class="SettingsOptionGroupTitle"][@text="HUD color synchronization"]'),
+        (menu, hud_colors + '/ToggleButton[@id="SharedColorToggle"][@class="SettingsToggle"][@onactivate="saveSharedColorToggle()"]'),
+        (menu, hud_colors + '/Button[@id="HeroColorPicker"][@enabled="false"][@onactivate="heroColorEditor.toggleColorMenu()"]/Label[@id="HeroColorValue"]'),
+        (menu, hud_colors + '/Button[@id="SharedColorPicker"][@enabled="false"][@onactivate="sharedColorEditor.toggleColorMenu()"]'
+                            '/Panel[@id="SharedColorContent"]/Label[@id="SharedColorValue"]'),
+        (menu, hud_colors + '/Button[@id="SharedColorPicker"]/Panel[@id="SharedColorContent"]/Panel[@id="SharedColorSwatch"]'),
+        (menu, shell + '/Panel[@id="HeroColorList"]/Button[@id="GlobalColorOption"][@onactivate="selectHeroColors(false)"]'),
+        (menu, shell + '/Panel[@id="HeroColorList"]/Button[@id="HeroColorOption"][@onactivate="selectHeroColors(true)"]/Label[@id="HeroColorLabel"]'),
         (hud, f'./CitadelHud[@onload="{HUD_ONLOAD}"]'),
         (hud, './CitadelHud/CitadelSettingsSlider[@id="HudAspectRatioMirror"][@convar="r_aspectratio"]'),
         (hud, './styles/include[@src="s2r://panorama/styles/classic-ability-bars.vcss"]'),
@@ -722,6 +744,10 @@ def validate_layouts(layouts):
         (minimap, './Panel[@class="HudMinimap"]/Panel[@id="RuneTimers"]/Panel[@id="EastRune"]/Label'),
         (minimap, './snippets/snippet[@name="MinimapMidBossSnippet"]/Panel/Panel[@id="NextSpawnTimer"]/Label[@class="midboss_timer"][@text="{s:value}"]'),
         (minimap, './Panel[@class="HudMinimap"]/Panel[@id="RuneTimers"]/Panel[@id="MidBossTimer"]/Label[@id="MidBossClock"]'),
+        (hud, './/CitadelHudTopBar[@id="TopBar"]'),
+        (top_bar, './/Panel[@id="TeamsContainer"]'),
+        (top_bar_player, './/CitadelHeroBadge[@id="HeroBadge"]'),
+        (top_bar_player, './/Label[@class="HeroName"]'),
         (top_bar, './styles/include[@src="s2r://panorama/styles/settings-overlay.vcss"]'),
         (top_bar, './/Panel[@class="TeamNetworth"]/Panel[@id="TeamSoulsDiff"][@hittest="false"][@hittestchildren="false"]/Label[@id="TeamSoulsDiffLabel"]'),
         (top_bar, './/Panel[@class="TeamNetworth"]/Panel[@id="RiftTimer"][@class="Right"]'

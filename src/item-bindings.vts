@@ -56,31 +56,32 @@ function cachedPassiveParts(icon) {
     return cached;
 }
 
-// Native slots are reused. Recompute duplicates from the enabled rows each
-// time, preferring the active slot and its cooldown over a passive copy.
-function markCrosshairDuplicates(icons, seen) {
-    icons.forEach(function (icon) {
-        var duplicate = false;
-        if (!icon.BHasClass("empty") && !icon.BHasClass("Hidden") && !icon.BHasClass("NoAbility")) {
-            var label = icon.FindChildrenWithClassTraverse("ability_name")[0];
-            var name = label && label.text && label.text.trim();
-            if (name && name !== "{s:ability_name}") {
-                duplicate = !!seen[name];
-                seen[name] = true;
-            }
+// Native slots are reused. Only occupied slots should contribute to the
+// centered row. Process actives first so their cooldown wins over a copy.
+function syncCrosshairItem(icon, seen) {
+    var hidden = icon.BHasClass("empty") || icon.BHasClass("Hidden") || icon.BHasClass("NoAbility");
+    if (!hidden) {
+        var label = icon.FindChildrenWithClassTraverse("ability_name")[0];
+        var name = label && label.text && label.text.trim();
+        if (name && name !== "{s:ability_name}") {
+            hidden = !!seen[name];
+            seen[name] = true;
+        } else {
+            // An unbound slot can exist before the native empty class is set.
+            hidden = !icon.BHasClass("has_ability_image");
         }
-        icon.SetHasClass("HemlockDuplicateItem", duplicate);
-    });
+    }
+    icon.SetHasClass("HemlockHiddenItem", hidden);
+    return !hidden;
 }
 
 function updatePassiveItems(hud, seen) {
     var root = findCrosshairItemPanel(hud, "passives", "CrosshairPassiveItems");
     if (root) {
         var icons = root.FindChildrenWithClassTraverse("ability_container");
-        markCrosshairDuplicates(icons, seen);
         for (var i = 0; i < icons.length; i++) {
             var icon = icons[i];
-            if (icon.BHasClass("empty") || icon.BHasClass("Hidden")) continue;
+            if (!syncCrosshairItem(icon, seen)) continue;
 
             if (icon.style.opacity !== "1") icon.style.opacity = "1";
             var parts = cachedPassiveParts(icon);
@@ -126,7 +127,9 @@ function startItemBindings() {
         var seen = Object.create(null);
         var row = active && findCrosshairItemPanel(hud, "actives", "CrosshairActiveItems");
         if (row) {
-            markCrosshairDuplicates(row.FindChildrenWithClassTraverse("ability_container"), seen);
+            row.FindChildrenWithClassTraverse("ability_container").forEach(function (icon) {
+                syncCrosshairItem(icon, seen);
+            });
             collapseItemBindings(row);
         }
         if (passive) updatePassiveItems(hud, seen);

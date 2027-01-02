@@ -1,10 +1,12 @@
 var killStreakEditor = (function () {
     var animKey = "killstreak.anim";
     var defaultAnimation = "stylized";
-    var presetKey = "killstreak.preset";
+    var presetKey = settingsStore.colorKey("killstreak.preset", "streak");
+    var legacyModeKey = settingsStore.colorKey("killstreak.colorMode", "mode");
+    var legacyHueKey = settingsStore.colorKey("killstreak.hue", "hue");
     var presets = ["stock", "0", "30", "45", "135", "195", "225", "270", "315", "white"];
-    var syncKey = "colors.sync";
-    var sharedKey = "colors.preset";
+    var syncKey = settingsStore.colorKey("colors.sync", "sync");
+    var sharedKey = settingsStore.colorKey("colors.preset", "preset");
 
     function sharedPreset(panel) {
         if (!settingsStore.get(panel, syncKey, false)) return null;
@@ -88,8 +90,8 @@ var killStreakEditor = (function () {
         var anim = settingsStore.get(panel, animKey, defaultAnimation);
         var preset = settingsStore.get(panel, presetKey, "");
         if (!preset) {
-            var oldMode = settingsStore.get(panel, "killstreak.colorMode", "stock");
-            preset = oldMode === "hue" ? String(settingsStore.get(panel, "killstreak.hue", -1)) : oldMode;
+            var oldMode = settingsStore.get(panel, legacyModeKey, "stock");
+            preset = oldMode === "hue" ? String(settingsStore.get(panel, legacyHueKey, -1)) : oldMode;
         }
         var custom = parseCustomReticleColor(preset);
         return {
@@ -301,7 +303,9 @@ var killStreakEditor = (function () {
             var label = !shared && config.labelForValue && config.labelForValue(preset);
             $(config.valueId).text = shared ? "synced" : (label || colorNames[active]);
             selected = label ? "custom" : active;
-            if (!currentSwatch || !currentSwatch.IsValid()) {
+            if (config.swatchId) {
+                currentSwatch = $(config.swatchId);
+            } else if (!currentSwatch || !currentSwatch.IsValid()) {
                 var picker = $(config.pickerId);
                 currentSwatch = makeSwatch(picker);
                 var arrow = $.CreatePanel("Label", picker, "");
@@ -344,8 +348,7 @@ var killStreakEditor = (function () {
             });
             var footer = $.CreatePanel("Panel", options, "");
             footer.AddClass("PaletteFooter");
-            var actions = config.hideDefault ? ["custom"] : ["custom", "stock"];
-            actions.forEach(function (preset) {
+            ["custom", "stock"].forEach(function (preset) {
                 var action = $.CreatePanel("Button", footer, "");
                 action.AddClass("PaletteAction");
                 if (preset === "custom") customAction = action;
@@ -369,7 +372,6 @@ var killStreakEditor = (function () {
             if (!placeSettingsPopup($(config.menuId), picker, height, 32)) return false;
             if (config.staticHeight) return true;
             buildOptions();
-            if (config.hideDefault) return true;
             // Snap the start of DEFAULT to a physical pixel, even at fractional UI scales.
             var scale = $("#SettingsOverlay").actualuiscale_x || 1;
             var split = Math.floor(colorPopupPixels(scale) / 2);
@@ -397,6 +399,7 @@ var killStreakEditor = (function () {
         }
 
         function toggleColorMenu() {
+            if (!$(config.pickerId).enabled) return;
             triggerButtonPress($(config.pickerId));
             if (closeMenu()) return;
             if (customReticleColorEditor.close(false, $(config.pickerId))) return;
@@ -502,7 +505,7 @@ var killStreakEditor = (function () {
 
     function start() {
         var hud = $.GetContextPanel();
-        var keys = [syncKey, sharedKey, animKey, presetKey, "killstreak.colorMode", "killstreak.hue"];
+        var keys = [syncKey, sharedKey, animKey, presetKey, legacyModeKey, legacyHueKey];
         settingsStore.pollWhileEnabled(hud, keys, 1, function (panel, changed) {
             if (changed) {
                 var settings = load(panel);
@@ -528,7 +531,7 @@ var killStreakEditor = (function () {
         syncKey: syncKey,
         sharedKey: sharedKey,
         sharedPreset: sharedPreset,
-        sharedColors: presets.slice(1).filter(function (preset) { return preset !== "white"; }).concat("custom"),
+        sharedColors: presets.filter(function (preset) { return preset !== "white"; }).concat("custom"),
         createColorDropdown: createColorDropdown,
         closeColorMenu: dropdown.closeColorMenu,
         dismissColorMenu: dropdown.dismissColorMenu,

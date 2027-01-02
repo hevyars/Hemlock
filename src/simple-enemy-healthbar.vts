@@ -1,7 +1,5 @@
 var simpleEnemyHealthbarKey = "hud.simpleEnemyHealthbar";
 var enemyCreepHpKey = "hud.enemyCreepHealthbar";
-var enemyHpColorEnabledKey = "hud.enemyHpCustomColor";
-var enemyHpColorKey = "hud.enemyHpColor";
 var simpleEnemyHpEventPrefix = "hemlock:simpleHp:";
 
 var enemyHpStyleKey = "hud.enemyHpStyle";

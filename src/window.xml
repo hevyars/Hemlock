@@ -256,14 +256,18 @@
                             </Panel>
                             <Panel class="SettingsOptionGroup">
                                 <Panel class="SettingsOptionGroupHeading">
-                                    <Label text="colors" class="SettingsOptionGroupTitle" />
+                                    <Label text="HUD color synchronization" class="SettingsOptionGroupTitle" />
                                 </Panel>
-                                <Panel id="SharedColorToggleRow" class="SettingsOptionGroupContent">
-                                    <Panel class="ToggleSetting">
-                                        <ToggleButton id="SharedColorToggle" class="SettingsToggle" text="sync all colors" onactivate="saveSharedColor()" />
-                                    </Panel>
+                                <Panel id="HeroColorRow" class="SettingsOptionGroupContent">
+                                    <ToggleButton id="SharedColorToggle" class="SettingsToggle" text="enable" onactivate="saveSharedColorToggle()" />
+                                    <Button id="HeroColorPicker" enabled="false" onactivate="heroColorEditor.toggleColorMenu()" hittestchildren="false">
+                                        <Label id="HeroColorValue" text="all heroes" unlocalized="true" hittest="false" />
+                                    </Button>
                                     <Button id="SharedColorPicker" enabled="false" onactivate="sharedColorEditor.toggleColorMenu()" hittestchildren="false">
-                                        <Label id="SharedColorValue" text="green" hittest="false" />
+                                        <Panel id="SharedColorContent" hittest="false" hittestchildren="false">
+                                            <Panel id="SharedColorSwatch" visible="false" />
+                                            <Label id="SharedColorValue" text="default" unlocalized="true" hittest="false" />
+                                        </Panel>
                                     </Button>
                                 </Panel>
                             </Panel>
@@ -289,6 +293,9 @@
                                 <Panel class="SettingsOptionGroupContent">
                                     <Panel class="ToggleSetting">
                                         <ToggleButton id="SwapItemsAndMapToggle" class="SettingsToggle" text="swap items and minimap" onactivate="saveSwapItemsAndMapToggle()" />
+                                    </Panel>
+                                    <Panel class="ToggleSetting">
+                                        <ToggleButton id="HideMinimapLocationToggle" class="SettingsToggle" text="hide location label" onactivate="saveMinimapLocationToggle()" />
                                     </Panel>
                                     <Panel class="SectionPair">
                                         <Panel class="SettingsRowControl">
@@ -599,6 +606,14 @@
         </Panel>
         <Panel id="ReloadColorPickerMenu">
             <Panel id="ReloadColorOptions" hittest="false" />
+        </Panel>
+        <Panel id="HeroColorList">
+            <Button id="GlobalColorOption" onactivate="selectHeroColors(false)" hittestchildren="false">
+                <Label text="all heroes" />
+            </Button>
+            <Button id="HeroColorOption" onactivate="selectHeroColors(true)" hittestchildren="false">
+                <Label id="HeroColorLabel" text="this hero" unlocalized="true" />
+            </Button>
         </Panel>
         <Panel id="SharedColorPickerMenu">
             <Panel id="SharedColorOptions" hittest="false" />

@@ -213,6 +213,7 @@
     margin-right: 240px;
     transform: rotateZ(30deg);
 }
+.HudSettingsRoot.HideMinimapLocation #minimap_persp #minimap_location,
 #minimap_persp.HemlockMapTargeting #minimap_location { visibility: collapse; }
 .HudSettingsRoot.HemlockTabZoom #minimap_persp.HemlockMapTargeting {
     align: center center;
@@ -510,8 +511,7 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
 }
 #PreviewCriticalHitButton { background-color: settingsUnselectedBackground; }
 .SettingsResetButton:hover, .SettingsResetButton:focus,
-#PreviewCriticalHitButton:hover,
-#PreviewCriticalHitButton:focus { background-color: #2C2C2C; }
+#PreviewCriticalHitButton:hover { background-color: #2C2C2C; }
 .SettingsGeneralSelected #SettingsTabs #SettingsGeneralTab { background-color: settingsAccent; }
 .SettingsMinimapSelected #SettingsTabs #SettingsMinimapTab { background-color: minimapAccent; }
 .SettingsInterfaceSelected #SettingsTabs #SettingsInterfaceTab { background-color: crosshairAccent; }
@@ -528,8 +528,7 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
 .SettingsGeneralSelected #SettingsGeneralTab .SettingsTabLabel,
 .SettingsMinimapSelected #SettingsMinimapTab .SettingsTabLabel,
 .SettingsInterfaceSelected #SettingsInterfaceTab .SettingsTabLabel { color: settingsWindowBackground; }
-#PreviewCriticalHitButton:hover Label,
-#PreviewCriticalHitButton:focus Label { brightness: 1.35; }
+#PreviewCriticalHitButton:hover Label { brightness: 1.35; }
 
 .SettingsButtonPressed {
     animation-name: SettingsButtonPress;
@@ -581,6 +580,7 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
 #SettingsWindow #AbilityIconColorPicker Label,
 #SettingsWindow #HealthBarColorPicker Label,
 #SettingsWindow #EnemyHpColorPicker Label,
+#SettingsWindow #HeroColorPicker Label,
 #SettingsWindow #SharedColorPicker Label,
 #SettingsWindow #ReloadColorPicker Label,
 #SettingsWindow #StatusIconColorPicker Label,
@@ -599,7 +599,6 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
 }
 .SectionButton:hover,
 .PaletteCell:disabled,
-#HpStyleList .HpOption:disabled,
 .PaletteAction:hover { background-color: #2B2B2B; }
 .SectionButton:hover Label { color: settingsTextColor; }
 .SectionButton.SectionActive Label { brightness: 1.15; }
@@ -637,7 +636,6 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
 .SectionPair > .SettingsRowControl:first-child,
 #HitMarkerControls { width: settingsHalfColumn; margin-right: settingsColumnGap; }
 #SettingsWindow #KillStreakColorPicker,
-#SettingsWindow #SharedColorPicker,
 #SettingsWindow #HealthBarColorPicker,
 #SettingsWindow #EnemyHpColorPicker,
 #SettingsWindow #AbilityIconColorPicker,
@@ -661,13 +659,51 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
     width: 100%; height: fit-children; flow-children: down;
     padding-top: settingsControlGap;
 }
-#KillStreakControls, #AbilityIconColorRow, #SharedColorToggleRow, #ReloadColorToggleRow,
+#KillStreakControls, #AbilityIconColorRow, #HeroColorRow, #ReloadColorToggleRow,
 #HpColorOptionsRow, #EnemyHpOptionsRow {
     width: 100%; flow-children: right;
 }
 #ReloadColorToggleRow { margin-bottom: settingsControlGap; }
+#HeroColorRow #SharedColorToggle {
+    width: fill-parent-flow(1); vertical-align: center; margin-right: settingsControlGap;
+}
+#SharedColorToggle Label { width: fill-parent-flow(1); text-overflow: shrink; }
+#HeroColorPicker { margin-right: settingsControlGap; }
+#SettingsWindow #HeroColorPicker, #SettingsWindow #SharedColorPicker {
+    width: 128px; flow-children: none;
+}
+/* Center the chip and its name as one unit, including custom HEX values. */
+#SharedColorContent {
+    width: fit-children; max-width: 100%; height: 100%;
+    align: center center; flow-children: right;
+}
+#SharedColorSwatch {
+    width: 10px; height: 10px; vertical-align: center; margin-right: settingsControlGap;
+}
+#SettingsWindow #HeroColorRow #SharedColorValue { width: fit-children; max-width: 100%; }
+#SettingsWindow #HeroColorRow #HeroColorValue,
+#HeroColorList Button Label { width: 100%; }
+#SettingsWindow #HeroColorRow #HeroColorValue,
+#SettingsWindow #HeroColorRow #SharedColorValue,
+#HeroColorList Button Label {
+    align: center center;
+    margin: 0px; padding: 0px; text-align: center;
+    white-space: nowrap; text-overflow: shrink;
+}
+#SettingsShell #HeroColorList { flow-children: down; }
+#HeroColorList Button {
+    width: 100%; height: settingsTabHeight; padding: 0px settingsControlGap;
+    flow-children: none; background-color: settingsSurface;
+    border: 0px; box-shadow: none; background-image: none;
+}
+#HeroColorList Button Label {
+    color: settingsTextColor; font-family: sans; font-weight: bold; font-size: settingsSectionSize;
+    text-transform: uppercase; text-shadow: none;
+}
+#HeroColorList Button:enabled:hover { background-color: #2B2B2B; }
+#HeroColorList Button:disabled Label { color: settingsAccent; }
 #KillStreakControls #KillStreakAnimationControl { width: settingsTabWidth; height: fit-children; vertical-align: center; }
-#KillStreakControls > .ToggleSetting, #AbilityIconColorRow > .ToggleSetting, #SharedColorToggleRow > .ToggleSetting,
+#KillStreakControls > .ToggleSetting, #AbilityIconColorRow > .ToggleSetting,
 #ReloadColorToggleRow > .ToggleSetting, #HpColorOptions {
     width: fill-parent-flow(1); vertical-align: center; margin-bottom: 0px;
 }
@@ -761,7 +797,7 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
 #KillStreakColorPicker:disabled,
 #AbilityIconColorPicker:disabled,
 #StatusIconColorPicker:disabled,
-#SharedColorPicker:disabled,
+#StatusPreview.StatusIconsSynced,
 #HealthBarColorPicker:disabled,
 #HpStylePicker:disabled,
 #EnemyHpColorPicker:disabled,
@@ -769,6 +805,9 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
     saturation: 0.5;
     brightness: 1;
     opacity: 0.5;
+}
+#HeroColorPicker:disabled, #SharedColorPicker:disabled {
+    saturation: 0; brightness: 1; opacity: 0.5;
 }
 .SettingsToggle:disabled Label { color: settingsDescriptionColor; }
 .SettingsToggle:disabled .TickBox { opacity: 0.55; }
@@ -901,6 +940,7 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
     border: 0px; border-radius: 0px; box-shadow: none;
 }
 #PreviewCriticalHitButton Label { align: center center; font-size: settingsLabelSize; }
+#PreviewCriticalHitButton.PreviewHeld Label { color: crosshairAccent; brightness: 1; }
 /* Keep the full click area below the tick instead of adding space above it. */
 #HitMarkersEnabled {
     vertical-align: top; height: settingsRowHeight;
@@ -1007,7 +1047,7 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
 #CrosshairItemRow { transform: translateY(43px); }
 
 #CrosshairPassiveItems, #CrosshairActiveItems {
-    horizontal-align: left;
+    horizontal-align: center;
     vertical-align: center;
     width: fit-children;
     height: 100%;
@@ -1044,9 +1084,14 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
 #CrosshairPassiveItems .ability_container.item_passive {
     visibility: visible;
 }
-#CrosshairPassiveItems .ability_container.item_passive.Hidden,
-#CrosshairPassiveItems .ability_container.empty {
+/* Empty native slots can be transparent and still reserve a full icon and gap. */
+#CrosshairItemRow .ability_container.empty,
+#CrosshairItemRow .ability_container.Hidden,
+#CrosshairItemRow .ability_container.NoAbility,
+#CrosshairItemRow .ability_container.HemlockHiddenItem {
     visibility: collapse;
+    width: 0px;
+    margin: 0px;
 }
 #CrosshairItemRow .ability_container #button_container {
     width: 100%;
@@ -1130,10 +1175,6 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
     visibility: collapse;
     opacity: 0;
 }
-#CrosshairPassiveItems .ability_container.item_passive.HemlockDuplicateItem,
-#CrosshairPassiveItems .ability_container.HemlockDuplicateItem,
-#CrosshairActiveItems DraggableAbilityIcon.HemlockDuplicateItem,
-#CrosshairActiveItems DraggableAbilityIcon.NoAbility { visibility: collapse; }
 .HudSettingsRoot:not(.HideCrosshairPassiveItems) #AbilitiesContainer > #hud_passive_items {
     visibility: collapse;
 }
@@ -1418,6 +1459,7 @@ CitadelHudTopBarPlayer #StatusRow { overflow: noclip; }
     font-family: sans; font-weight: bold; font-size: settingsSectionSize;
     color: settingsTextColor; text-shadow: none; margin: 0px; padding: 0px;
 }
+#HpStyleList .HpOption:disabled Label { color: settingsAccent; }
 #SettingsWindow #HpStylePreview .HpDemoNumber {
     align: center top; margin-top: 12px; font-size: 15px;
     color: #ffffff; text-shadow: none;

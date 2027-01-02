@@ -1,5 +1,6 @@
 var minimapLayout = (function () {
     var storageKey = "minimap.v1";
+    var hideLocationKey = storageKey + ".hideLocation";
     var tabZoomEnabledKey = storageKey + ".tabZoomEnabled";
     var midBossTimerSetting = "hud.midBossTimer";
     var ringsSetting = "minimap.enemyHealthRings";
@@ -35,6 +36,7 @@ var minimapLayout = (function () {
                 : control.initial;
         });
         settings.tabZoomEnabled = !!values && values.tabZoomEnabled === true;
+        settings.hideLocation = !!values && values.hideLocation === true;
         settings.version = 2;
         return settings;
     }
@@ -52,6 +54,7 @@ var minimapLayout = (function () {
             settings[control.key] = settingsStore.get(panel, storageKey + "." + control.key, settings[control.key]);
         });
         settings.tabZoomEnabled = settingsStore.get(panel, tabZoomEnabledKey, settings.tabZoomEnabled);
+        settings.hideLocation = settingsStore.get(panel, hideLocationKey, false);
         settings = normalize(settings);
         // Old profiles may have saved the same size for both states.
         ensureTabZoom(settings);
@@ -71,6 +74,7 @@ var minimapLayout = (function () {
                 values[storageKey + "." + control.key] = settings[control.key];
             }
         });
+        if (!changedKey || changedKey === "hideLocation") values[hideLocationKey] = settings.hideLocation;
         if (!changedKey || changedKey === "tabZoomEnabled") values[tabZoomEnabledKey] = settings.tabZoomEnabled;
         settingsStore.set(panel, values);
     }
@@ -90,20 +94,19 @@ var minimapLayout = (function () {
             panels = {};
             panelCaches.set(hud, panels);
         }
-        var entry = panels[id];
-        if (!entry || entry.parent !== parent || !entry.panel || !entry.panel.IsValid()) {
-            entry = { parent: parent, panel: parent.FindChildTraverse(id) };
-            panels[id] = entry;
-        }
+        // HUD-wide marker lookups and map-local layout lookups share an ID.
+        var key = parent === hud && id === "hud_minimap" ? "hudMap" : id;
+        var entry = panels[key];
+        if (entry && entry.parent === parent && entry.panel && entry.panel.IsValid()) return entry.panel;
+        entry = panels[key] = { parent: parent, panel: parent.FindChildTraverse(id) };
         return entry.panel && entry.panel.IsValid() ? entry.panel : null;
     }
 
     // The map listens to gScoreboardOpen directly. An ancestor can keep
     // wants_scoreboard after release, including while another HUD is open.
-    function scoreboardOpen(map) {
+    function scoreboardOpen(map, inner) {
         if (map.BHasClass("gScoreboardOpen")) return true;
-        var inner = map.FindChildTraverse("hud_minimap");
-        return !!inner && inner.IsValid() && inner.BHasClass("gScoreboardOpen");
+        return !!inner && inner.BHasClass("gScoreboardOpen");
     }
 
     // Temporary diagnostics: only log when the observed state changes.
@@ -441,7 +444,7 @@ var minimapLayout = (function () {
         $.Schedule(0.001, check);
     }
 
-    function updateTargetingView(hud, map, container, settings, swapped, targeting) {
+    function updateTargetingView(hud, map, container, settings, swapped, targeting, inner) {
         var view = targetingViews.get(map);
         if (!targeting && !view) return;
         var bounds = map.GetParent();
@@ -455,7 +458,6 @@ var minimapLayout = (function () {
         }
         if (view && view.hint && view.hint.IsValid()) view.hint.style.height = null;
         var frame = cachedChild(hud, map, "minimap_frame");
-        var inner = cachedChild(hud, map, "hud_minimap");
         // Native targeting draws its ring in local coordinates. Size the actual
         // panels instead of shrinking a translated 200% render surface.
         map.SetHasClass("HemlockMapTargeting", targeting);
@@ -488,16 +490,14 @@ var minimapLayout = (function () {
         }
     }
 
-    function applyPlacement(hud, map, container, settings, swapped) {
+    function applyPlacement(hud, map, container, settings, swapped, inner, targeting, open) {
         if (!hud.BHasClass("HemlockTabZoom")) hud.SetHasClass("HemlockTabZoom", true);
-        var targeting = targetingMap(hud, map);
         var leaving = !targeting && targetingViews.has(map);
-        updateTargetingView(hud, map, container, settings, swapped, targeting);
+        updateTargetingView(hud, map, container, settings, swapped, targeting, inner);
         if (targeting) return;
         var bounds = map.GetParent();
         var px = bounds.actualuiscale_x || 1;
         var py = bounds.actualuiscale_y || 1;
-        var open = scoreboardOpen(map);
         var zoomEnabled = settings.tabZoomEnabled && settings.tabZoom > settings.size;
         var tab = open && zoomEnabled;
         var previous = map.GetAttributeString("MinimapLayoutScale", "100%");
@@ -569,9 +569,8 @@ var minimapLayout = (function () {
             });
         }
     }
-    function targetingMap(hud, map) {
+    function targetingMap(hud, map, inner) {
         if (hud.BHasClass("gMinimapTargeting") || map.BHasClass("gMinimapTargeting")) return true;
-        var inner = cachedChild(hud, map, "hud_minimap");
         return !!inner && (inner.BHasClass("map_targeting") || inner.BHasClass("gMinimapTargeting"));
     }
 
@@ -669,6 +668,8 @@ var minimapLayout = (function () {
         applyIconSize(hud, "LocalIconSize", settings.localIconSize);
         applyIconSize(hud, "EnemyIconSize", settings.enemyIconSize);
         enemyPortraitScale = settings.enemyIconSize / 100;
+        if (hud.BHasClass("HideMinimapLocation") !== settings.hideLocation)
+            hud.SetHasClass("HideMinimapLocation", settings.hideLocation);
         var midBossChanged = hud.BHasClass("ShowMinimapMidBossTimer") !== midBossEnabled;
         if (midBossChanged) hud.SetHasClass("ShowMinimapMidBossTimer", midBossEnabled);
         var swapped = typeof swapItemsAndMap !== "undefined" && swapItemsAndMap.isEnabled(hud);
@@ -676,10 +677,11 @@ var minimapLayout = (function () {
         var map = cachedChild(hud, hud, "minimap_persp");
         if (!map) return;
         var container = cachedChild(hud, map, "minimap_container");
-        if (container) applyPlacement(hud, map, container, settings, swapped);
+        var minimap = cachedChild(hud, map, "hud_minimap");
+        if (container) applyPlacement(hud, map, container, settings, swapped, minimap,
+            targetingMap(hud, map, minimap), scoreboardOpen(map, minimap));
         var frame = cachedChild(hud, map, "minimap_frame");
         if (frame) applyBackdrop(frame, settings.opacity);
-        var minimap = cachedChild(hud, map, "hud_minimap");
         if (!minimap) return;
         var now = Date.now();
         var panels = panelCaches.get(hud);
@@ -1173,7 +1175,7 @@ var minimapLayout = (function () {
         });
         var refreshTimer = null;
         var keys = controls.map(function (control) { return storageKey + "." + control.key; });
-        keys.push(tabZoomEnabledKey);
+        keys.push(tabZoomEnabledKey, hideLocationKey);
         var watchedMap, watchedInner;
         var lastOpen, lastTargeting;
         settingsStore.watch(hud, keys, function () {
@@ -1184,15 +1186,16 @@ var minimapLayout = (function () {
 
         function onMapClasses() {
             if (!hud.IsValid() || !watchedMap || !watchedMap.IsValid()) return;
-            var open = scoreboardOpen(watchedMap);
-            var targeting = targetingMap(hud, watchedMap);
+            var inner = cachedChild(hud, watchedMap, "hud_minimap");
+            var open = scoreboardOpen(watchedMap, inner);
+            var targeting = targetingMap(hud, watchedMap, inner);
             if (open === lastOpen && targeting === lastTargeting) return;
             lastOpen = open;
             lastTargeting = targeting;
             // Keep the normal refresh loop as a fallback during HUD reconstruction.
             scheduleRefresh(0);
             var container = cachedChild(hud, watchedMap, "minimap_container");
-            if (container) applyPlacement(hud, watchedMap, container, layout.settings, hud.BHasClass("SwapItemsAndMap"));
+            if (container) applyPlacement(hud, watchedMap, container, layout.settings, hud.BHasClass("SwapItemsAndMap"), inner, targeting, open);
         }
 
         function scheduleRefresh(delay) {

@@ -1,15 +1,17 @@
 var abilityIconOpacityKey = "abilities.iconOpacity";
 var abilityIconSizeKey = "abilities.iconSize";
-var abilityIconColorEnabledKey = "abilities.customColor";
-var abilityIconColorKey = "abilities.color";
-var statusIconColorEnabledKey = "crosshair.customStatusIconColor";
+var abilityIconColorEnabledKey = settingsStore.colorKey("abilities.customColor", "abilityOn");
+var abilityIconColorKey = settingsStore.colorKey("abilities.color", "ability");
+var statusIconColorEnabledKey = settingsStore.colorKey("crosshair.customStatusIconColor", "statusOn");
 // Retain the saved palette choice from the parry-only setting.
-var statusIconColorKey = "crosshair.parryColor";
-var reloadColorEnabledKey = "reload.customColor";
-var reloadColorKey = "reload.color";
-var healthBarColorEnabledKey = "healthBar.customColor";
-var healthBarColorKey = "healthBar.color";
-var healthBarFillKey = "healthBar.tintFill";
+var statusIconColorKey = settingsStore.colorKey("crosshair.parryColor", "status");
+var reloadColorEnabledKey = settingsStore.colorKey("reload.customColor", "reloadOn");
+var reloadColorKey = settingsStore.colorKey("reload.color", "reload");
+var healthBarColorEnabledKey = settingsStore.colorKey("healthBar.customColor", "healthOn");
+var healthBarColorKey = settingsStore.colorKey("healthBar.color", "health");
+var healthBarFillKey = settingsStore.colorKey("healthBar.tintFill", "fill");
+var enemyHpColorEnabledKey = settingsStore.colorKey("hud.enemyHpCustomColor", "enemyOn");
+var enemyHpColorKey = settingsStore.colorKey("hud.enemyHpColor", "enemy");
 var reticlePalette = {
     "30": "#F69431",
     "45": "#F6C531",
@@ -643,4 +645,18 @@ function startReticleColors() {
         statusIconColorEnabledKey, statusIconColorKey, reloadColorEnabledKey, reloadColorKey,
         healthBarColorEnabledKey, healthBarColorKey, healthBarFillKey
     ], 0.1, update);
+
+    // The top bar can switch before the game replaces the health and ability
+    // panels. Paint the new children on the next frame, even for equal palettes.
+    var pendingHeroPaint = false;
+    settingsStore.onHeroChange(hud, function () {
+        if (pendingHeroPaint || !(abilityOverrides || statusTint || reloadTint || healthBarTint || baseTint)) return;
+        pendingHeroPaint = true;
+        $.Schedule(0, function () {
+            pendingHeroPaint = false;
+            if (!hud.IsValid()) return;
+            if (abilityOverrides) updateAbilityIcons(hud, false);
+            update(hud, false);
+        });
+    });
 }

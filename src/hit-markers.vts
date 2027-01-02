@@ -139,6 +139,8 @@ var hitMarkerEditor = (function () {
 
     function setCriticalPreview(held) {
         if (held) cancelPendingReset();
+        var button = $("#PreviewCriticalHitButton");
+        if (button) button.SetHasClass("PreviewHeld", held);
         if (sample && sample.IsValid()) sample.SetHasClass("CriticalHitMarkerSample", held);
     }
 

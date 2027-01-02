@@ -4,11 +4,14 @@ var settingsStore = (function () {
     var channel = "ClientUI_FireOutput";
     var changed = "hud.settings:changed";
     var restored = "hud.settings:restored";
+    var heroChanged = "hud.settings:hero";
     var url = "https://hevyars.github.io/hemlock-settings/";
     var storageId = "hemlock";
     var namespace = storageId + ".v1";
     var cachedText;
     var cachedState;
+    var heroPrefix = "colors.hero.";
+    var colorFields = Object.create(null);
 
     function windowRoot(panel) {
         for (var parent = panel.GetParent(); parent; parent = panel.GetParent()) panel = parent;
@@ -39,8 +42,39 @@ var settingsStore = (function () {
         return windowRoot(panel).GetAttributeString(storageKey(key), "");
     }
 
+    // Only registered keys follow the local hero. Short field names keep each
+    // palette small in the storage helper's URL and HTMLTitle response.
+    function colorKey(key, field) {
+        colorFields[key] = field;
+        return key;
+    }
+
+    function isPalette(value) {
+        return value && typeof value === "object" && !Array.isArray(value);
+    }
+
+    function palette(state) {
+        var saved = state.heroId && state.values[storageKey(heroPrefix + state.heroId)];
+        return isPalette(saved) ? saved : null;
+    }
+
+    // Missing fields keep their defaults even if the global palette changes later.
+    function snapshotColors(values) {
+        var colors = {};
+        Object.keys(colorFields).forEach(function (key) {
+            var value = values[storageKey(key)];
+            if (value !== undefined) colors[colorFields[key]] = value;
+        });
+        return colors;
+    }
+
+    function settingValue(state, key) {
+        var colors = colorFields[key] && palette(state);
+        return colors && colors.enabled === true ? colors[colorFields[key]] : state.values[storageKey(key)];
+    }
+
     function get(panel, key, fallback) {
-        var value = read(windowRoot(panel)).values[storageKey(key)];
+        var value = settingValue(read(windowRoot(panel)), key);
         if (typeof value !== typeof fallback || (typeof value === "number" && !isFinite(value))) return fallback;
         return value;
     }
@@ -48,11 +82,14 @@ var settingsStore = (function () {
     function set(panel, values) {
         var root = windowRoot(panel);
         var state = read(root);
+        var colors = palette(state);
         var updated = false;
         Object.keys(values).forEach(function (key) {
-            var storedKey = storageKey(key);
-            if (state.values[storedKey] !== values[key]) {
-                state.values[storedKey] = values[key];
+            var field = colors && colors.enabled === true && colorFields[key];
+            var target = field ? colors : state.values;
+            var storedKey = field || storageKey(key);
+            if (target[storedKey] !== values[key]) {
+                target[storedKey] = values[key];
                 updated = true;
             }
         });
@@ -63,6 +100,96 @@ var settingsStore = (function () {
         }
     }
 
+    function watchLocalHero(hud, root, current) {
+        var teams, player, badge, image, label;
+        var observed = new WeakSet();
+        var lastId, lastName;
+
+        function heroId(panel) {
+            if (!panel || !panel.IsValid()) return 0;
+            var id = Number(panel.heroid || panel.GetAttributeInt("heroid", 0));
+            return id > 0 && id < 0x7fffffff && id % 1 === 0 ? id : 0;
+        }
+
+        function observe(panel, event) {
+            if (!panel || observed.has(panel)) return;
+            observed.add(panel);
+            try {
+                $.RegisterEventHandler(event, panel, function () {
+                    if (current()) refresh();
+                });
+            } catch (error) {
+                // Some portrait types don't expose ImageLoaded. Keep polling.
+                $.Msg("[Hemlock] Hero " + event + " unavailable: ", error);
+            }
+        }
+
+        function refresh() {
+            // SpectatorTarget can be a teammate while the local player is dead.
+            if (!player || !player.IsValid() || !player.BHasClass("LocalPlayer")) {
+                if (!teams || !teams.IsValid()) {
+                    var bar = hud.FindChildTraverse("TopBar");
+                    teams = bar && bar.FindChildTraverse("TeamsContainer");
+                }
+                player = teams && teams.FindChildrenWithClassTraverse("LocalPlayer")[0];
+                badge = image = label = null;
+                observe(player, "StyleClassesChanged");
+            }
+            if (player && (!badge || !badge.IsValid())) {
+                badge = player.FindChildTraverse("HeroBadge");
+                image = null;
+                observe(badge, "StyleClassesChanged");
+            }
+            if (badge && (!image || !image.IsValid())) {
+                image = badge.FindChildTraverse("HeroImage");
+                observe(image, "ImageLoaded");
+            }
+            var id = heroId(image) || heroId(badge) || heroId(player);
+            if (id && (!label || !label.IsValid())) label = player.FindChildrenWithClassTraverse("HeroName")[0];
+            var name = id && label ? String(label.text || "").trim() : "";
+            if (id !== lastId || name !== lastName) {
+                lastId = id;
+                lastName = name;
+                // Session only. Switching heroes must not save a new revision.
+                var state = read(root);
+                state.heroId = id;
+                state.heroName = name;
+                write(root, state);
+                $.DispatchEvent(channel, heroChanged);
+            }
+        }
+
+        // Keep one fallback timer for portraits that change heroid silently.
+        function tick() {
+            if (!current()) return;
+            refresh();
+            $.Schedule(0.5, tick);
+        }
+        tick();
+    }
+
+    function hero(panel) {
+        var state = read(windowRoot(panel));
+        var colors = palette(state);
+        return { id: state.heroId, name: state.heroName, enabled: !!colors && colors.enabled === true };
+    }
+
+    function useHeroColors(panel, id, enabled) {
+        var state = read(windowRoot(panel));
+        if (!id || id !== state.heroId) return;
+        var saved = palette(state);
+        if (enabled === (!!saved && saved.enabled === true)) return;
+        var colors = saved ? Object.assign({}, saved) : snapshotColors(state.values);
+        colors.enabled = enabled;
+        set(panel, { [heroPrefix + id]: colors });
+    }
+
+    function onHeroChange(panel, callback) {
+        $.RegisterForUnhandledEvent(channel, function (message) {
+            if (message === heroChanged && panel.IsValid()) callback();
+        });
+    }
+
     function onRestore(panel, callback) {
         $.RegisterForUnhandledEvent(channel, function (message) {
             if (message === restored && panel.IsValid() && read(windowRoot(panel)).loaded) callback();
@@ -70,20 +197,19 @@ var settingsStore = (function () {
     }
 
     function watch(panel, keys, apply) {
-        var storedKeys = keys.map(storageKey);
         var previous;
 
         function refresh() {
             if (!panel.IsValid()) return;
-            var values = read(windowRoot(panel)).values;
-            var current = storedKeys.map(function (key) { return values[key]; });
+            var state = read(windowRoot(panel));
+            var current = keys.map(function (key) { return settingValue(state, key); });
             if (previous && !current.some(function (value, index) { return value !== previous[index]; })) return;
             previous = current;
             apply();
         }
 
         $.RegisterForUnhandledEvent(channel, function (message) {
-            if (message === changed || message === restored) refresh();
+            if (message === changed || message === restored || message === heroChanged) refresh();
         });
         refresh();
     }
@@ -217,6 +343,13 @@ var settingsStore = (function () {
                     return;
                 }
                 // Edits made during startup take precedence over the disk values.
+                // A palette can have just one pending edit. Keep its other saved
+                // fields, or start with the saved global colors for a new hero.
+                Object.keys(state.values).forEach(function (key) {
+                    if (key.indexOf(storageKey(heroPrefix)) !== 0) return;
+                    var base = isPalette(stored[key]) ? stored[key] : snapshotColors(stored);
+                    state.values[key] = Object.assign({}, base, state.values[key]);
+                });
                 state.values = Object.assign(Object.create(null), stored, state.values);
                 state.loaded = true;
                 write(root, state);
@@ -233,6 +366,7 @@ var settingsStore = (function () {
         }
 
         root.SetAttributeString(ownerAttribute, requestPrefix);
+        watchLocalHero(hud, root, current);
         $.RegisterForUnhandledEvent(channel, function (message) {
             if (message !== changed || !current()) return;
             sync();
@@ -242,6 +376,7 @@ var settingsStore = (function () {
     }
 
     return { get: get, set: set, start: start, onRestore: onRestore, watch: watch,
+        colorKey: colorKey, hero: hero, useHeroColors: useHeroColors, onHeroChange: onHeroChange,
         pollWhileEnabled: pollWhileEnabled, pollToggle: pollToggle, windowRoot: windowRoot, readLegacyAttribute: readLegacyAttribute };
 })();
 

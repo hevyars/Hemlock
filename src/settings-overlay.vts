@@ -668,6 +668,7 @@ function showMinimapSlider(control, settings, fromInput) {
 }
 
 function syncMinimapSliders(settings) {
+    $("#HideMinimapLocationToggle").checked = settings.hideLocation;
     $("#MinimapTabZoomToggle").checked = settings.tabZoomEnabled;
     $("#MinimapTabZoom").enabled = settings.tabZoomEnabled;
     $("#MinimapTabZoomSetting").SetHasClass("MinimapTabZoomDisabled", !settings.tabZoomEnabled);
@@ -680,6 +681,13 @@ function saveMinimap(settings, changedKey) {
     var menu = $.GetContextPanel();
     minimapLayout.save(menu, settings, changedKey);
     minimapLayout.apply(minimapLayout.findHud(menu), settings);
+}
+
+function saveMinimapLocationToggle() {
+    cancelPendingReset();
+    var settings = minimapLayout.load($.GetContextPanel());
+    settings.hideLocation = $("#HideMinimapLocationToggle").checked;
+    saveMinimap(settings, "hideLocation");
 }
 
 function saveMinimapTabZoomToggle() {
@@ -809,6 +817,7 @@ function resetSettings() {
             if (heroes) {
                 clearToggle("ShowEnemyHealthRingsToggle", saveEnemyHealthRingsToggle);
             } else {
+                settings.hideLocation = false;
                 settings.tabZoomEnabled = false;
                 clearToggle("SwapItemsAndMapToggle", saveSwapItemsAndMapToggle);
             }
@@ -862,6 +871,7 @@ function saveMidBossTimerToggle() {
 }
 
 function syncSettingsOverlay(menu) {
+    syncHeroColors(menu);
     syncMinimapSliders(minimapLayout.load(menu));
     $("#ShowEnemyHealthRingsToggle").checked = minimapLayout.ringsEnabled(menu);
     syncClassicAbilityBars();
@@ -940,11 +950,14 @@ function placeSettingsPopup(popup, picker, height, minimumHeight) {
     var scaleX = overlay.actualuiscale_x || 1;
     var scaleY = overlay.actualuiscale_y || 1;
     var top = shell.actualyoffset + windowOffset.y * scaleY + offset.y;
-    var gap = 5;
-    // Keep the triggers in the right column and open their lists to the left.
-    var width = colorPopupPixels(scaleX);
+    // Keep the paired HUD color controls visible while either list is open.
+    var profile = picker.id === "HeroColorPicker";
+    var paired = profile || picker.id === "SharedColorPicker";
+    var gap = paired ? 8 : 5;
+    var width = profile ? picker.actuallayoutwidth : colorPopupPixels(scaleX);
     var listX = offset.x - width - Math.round(gap * scaleX);
-    if (shell.actualxoffset + windowOffset.x * scaleX + listX >= 0 &&
+    if (!paired &&
+        shell.actualxoffset + windowOffset.x * scaleX + listX >= 0 &&
         height * scaleY <= overlay.actuallayoutheight) {
         var listTop = Math.max(0, Math.min(top, overlay.actuallayoutheight - height * scaleY));
         popup.style.width = (width / scaleX).toFixed(2) + "px";
@@ -954,14 +967,16 @@ function placeSettingsPopup(popup, picker, height, minimumHeight) {
         return true;
     }
     var below = overlay.actuallayoutheight - top - picker.actuallayoutheight;
-    var openAbove = below < height * scaleY && top > below;
-    var popupHeight = Math.min(height, Math.max(0, (openAbove ? top : below) / scaleY - gap));
+    var gapY = Math.round(gap * scaleY);
+    var openAbove = below < height * scaleY + gapY && top > below;
+    var popupHeight = Math.min(height, ((openAbove ? top : below) - gapY) / scaleY);
     if (popupHeight < minimumHeight) return false;
-    var popupY = openAbove ? offset.y / scaleY - popupHeight - gap : (offset.y + picker.actuallayoutheight) / scaleY + gap;
+    var popupY = openAbove ? offset.y - Math.round(popupHeight * scaleY) - gapY :
+        offset.y + picker.actuallayoutheight + gapY;
     popup.style.height = popupHeight.toFixed(2) + "px";
     popup.style.width = (width / scaleX).toFixed(2) + "px";
     var popupX = offset.x + picker.actuallayoutwidth - width;
-    popup.style.position = (popupX / scaleX).toFixed(2) + "px " + popupY.toFixed(2) + "px 0px";
+    popup.style.position = (popupX / scaleX).toFixed(2) + "px " + (popupY / scaleY).toFixed(2) + "px 0px";
     return true;
 }
 
@@ -1158,10 +1173,10 @@ var customReticleColorEditor = (function () {
         }
     }
 
-    function close(refocus, picker) {
+    function close(refocus, picker, discardQueuedColor) {
         if (!active || (picker && !isOpenFor(picker))) return false;
         var edit = active;
-        if (edit.updateQueued) updateFromPicker(edit, edit.source);
+        if (edit.updateQueued && !discardQueuedColor) updateFromPicker(edit, edit.source);
         active = null;
         $("#SettingsOverlay").RemoveClass("CustomReticleColorOpen");
         edit.refreshLabel();
@@ -1343,14 +1358,19 @@ function createReticleColorEditor(prefix, enabledKey, colorKey) {
     return editor;
 }
 
+var heroColorEditor = killStreakEditor.createColorDropdown({
+    pickerId: "#HeroColorPicker", menuId: "#HeroColorList",
+    openClass: "HeroColorMenuOpen", staticHeight: 2 * 26
+});
+
 var sharedColorEditor = killStreakEditor.createColorDropdown({
     pickerId: "#SharedColorPicker",
     valueId: "#SharedColorValue",
+    swatchId: "#SharedColorSwatch",
     menuId: "#SharedColorPickerMenu",
     optionsId: "#SharedColorOptions",
     openClass: "SharedColorMenuOpen",
     presets: killStreakEditor.sharedColors,
-    hideDefault: true,
     swatchColor: reticleFixedColor,
     labelForValue: function (value) {
         if (customReticleColorEditor.isOpenFor($("#SharedColorPicker"))) return "custom";
@@ -1369,17 +1389,54 @@ var sharedColorEditor = killStreakEditor.createColorDropdown({
     }
 });
 
-function syncSharedColor(menu) {
-    var enabled = settingsStore.get(menu, killStreakEditor.syncKey, false);
-    $("#SharedColorToggle").checked = enabled;
-    $("#SharedColorPicker").enabled = enabled;
-    if (!enabled) {
-        sharedColorEditor.closeColorMenu();
-        customReticleColorEditor.close(false, $("#SharedColorPicker"));
+var displayedHeroId;
+var displayedHeroColors;
+
+function syncHeroColors(menu) {
+    var hero = settingsStore.hero(menu);
+    if (displayedHeroId !== hero.id || displayedHeroColors !== hero.enabled) {
+        // A delayed native picker event belongs to the previous palette.
+        closeAllColorMenus(true);
+        cancelPendingReset();
     }
-    var value = settingsStore.get(menu, killStreakEditor.sharedKey, "135");
-    if (value === "white") value = "135";
-    sharedColorEditor.syncLabel(value);
+    displayedHeroId = hero.id;
+    displayedHeroColors = hero.enabled;
+    var name = hero.name || "this hero";
+    $("#HeroColorValue").text = hero.enabled ? name : "all heroes";
+    $("#HeroColorLabel").text = name;
+}
+
+function selectHeroColors(heroOnly) {
+    if (!$("#HeroColorPicker").enabled) return;
+    heroColorEditor.dismissColorMenu();
+    cancelPendingReset();
+    var menu = $.GetContextPanel();
+    settingsStore.useHeroColors(menu, displayedHeroId, heroOnly);
+    syncHeroColors(menu);
+    refreshColorControls(menu);
+}
+
+function syncSharedColor(menu) {
+    var preset = killStreakEditor.sharedPreset(menu);
+    var canChooseHero = !!preset && !!displayedHeroId;
+    $("#SharedColorToggle").checked = !!preset;
+    $("#SharedColorPicker").enabled = !!preset;
+    $("#HeroColorPicker").enabled = canChooseHero;
+    $("#GlobalColorOption").enabled = canChooseHero && displayedHeroColors;
+    $("#HeroColorOption").enabled = canChooseHero && !displayedHeroColors;
+    if (!canChooseHero) heroColorEditor.closeColorMenu();
+    if (!preset) {
+        sharedColorEditor.closeColorMenu();
+        customReticleColorEditor.close(false, $("#SharedColorPicker"), true);
+    }
+    sharedColorEditor.syncLabel(preset || "stock");
+}
+
+function saveSharedColorToggle() {
+    cancelPendingReset();
+    var menu = $.GetContextPanel();
+    settingsStore.set(menu, { [killStreakEditor.syncKey]: $("#SharedColorToggle").checked });
+    refreshColorControls(menu);
 }
 
 function refreshColorControls(menu) {
@@ -1393,12 +1450,12 @@ function refreshColorControls(menu) {
 }
 
 function saveSharedColor(preset) {
+    if (!$("#SharedColorPicker").enabled) return;
+    if (preset === "custom" || (killStreakEditor.sharedColors.indexOf(preset) < 0 && !parseCustomReticleColor(preset))) return;
     cancelPendingReset();
     var menu = $.GetContextPanel();
-    var changes = { [killStreakEditor.syncKey]: $("#SharedColorToggle").checked };
-    var validPreset = preset && preset !== "custom" &&
-        (killStreakEditor.sharedColors.indexOf(preset) !== -1 || parseCustomReticleColor(preset));
-    if (validPreset) changes[killStreakEditor.sharedKey] = preset;
+    var changes = { [killStreakEditor.syncKey]: preset !== "stock" };
+    if (preset !== "stock") changes[killStreakEditor.sharedKey] = preset;
     settingsStore.set(menu, changes);
     refreshColorControls(menu);
 }
@@ -1418,8 +1475,9 @@ function repositionOpenColorPopups() {
     customReticleColorEditor.reposition();
 }
 
-function closeAllColorMenus() {
-    var closed = customReticleColorEditor.close();
+function closeAllColorMenus(discardQueuedColor) {
+    var closed = customReticleColorEditor.close(false, null, discardQueuedColor);
+    closed = heroColorEditor.closeColorMenu() || closed;
     closed = sharedColorEditor.closeColorMenu() || closed;
     closed = killStreakEditor.closeColorMenu() || closed;
     closed = abilityIconColorEditor.closeColorMenu() || closed;
@@ -1458,7 +1516,10 @@ function syncAbilityIconColor(menu) {
 function syncStatusIconColor(menu) {
     tintStatusPreview(menu);
     syncReticleColorPicker(menu, "StatusIconColor", statusIconColorEditor, statusIconColorEnabledKey, statusIconColorKey);
-    $("#StatusPreview").SetHasClass("StockIconBackground", !$("#StatusIconColorToggle").checked);
+    var preview = $("#StatusPreview");
+    var toggle = $("#StatusIconColorToggle");
+    preview.SetHasClass("StockIconBackground", !toggle.checked);
+    preview.SetHasClass("StatusIconsSynced", !toggle.enabled);
 }
 
 function syncHealthBarColor(menu) {
@@ -1589,6 +1650,11 @@ function openSettingsOverlay() {
     setMinimapPreview(menu, true);
     if (!windowDragBound) {
         bindWindowDrag();
+        settingsStore.onHeroChange(menu, function () {
+            if (!isSettingsOverlayOpen()) return;
+            syncHeroColors(menu);
+            refreshColorControls(menu);
+        });
         settingsStore.onRestore(menu, function () {
             if (!isSettingsOverlayOpen()) return;
             restoreWindowPosition(menu);
